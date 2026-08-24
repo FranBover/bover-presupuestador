@@ -1,0 +1,68 @@
+# Para la próxima charla con Fernando
+
+Todo lo que falta, ordenado por cuánto frena el proyecto. Está pensado para llevarlo a la visita y completarlo ahí mismo.
+
+---
+
+## Prioridad 1 · Sin esto no hay app
+
+### Lista de precios actualizada
+
+No preguntar "¿tenés una lista de precios?" — ya sabemos que sí y que no la tenemos. Llevar esta planilla y completarla juntos.
+
+| Ítem | Precio jun 2025 | Precio hoy |
+|---|---|---|
+| Placa blanca 18mm 183×275 | 93.000 | |
+| Placa revestida gama A (¿cuáles?) | 122.200 | |
+| Placa revestida gama B (¿cuáles?) | 138.300 | |
+| ¿Hay más gamas? ¿Cuáles y a cuánto? | | |
+| Placa de fondo 3mm | 35.000 | |
+| Bisagra cierre simple | 2.000 | |
+| Bisagra cierre suave | 3.000 | |
+| Corredera simple (por cajón) | 20.000 | |
+| Corredera cierre suave (por cajón) | 25.000 | |
+| ¿Hay un tercer tipo de corredera? | 30.000 | |
+| Manija (por tipo) | 5.000 | |
+| Perfil de aluminio tipo C | 40.000 | |
+| Zócalo (por metro) | — | |
+| Kit x 200 — ¿qué es? | 100.000 | |
+
+Anotar también **qué acabados revestidos maneja**, con nombre comercial y a qué gama de precio pertenece cada uno. Eso alimenta el catálogo y el color del render 3D.
+
+### Diez presupuestos viejos del cuaderno
+
+El más importante después de los precios, y el que menos lo parece.
+
+De cada uno hace falta: medidas del mueble, cantidad de cuerpos con sus anchos, qué lleva cada uno, y **cuántas placas anotó él**.
+
+Sirve para verificar que el planificador de corte coincide con lo que Fernando calcula a mano. Si la app dice 3 placas y él sabe que son 2½, deja de confiar y no la abre más. Es una sola vez.
+
+Alcanza con fotos de las páginas.
+
+---
+
+## Prioridad 2 · Frenan una parte
+
+**¿A partir de qué alto de puerta pone tres bisagras en vez de dos?** Dice que "generalmente" cuando es grande, y que suelen ser placares. Alcanza con un número aproximado en centímetros.
+
+**El contado 50 % y 50 % sale 5 % más caro que el contado total.** ¿Es a propósito o es casualidad? Ojo: los dos números del PDF de Daniela ya son redondos (2.000.000 y 2.100.000), así que no puede ser redondeo. Si es a propósito, el sistema lo tiene que cobrar; si no, se pone en cero.
+
+**¿Los días de entrega y de validez son siempre los mismos?** En un PDF dice 25 días y en el otro 40. Sospechamos que los pone según la carga de trabajo, pero conviene confirmarlo: si son fijos van hardcodeados, si no van como campo.
+
+**¿La lista de tarjetas se mantiene?** Confiable 12 cuotas, Master BPN 6, Visa BPN 6. Si cambia seguido va a configuración.
+
+---
+
+## Prioridad 3 · Se puede asumir y corregir después
+
+**Altos y profundidades por arquetipo.** Confirmados desde los PDF: bajo mesada 74 × 56, placard 236 × 60. Faltan alacena, cómoda, cajonera y estantería.
+
+**¿Alguna vez pone las puertas embutidas en vez de superpuestas?** Asumimos superpuestas siempre, que es lo que se ve en las fotos.
+
+---
+
+## Y esto no es una pregunta
+
+Mostrale la pantalla de cuerpos en el celular y **no lo ayudes**. Mirá dónde duda, qué toca primero, qué no encuentra.
+
+Es lo más valioso que se puede hacer en esta etapa y no sale de ninguna lista de preguntas.

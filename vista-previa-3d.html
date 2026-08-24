@@ -1,0 +1,453 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vista previa del mueble</title>
+<style>
+  :root {
+    --tinta: #1a1917;
+    --tinta-2: #6b6862;
+    --tinta-3: #9a968e;
+    --papel: #f7f6f3;
+    --linea: #e0ddd6;
+    --acento: #2d6a4f;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    font-family:
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      sans-serif;
+    background: var(--papel);
+    color: var(--tinta);
+    -webkit-font-smoothing: antialiased;
+  }
+  #escena {
+    width: 100vw;
+    height: 62vh;
+    display: block;
+    touch-action: none;
+  }
+  #panel {
+    padding: 16px 18px 28px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .fila {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--linea);
+  }
+  .fila:last-of-type {
+    border-bottom: 0;
+  }
+  label {
+    font-size: 13px;
+    color: var(--tinta-2);
+    min-width: 92px;
+    letter-spacing: 0.01em;
+  }
+  input[type='range'] {
+    flex: 1;
+    accent-color: var(--acento);
+    height: 22px;
+  }
+  .val {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    min-width: 46px;
+    text-align: right;
+  }
+  .chips {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    flex: 1;
+  }
+  button {
+    font: inherit;
+    font-size: 12.5px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--linea);
+    background: transparent;
+    color: var(--tinta-2);
+    cursor: pointer;
+    transition:
+      background 120ms,
+      border-color 120ms,
+      color 120ms;
+  }
+  button:hover {
+    border-color: var(--tinta-3);
+  }
+  button[aria-pressed='true'] {
+    background: var(--tinta);
+    border-color: var(--tinta);
+    color: var(--papel);
+  }
+  .sw {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    display: inline-block;
+    vertical-align: -2px;
+    margin-right: 7px;
+    border: 1px solid rgba(0, 0, 0, 0.14);
+  }
+  #datos {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--linea);
+    border-top: 1px solid var(--linea);
+    border-bottom: 1px solid var(--linea);
+    margin: 18px 0 4px;
+  }
+  #datos > div {
+    background: var(--papel);
+    padding: 13px 14px;
+  }
+  #datos dt {
+    font-size: 11.5px;
+    color: var(--tinta-3);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 0 0 4px;
+  }
+  #datos dd {
+    margin: 0;
+    font-size: 19px;
+    font-variant-numeric: tabular-nums;
+  }
+  #pista {
+    font-size: 12px;
+    color: var(--tinta-3);
+    text-align: center;
+    padding: 8px 0 0;
+  }
+</style>
+
+<canvas id="escena"></canvas>
+
+<div id="panel">
+  <div class="fila">
+    <label for="wA">Cuerpo puertas</label>
+    <input type="range" id="wA" min="60" max="200" step="5" value="120" />
+    <span class="val" id="wAv">120 cm</span>
+  </div>
+  <div class="fila">
+    <label for="wB">Cuerpo cajones</label>
+    <input type="range" id="wB" min="40" max="120" step="5" value="60" />
+    <span class="val" id="wBv">60 cm</span>
+  </div>
+  <div class="fila">
+    <label for="nC">Cajones</label>
+    <input type="range" id="nC" min="2" max="6" step="1" value="4" />
+    <span class="val" id="nCv">4</span>
+  </div>
+  <div class="fila">
+    <label for="ex">Despiece</label>
+    <input type="range" id="ex" min="0" max="100" step="1" value="0" />
+    <span class="val" id="exv">0%</span>
+  </div>
+  <div class="fila">
+    <label>Terminación</label>
+    <div class="chips" id="acabados"></div>
+  </div>
+  <div class="fila">
+    <label>Ver</label>
+    <div class="chips">
+      <button id="bPuertas" aria-pressed="true">Puertas cerradas</button>
+      <button id="bAislar" aria-pressed="false">Aislar cajonera</button>
+    </div>
+  </div>
+
+  <dl id="datos">
+    <div>
+      <dt>Ocupa</dt>
+      <dd id="dOc">—</dd>
+    </div>
+    <div>
+      <dt>Piezas</dt>
+      <dd id="dPz">—</dd>
+    </div>
+    <div>
+      <dt>Placas</dt>
+      <dd id="dPl">—</dd>
+    </div>
+    <div>
+      <dt>Efectivo</dt>
+      <dd id="dPr">—</dd>
+    </div>
+  </dl>
+  <p id="pista">Arrastrá para girar · rueda o pellizco para acercar</p>
+</div>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+</script>
+
+<script type="module">
+  import * as THREE from 'three'
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+  import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+  import {
+    piezasDeMueble,
+    consumoPlacas,
+    contarHerrajes,
+    cotizarMueble,
+    anchoOcupado,
+    medidasCorte,
+    cuerpoVacio,
+    LISTA_CUADERNO,
+  } from './motor.js'
+
+  const ACABADOS = [
+    { id: 'blanco', nombre: 'Blanco liso', hex: 0xf2f1ed, rug: 0.55 },
+    { id: 'dakar', nombre: 'Roble dakar', hex: 0xa87f4e, rug: 0.68 },
+    { id: 'nogal', nombre: 'Nogal', hex: 0x6b4a32, rug: 0.66 },
+    { id: 'grafito', nombre: 'Grafito', hex: 0x3c3c3e, rug: 0.5 },
+  ]
+
+  const ui = { wA: 120, wB: 60, nC: 4, acabado: 'dakar', cerradas: true, aislar: false, explode: 0 }
+
+  /* el mueble se arma con el mismo modelo que consume el motor */
+  function muebleActual() {
+    const A = { ...cuerpoVacio('A', 'puertas', ui.wA), puertas: 2, estantes: 1 }
+    const B = { ...cuerpoVacio('B', 'cajones', ui.wB), cajones: ui.nC }
+    return {
+      nombre: 'Bajo mesada',
+      alto: 74,
+      profundidad: 56,
+      exteriorRevestido: ui.acabado !== 'blanco',
+      cierreSuavePuertas: false,
+      cierreSuaveCajones: true,
+      llevaManijas: true,
+      tramos: [
+        {
+          cuerpos: [A, B],
+          uniones: ['compartida'],
+          extremoIzq: 'visible',
+          extremoDer: 'visible',
+        },
+      ],
+    }
+  }
+
+  /* ---- escena ---- */
+  const canvas = document.getElementById('escena')
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.05
+
+  const scene = new THREE.Scene()
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+
+  const camera = new THREE.PerspectiveCamera(38, 1, 1, 3000)
+  camera.position.set(190, 130, 230)
+
+  const controls = new OrbitControls(camera, canvas)
+  controls.enableDamping = true
+  controls.dampingFactor = 0.08
+  controls.minPolarAngle = 0.25
+  controls.maxPolarAngle = Math.PI / 2 - 0.03
+  controls.minDistance = 90
+  controls.maxDistance = 620
+  controls.addEventListener('change', pedirRender)
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xcfcabf, 0.85))
+  const sol = new THREE.DirectionalLight(0xfff6e8, 1.5)
+  sol.position.set(150, 260, 190)
+  sol.castShadow = true
+  sol.shadow.mapSize.set(2048, 2048)
+  sol.shadow.camera.left = -220
+  sol.shadow.camera.right = 220
+  sol.shadow.camera.top = 220
+  sol.shadow.camera.bottom = -220
+  sol.shadow.bias = -0.0012
+  scene.add(sol)
+  const relleno = new THREE.DirectionalLight(0xffffff, 0.35)
+  relleno.position.set(-180, 90, -120)
+  scene.add(relleno)
+
+  const suelo = new THREE.Mesh(
+    new THREE.PlaneGeometry(1600, 1600),
+    new THREE.ShadowMaterial({ opacity: 0.16 }),
+  )
+  suelo.rotation.x = -Math.PI / 2
+  suelo.receiveShadow = true
+  scene.add(suelo)
+
+  const mueble = new THREE.Group()
+  scene.add(mueble)
+
+  const matCache = new Map()
+  function material(hex, rug) {
+    const k = hex + ':' + rug
+    if (!matCache.has(k))
+      matCache.set(
+        k,
+        new THREE.MeshStandardMaterial({
+          color: hex,
+          roughness: rug,
+          metalness: 0.02,
+          envMapIntensity: 0.55,
+        }),
+      )
+    return matCache.get(k)
+  }
+  const matBorde = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2 })
+
+  function limpiar(g) {
+    while (g.children.length) {
+      const o = g.children.pop()
+      o.traverse((n) => {
+        if (n.geometry) n.geometry.dispose()
+      })
+    }
+  }
+
+  function construir() {
+    limpiar(mueble)
+    const m = muebleActual()
+    const acabado = ACABADOS.find((a) => a.id === ui.acabado)
+    const blanco = ACABADOS[0]
+    const lista = piezasDeMueble(m)
+    const total = anchoOcupado(m.tramos[0])
+    const centro = new THREE.Vector3(total / 2, m.alto / 2, m.profundidad / 2)
+    const k = ui.explode / 100
+
+    for (const pz of lista) {
+      if (!ui.cerradas && pz.tipo === 'frente_puerta') continue
+      if (ui.aislar && pz.cuerpoId === 'A') continue
+
+      const term = pz.material === 'revestida' ? acabado : blanco
+      const c = pz.caja
+      const g = new THREE.BoxGeometry(c.w, c.h, c.d)
+      const mesh = new THREE.Mesh(g, material(term.hex, term.rug))
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+
+      const pos = new THREE.Vector3(c.x + c.w / 2, c.y + c.h / 2, c.z + c.d / 2)
+      if (k > 0) {
+        const dir = pos.clone().sub(centro)
+        if (dir.lengthSq() < 1) dir.set(0, 1, 0)
+        pos.add(dir.normalize().multiplyScalar(k * 62))
+      }
+      mesh.position.copy(pos)
+      mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), matBorde))
+      mueble.add(mesh)
+    }
+
+    mueble.position.set(-total / 2, 0, -m.profundidad / 2)
+    controls.target.set(0, m.alto / 2, 0)
+
+    const placas = consumoPlacas(lista)
+    const cot = cotizarMueble(m, LISTA_CUADERNO)
+    const bco = placas.find((p) => p.material === 'blanca')
+    const rev = placas.find((p) => p.material === 'revestida')
+
+    document.getElementById('dOc').textContent = Math.round(total) + ' cm'
+    document.getElementById('dPz').textContent = lista.length
+    document.getElementById('dPl').textContent =
+      (bco ? bco.placas : 0) + (rev ? ' + ' + rev.placas : '')
+    document.getElementById('dPr').textContent =
+      '$' + Math.round(cot.efectivo).toLocaleString('es-AR')
+    pedirRender()
+  }
+
+  /* ---- render bajo demanda: se apaga solo, no quema bateria ---- */
+  let corriendo = false,
+    restantes = 0
+  function pedirRender(cuadros = 40) {
+    restantes = Math.max(restantes, cuadros)
+    if (corriendo) return
+    corriendo = true
+    requestAnimationFrame(function loop() {
+      controls.update()
+      renderer.render(scene, camera)
+      if (--restantes > 0) requestAnimationFrame(loop)
+      else corriendo = false
+    })
+  }
+
+  function medir() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
+    if (!w || !h) return
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    pedirRender()
+  }
+  addEventListener('resize', medir)
+
+  /* ---- controles ---- */
+  const chips = document.getElementById('acabados')
+  for (const a of ACABADOS) {
+    const b = document.createElement('button')
+    b.innerHTML =
+      '<span class="sw" style="background:#' +
+      a.hex.toString(16).padStart(6, '0') +
+      '"></span>' +
+      a.nombre
+    b.setAttribute('aria-pressed', String(a.id === ui.acabado))
+    b.onclick = () => {
+      ui.acabado = a.id
+      ;[...chips.children].forEach((c) => c.setAttribute('aria-pressed', String(c === b)))
+      construir()
+    }
+    chips.appendChild(b)
+  }
+
+  function slider(id, clave, sufijo) {
+    const el = document.getElementById(id),
+      out = document.getElementById(id + 'v')
+    const pintar = () => {
+      out.textContent = el.value + sufijo
+    }
+    el.oninput = () => {
+      ui[clave] = +el.value
+      pintar()
+      construir()
+    }
+    pintar()
+  }
+  slider('wA', 'wA', ' cm')
+  slider('wB', 'wB', ' cm')
+  slider('nC', 'nC', '')
+  slider('ex', 'explode', '%')
+
+  const bP = document.getElementById('bPuertas')
+  bP.onclick = () => {
+    ui.cerradas = !ui.cerradas
+    bP.setAttribute('aria-pressed', String(ui.cerradas))
+    bP.textContent = ui.cerradas ? 'Puertas cerradas' : 'Puertas abiertas'
+    construir()
+  }
+  const bA = document.getElementById('bAislar')
+  bA.onclick = () => {
+    ui.aislar = !ui.aislar
+    bA.setAttribute('aria-pressed', String(ui.aislar))
+    bA.textContent = ui.aislar ? 'Ver mueble entero' : 'Aislar cajonera'
+    construir()
+  }
+
+  medir()
+  construir()
+</script>

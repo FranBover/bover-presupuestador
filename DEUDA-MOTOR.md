@@ -1,0 +1,170 @@
+# Deuda del motor
+
+Hallazgos de la revisión de agosto de 2026, hechos corriendo el código, no
+leyéndolo. Se resuelven en el **hito 1**, al portar el motor a `src/motor/`.
+No se tocan antes.
+
+Regla que sigue valiendo: el motor se porta, no se reescribe. Todo lo de acá
+son correcciones puntuales con su justificación, no rediseño.
+
+Estado al momento de la revisión: **14 de 14 tests en verde** con
+`node --test`, y **4 errores** con `tsc --strict`.
+
+---
+
+## Bloquean el port
+
+### 1 · `motor.test.ts` no compila en modo estricto
+
+En el mueble de la prueba "el mueble dibujado" hay `cierreSuave: false`, que
+no existe en `Mueble`, y faltan `cierreSuavePuertas` y `cierreSuaveCajones`,
+que son obligatorios.
+
+Pasa en verde porque Node hace *type stripping* sin chequear tipos. En Vitest
+con TypeScript estricto se rompe. Corregir el literal al portar.
+
+### 2 · Código muerto que hace fallar el lint
+
+`tsc --strict` con `noUnusedLocals` marca tres:
+
+- `PLACA_AREA` importado en `motor.ts` y nunca usado
+- `areaCorte` importado en `motor.ts` y nunca usado (el `export` de abajo es
+  una reexportación, no depende del import)
+- la función `materialDe` en `motor.ts`, duplicada por la constante local
+  `mat` dentro de `piezasDeTramo`
+
+---
+
+## Errores de cálculo
+
+### 3 · El cuerpo esquinero se sale de sus laterales
+
+Verificado con profundidad 56: los laterales dejan un interior de **52,4 cm**,
+pero el piso, el techo y el estante se generan con ancho **56**. Sobresalen
+3,6 cm.
+
+Choca de frente con la regla no negociable de `CLAUDE.md`: _estantes, pisos y
+techos van entre los laterales, `ancho − 3,6`_.
+
+**El origen del error está en la especificación, no en el código.** §5.2 dice
+que en el esquinero son "cuadrados de `profundidad × profundidad`", y el
+código obedece eso. Las dos reglas no pueden ser ciertas a la vez. Hay que
+decidir cuál vale y corregir el documento perdedor.
+
+Efecto secundario del mismo bloque: el `ancho` que se cargue para un cuerpo
+esquinero se descarta en silencio, porque `anchoUtil` pasa a ser la
+profundidad. Si eso es lo correcto, la interfaz no tiene que pedir ese ancho.
+
+### 4 · Un esquinero con bisagras corregidas a mano se queda sin bisagras
+
+`bisagrasDe` toma un atajo cuando hay `bisagrasPorPuerta`:
+`cuerpo.puertas * bisagrasPorPuerta`. Un esquinero tiene `puertas: 0` porque
+su frente sale de `anchoPuertaEsquinero`, así que el resultado es **0**.
+
+Verificado: sin override da 2 bisagras, con override de 3 da 0. El camino sin
+override sí contempla el esquinero; el atajo no.
+
+### 5 · Los frentes se solapan 1,8 cm en las uniones compartidas
+
+En el mueble de ejemplo, la segunda puerta va de 60 a 120 y el primer frente
+de cajón de 118,2 a 178,2. Se pisan.
+
+Además no hay holgura entre frentes: cada uno mide el ancho exterior completo
+del cuerpo. En la realidad hay unos 3 mm de luz.
+
+Es cosmético hasta el hito 5, pero la vista 3D está pensada como verificación
+visual del despiece, así que conviene que no mienta. Falta también decidir y
+documentar cuánta luz lleva.
+
+---
+
+## Falta implementar lo que los documentos ya prometen
+
+### 6 · No hay ninguna validación
+
+Probado: un cuerpo con puertas **y** cajones genera los cinco frentes sin
+protestar, aunque *"si un cuerpo tiene cajones, no tiene puertas"* es regla no
+negociable. Y `uniones` no se valida contra `cuerpos.length - 1`: con el
+arreglo vacío, `anchoOcupado` devuelve un número mal calculado en silencio.
+
+Hace falta una función de validación pura en el motor, que devuelva la lista
+de problemas. La interfaz decide si avisa o bloquea; el motor solo informa.
+
+### 7 · El multiplicador de mano de obra no es editable
+
+`cotizarDesdeLineas` usa la constante 2,5 fija. La especificación §5.6 dice
+"multiplicador editable por mueble" y la pantalla 8 lo pide editable. Falta el
+parámetro.
+
+Falta también el escalón del 50 % y 50 % (`efectivo × 1,05`): no existe ni
+como constante ni como campo de `Cotizacion`. Sigue pendiente de confirmar con
+Fernando, pero el campo tiene que existir con valor por defecto configurable.
+
+---
+
+## Prolijidad
+
+### 8 · Constantes y funciones repartidas
+
+- `redondearMediaPlaca` está duplicada, idéntica, en `motor.ts` y en `corte.ts`
+- `KERF` vive en `corte.ts` aunque figura en la tabla de constantes de
+  `CLAUDE.md` y de la especificación §5.1, donde el resto está en `dominio.ts`
+- `ALTO_PUERTA_TRES_BISAGRAS = 100` está hardcodeado, pero la especificación
+  §9 lo lista como pendiente y sin número. Marcarlo como provisional donde se
+  define y agregarlo a la tabla de constantes
+
+### 9 · Trampas heredadas del cálculo por área
+
+`PLACA_AREA` en `dominio.ts` y `factorAprovechamiento?` en `Mueble` no se usan
+en ningún lado. Son restos de la versión anterior, la que `CLAUDE.md` prohíbe
+de forma explícita: *"nunca dividiendo área por área"* y _"no un factor
+inventado"_.
+
+Mientras existan, alguien los va a usar. Borrarlos al portar.
+
+### 10 · Faltan los valores por defecto por tipo de cuerpo
+
+`cuerpoVacio` devuelve todo en cero. Los defaults de §6.5 (puertas → 2 puertas
+y 1 estante, cajonera → 3 cajones, bajo pileta → sin fondo, hueco → sin piso)
+no están en ninguna parte del código.
+
+Van en el motor, no en la interfaz: son reglas del dominio y así quedan
+testeadas.
+
+---
+
+## Huecos de los documentos que el hito 1 destapa
+
+- `SnapshotCalculo` se referencia en `Presupuesto` y no está definido en
+  ningún lado
+- `ItemPrecio.actualizadoEn` está en la especificación §4.4 y no en
+  `precios.ts`; la pantalla 9 lo necesita para marcar en rojo a los 30 días
+- El ítem `kit` (100.000) está en el cuaderno y en las preguntas, pero no en
+  `LISTA_CUADERNO`: la lista no puede reproducir el cuarto bloque desde cero
+- "10 de 12 ítems inferidos" es, en realidad, 2 confirmados, 8 inferidos y
+  **2 sin precio** (zócalo y tapacantos están en 0)
+- `personalizado` aparece en la grilla de pictogramas de §6.5 y no existe en
+  `TipoCuerpo`
+- `Presupuesto` no guarda el total, pero la pantalla 1 lista "nombre, fecha,
+  total y estado". Recalcularlo en cada render de la lista es caro: conviene un
+  campo cacheado
+- El retranqueo de 2 cm del estante (`d: prof - 2`) no está documentado en
+  ningún lado
+- No está dicho si la placa de fondo de 3 mm mide también 183 × 275. El
+  planificador lo asume
+- La numeración de los bloques del cuaderno no coincide: `ANALISIS-CUADERNO.md`
+  los llama Foto 2 y Foto 3 bloques 1 a 3; los tests los llaman bloque 1 a 4 en
+  otro orden. Unificar como Caso 1 a 4, con la foto de origen al lado
+
+---
+
+## Lo que está bien y no hay que tocar
+
+- La cadena de precios reproduce los cuatro bloques del cuaderno exactos, y la
+  escalera de Daniela Jerez también
+- La aritmética completa de `ANALISIS-CUADERNO.md` fue recalculada y cierra,
+  incluidos los porcentajes de varios
+- El planificador de corte da 43 %, 59 % y 53 % de aprovechamiento en el mueble
+  de ejemplo, dentro del rango 43-68 % que declara la especificación
+- El redondeo a media placa y las sugerencias de redondeo hacia abajo se
+  comportan como el cuaderno

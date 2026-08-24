@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+
+/* Paleta de DECISIONES-TECNICAS.md §4. Los neutros vienen del prototipo 3D,
+   el acento es el verde de marca. */
+@theme {
+  --color-verde: #0c6c3c;
+  --color-marron: #3c1808;
+  --color-papel: #f7f6f3;
+  --color-tinta: #1a1917;
+  --color-tinta-2: #6b6862;
+  --color-tinta-3: #9a968e;
+  --color-linea: #e0ddd6;
+}
+
+/* Ninguna zona tocable mide menos de 44x44 px. */
+@utility tocable {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+
+@layer base {
+  html {
+    /* Mata el rebote de Safari al llegar al final del scroll. */
+    overscroll-behavior: none;
+    /* Saca el destello gris al tocar en iOS. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overscroll-behavior: none;
+    background-color: var(--color-papel);
+    color: var(--color-tinta);
+    font-family:
+      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    /* El area segura se aplica en Marco.tsx, no como padding global. */
+  }
+}

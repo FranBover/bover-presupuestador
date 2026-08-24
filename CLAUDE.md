@@ -1,0 +1,84 @@
+# CLAUDE.md
+
+Presupuestador de muebles a medida para Bover Maderas. Especificación completa en `ESPECIFICACION.md`, tareas en `BACKLOG.md`.
+
+las decisiones de stack están en DECISIONES-TECNICAS.md
+
+la deuda del motor está en DEUDA-MOTOR.md
+
+## Quién lo usa
+
+Fernando, carpintero. Se maneja con el celular pero no es técnico. Va a usar la app **parado en la casa de un cliente, con el cliente mirando, posiblemente sin señal**. Cada toque de más cuenta. Si se traba dos veces delante de un cliente, no la abre nunca más.
+
+## Constantes del dominio
+
+No se cambian sin confirmarlo. Están verificadas contra los presupuestos reales de Fernando.
+
+```
+ESPESOR         = 1.8 cm
+FONDO_ESPESOR   = 0.4 cm
+PLACA           = 183 × 275 cm    (veta a lo largo de los 275)
+KERF            = 0.4 cm
+MARGEN_VARIOS   = 10 %
+MANO_DE_OBRA    = × 2.5           (editable por mueble)
+BANCARIZADO     = + 21 %          (es el IVA)
+TARJETA         = + 20 %          (se aplica sobre el bancarizado)
+```
+
+## Reglas que no se negocian
+
+**Estantes, pisos y techos van entre los laterales.** `ancho − 3.6`. No al ancho completo.
+
+**Puertas y frentes de cajón van superpuestos**, en `z = profundidad`, tapando el canto de los laterales.
+
+**Los laterales pertenecen a la unión, no al cuerpo.** Nunca calcular `cuerpos × 2`.
+
+**Si un cuerpo tiene cajones, no tiene puertas.**
+
+**La veta solo restringe a las placas revestidas.** La melamina blanca lisa rota libre.
+
+**Las placas se cuentan con el plan de corte**, nunca dividiendo área por área. El área pura subestima entre 50% y 130%.
+
+**El redondeo final del precio no es automático.** Se sugiere, decide Fernando. Es criterio comercial, no matemática.
+
+**La profundidad es constante dentro de un tramo.**
+
+## Principio de diseño
+
+> Donde Fernando tiene criterio, la app sugiere y él decide. Nunca decide por él, nunca lo bloquea.
+
+Aplica al redondeo, a las bisagras, al ancho de la puerta del esquinero y al multiplicador de mano de obra. Todo lo determinístico lo resuelve sola; todo lo que es juicio queda a un toque de distancia.
+
+## Vocabulario
+
+Usar estos términos en código, interfaz y comentarios. En español, sin mezclar con inglés.
+
+`presupuesto` · `mueble` · `tramo` · `cuerpo` · `unión` · `extremo` · `pieza` · `acabado`
+
+Fernando dice "módulo" a lo que acá es un mueble o un grupo de cuerpos. No exponer la palabra "cuerpo" en la interfaz si suena raro — él agrega secciones a lo largo de una pared.
+
+## Prueba de fuego
+
+El motor tiene que reproducir estos cuatro bloques del cuaderno. Si un cambio los rompe, el cambio está mal.
+
+| Materiales | Varios | × 2.5 |
+|---|---|---|
+| 208.300 | 20.000 | 570.750 |
+| 379.000 | 40.000 | 1.047.500 |
+| 541.000 | 50.000 | 1.477.500 |
+| 702.600 | 55.000 | 1.894.000 |
+
+Y la escalera de pagos: 2.000.000 → 2.420.000 → 2.904.000.
+
+## Convenciones técnicas
+
+- TypeScript estricto. Nada de `any`.
+- El motor (`src/motor/`) es **puro**: sin React, sin acceso a datos, sin efectos. Funciones que reciben datos y devuelven datos. Eso lo hace testeable y reusable desde el render 3D.
+- Todo tiene que funcionar sin conexión. Nada de llamadas de red en el camino crítico.
+- Three.js va con carga diferida y **render bajo demanda**, nunca en loop permanente: le funde la batería.
+- Medidas en centímetros, enteros donde se pueda. Precios en pesos, sin decimales.
+- Guardado automático en cada cambio. El cliente lo va a interrumpir.
+
+## Estado de los datos
+
+La lista de precios es de **junio 2025** y 10 de 12 ítems están inferidos del cuaderno, no confirmados. Sirven para desarrollar, no para cotizar de verdad. Que la interfaz sea honesta al respecto en vez de mostrarlos como si fueran ciertos.
