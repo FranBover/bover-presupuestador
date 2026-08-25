@@ -12,6 +12,15 @@ import {
   listaVigente,
   precioDesactualizado,
 } from './listasPrecios.ts'
+import {
+  exportarRespaldo,
+  exportarRespaldoComoTexto,
+  leerRespaldo,
+  nombreArchivoRespaldo,
+  RespaldoInvalido,
+  restaurarDesdeTexto,
+  VERSION_FORMATO_RESPALDO,
+} from './respaldo.ts'
 import { sembrar } from './semillas.ts'
 import { LISTA_CUADERNO } from '../motor/motor.ts'
 
@@ -354,5 +363,153 @@ describe('precios desactualizados', () => {
       await ajustarPorcentaje(db, 5)
       expect(await precioDesactualizado(db, p)).toBe(false)
     }
+  })
+})
+
+describe('respaldo a JSON', () => {
+  async function baseConDatos() {
+    await sembrar(db)
+    const v = await listaVigente(db)
+    if (!v) throw new Error('sin lista')
+    await db.clientes.add({
+      id: nuevoId(),
+      nombre: 'Milla Norma',
+      telefono: '2942-537041',
+      direccion: 'Barrio Antena Puyen 1728',
+      tipo: 'particular',
+      creadoEn: '2026-08-25',
+    })
+    await db.presupuestos.add(presupuesto(v.id))
+    await ajustarPorcentaje(db, 15)
+    return v
+  }
+
+  async function retrato() {
+    const [clientes, presupuestos, listas, acabados] = await Promise.all([
+      db.clientes.toArray(),
+      db.presupuestos.toArray(),
+      db.listasPrecios.orderBy('version').toArray(),
+      db.acabados.orderBy('nombre').toArray(),
+    ])
+    return JSON.stringify({ clientes, presupuestos, listas, acabados })
+  }
+
+  test('exportar y restaurar deja la base igual que antes', async () => {
+    await baseConDatos()
+    const antes = await retrato()
+
+    const texto = exportarRespaldoComoTexto(await exportarRespaldo(db))
+
+    // Se vacia del todo y se restaura desde el archivo.
+    await db.clientes.clear()
+    await db.presupuestos.clear()
+    await db.listasPrecios.clear()
+    await db.acabados.clear()
+    expect(await db.listasPrecios.count()).toBe(0)
+
+    await restaurarDesdeTexto(db, texto)
+
+    expect(await retrato()).toBe(antes)
+  })
+
+  test('el archivo lleva version de formato y fecha de exportacion', async () => {
+    await sembrar(db)
+    const r = await exportarRespaldo(db)
+    expect(r.formato).toBe(VERSION_FORMATO_RESPALDO)
+    expect(r.exportadoEn).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    expect(nombreArchivoRespaldo(r)).toMatch(/^bover-respaldo-\d{4}-\d{2}-\d{2}\.json$/)
+  })
+
+  test('restaurar REEMPLAZA y no fusiona', async () => {
+    await sembrar(db)
+    const vieja = await listaVigente(db)
+    if (!vieja) throw new Error('sin lista')
+    const clienteViejo = nuevoId()
+    await db.clientes.add({
+      id: clienteViejo,
+      nombre: 'Cliente del respaldo',
+      tipo: 'particular',
+      creadoEn: '2026-01-01',
+    })
+    const texto = exportarRespaldoComoTexto(await exportarRespaldo(db))
+
+    // Despues del respaldo la base sigue viviendo: otro cliente y dos ajustes.
+    const clienteNuevo = nuevoId()
+    await db.clientes.add({
+      id: clienteNuevo,
+      nombre: 'Cliente posterior',
+      tipo: 'empresa',
+      creadoEn: '2026-08-25',
+    })
+    await ajustarPorcentaje(db, 15)
+    await ajustarPorcentaje(db, 20)
+    expect(await db.clientes.count()).toBe(2)
+    expect(await db.listasPrecios.count()).toBe(3)
+
+    await restaurarDesdeTexto(db, texto)
+
+    // Si fusionara, quedarian los dos clientes y las tres listas.
+    expect(await db.clientes.count()).toBe(1)
+    expect(await db.clientes.get(clienteNuevo)).toBe(undefined)
+    expect((await db.clientes.get(clienteViejo))?.nombre).toBe('Cliente del respaldo')
+    expect(await db.listasPrecios.count()).toBe(1)
+    expect((await listaVigente(db))?.version).toBe(1)
+  })
+
+  test('restaurar sobre una base vacia funciona igual', async () => {
+    await baseConDatos()
+    const texto = exportarRespaldoComoTexto(await exportarRespaldo(db))
+    const esperado = await retrato()
+
+    const otra = crearBase(`bover-restaurada-${++n}`)
+    await otra.open()
+    await restaurarDesdeTexto(otra, texto)
+
+    const [clientes, presupuestos, listas, acabados] = await Promise.all([
+      otra.clientes.toArray(),
+      otra.presupuestos.toArray(),
+      otra.listasPrecios.orderBy('version').toArray(),
+      otra.acabados.orderBy('nombre').toArray(),
+    ])
+    expect(JSON.stringify({ clientes, presupuestos, listas, acabados })).toBe(esperado)
+    otra.close()
+  })
+
+  test('un archivo que no es JSON no rompe la base', async () => {
+    await baseConDatos()
+    const antes = await retrato()
+    await expect(restaurarDesdeTexto(db, 'esto no es json')).rejects.toBeInstanceOf(
+      RespaldoInvalido,
+    )
+    expect(await retrato()).toBe(antes)
+  })
+
+  test('un archivo sin una tabla se rechaza antes de tocar nada', async () => {
+    await baseConDatos()
+    const antes = await retrato()
+    const roto = JSON.stringify({
+      formato: 1,
+      exportadoEn: '2026-08-25T00:00:00.000Z',
+      clientes: [],
+    })
+    await expect(restaurarDesdeTexto(db, roto)).rejects.toBeInstanceOf(RespaldoInvalido)
+    expect(await retrato()).toBe(antes)
+  })
+
+  test('un respaldo de un formato mas nuevo se rechaza con un mensaje claro', async () => {
+    await sembrar(db)
+    const r = await exportarRespaldo(db)
+    const delFuturo = JSON.stringify({ ...r, formato: VERSION_FORMATO_RESPALDO + 1 })
+    await expect(restaurarDesdeTexto(db, delFuturo)).rejects.toThrow(/mas nuevo/)
+  })
+
+  test('el respaldo es texto plano y se puede volver a leer', async () => {
+    await baseConDatos()
+    const texto = exportarRespaldoComoTexto(await exportarRespaldo(db))
+    expect(typeof texto).toBe('string')
+    const vuelta = leerRespaldo(texto)
+    expect(vuelta.listasPrecios.length).toBe(2)
+    expect(vuelta.acabados.length).toBe(4)
+    expect(vuelta.clientes.length).toBe(1)
   })
 })
