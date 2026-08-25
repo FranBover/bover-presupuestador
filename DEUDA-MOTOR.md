@@ -254,14 +254,26 @@ testeadas.
 
 ## Huecos de los documentos que el hito 1 destapa
 
-- `SnapshotCalculo` se referencia en `Presupuesto` y no está definido en
-  ningún lado
-- `ItemPrecio.actualizadoEn` está en la especificación §4.4 y no en
-  `precios.ts`; la pantalla 9 lo necesita para marcar en rojo a los 30 días
-- El ítem `kit` (100.000) está en el cuaderno y en las preguntas, pero no en
-  `LISTA_CUADERNO`: la lista no puede reproducir el cuarto bloque desde cero
-- "10 de 12 ítems inferidos" es, en realidad, 2 confirmados, 8 inferidos y
-  **2 sin precio** (zócalo y tapacantos están en 0)
+- ~~`SnapshotCalculo` se referencia en `Presupuesto` y no está definido en
+  ningún lado~~ · **RESUELTO** en `6aff908` (tarea 2.1). Definido en
+  `src/datos/tipos.ts`. Congela por mueble la cotización, el consumo de placas,
+  los herrajes y el texto de la descripción, más los totales del presupuesto, el
+  total que Fernando decidió cobrar y las constantes vigentes al congelar. La
+  regla para decidir qué entra: si un cambio posterior en otra tabla o en una
+  constante del motor podría mover el número, el número va guardado.
+- ~~`ItemPrecio.actualizadoEn` está en la especificación §4.4 y no en
+  `precios.ts`~~ · **RESUELTO** en `3a0249e` (tarea 2.1). Los trece ítems
+  arrancan en `2025-06-01`: toda la lista del cuaderno es de la misma fecha. El
+  ajuste general lo actualiza, salvo en los ítems en 0, que siguen viejos a
+  propósito para que la pantalla 9 los siga marcando en rojo.
+- ~~El ítem `kit` (100.000) está en el cuaderno y en las preguntas, pero no en
+  `LISTA_CUADERNO`~~ · **RESUELTO** en `3a0249e` (tarea 2.1). Entró con confianza
+  `pendiente` y el origen diciendo que aparece una sola vez y que no se sabe qué
+  incluye. La lista pasa de 12 a 13 ítems.
+- ~~"10 de 12 ítems inferidos" es, en realidad, 2 confirmados, 8 inferidos y
+  **2 sin precio**~~ · **RESUELTO** en `749bdf7` (tarea 1.3) y actualizado en
+  `3a0249e`: con el kit adentro son 13 ítems, 2 confirmados, 8 inferidos y 3
+  pendientes.
 - `personalizado` aparece en la grilla de pictogramas de §6.5 y no existe en
   `TipoCuerpo`
 - `Presupuesto` no guarda el total, pero la pantalla 1 lista "nombre, fecha,

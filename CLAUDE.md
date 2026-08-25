@@ -102,4 +102,6 @@ Y la escalera de pagos: 2.000.000 → 2.420.000 → 2.904.000.
 
 ## Estado de los datos
 
-La lista de precios es de **junio 2025**. De los 12 ítems, **2 están confirmados** (fondo y manija, que aparecen repetidos en dos bloques del cuaderno), **8 están inferidos** de una sola cuenta del cuaderno, y **2 no tienen precio cargado**: zócalo y tapacantos están en 0. Sirven para desarrollar, no para cotizar de verdad. Que la interfaz sea honesta al respecto en vez de mostrarlos como si fueran ciertos: un ítem en 0 no es un ítem gratis.
+La lista de precios es de **junio 2025** y tiene **13 ítems**: **2 confirmados** (fondo y manija, que aparecen repetidos en dos bloques del cuaderno), **8 inferidos** de una sola cuenta del cuaderno, y **3 pendientes**. De los tres pendientes, **zócalo y tapacantos están en 0** — no tienen precio cargado — y el **kit** tiene precio (100.000) pero aparece una sola vez y no se sabe qué incluye.
+
+Sirven para desarrollar, no para cotizar de verdad. Que la interfaz sea honesta al respecto en vez de mostrarlos como si fueran ciertos: un ítem en 0 no es un ítem gratis, y un ítem con precio pero sin saber qué compra tampoco es un dato firme.

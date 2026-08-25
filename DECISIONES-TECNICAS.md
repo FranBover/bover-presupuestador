@@ -60,6 +60,7 @@ versiones exactas, sin `^`.
 | react / react-dom | 19.2.8 |
 | react-router-dom | 7.18.2 |
 | zustand | 5.0.15 |
+| dexie | 4.4.5 |
 
 ### Desarrollo
 
@@ -85,9 +86,17 @@ versiones exactas, sin `^`.
 | globals | 17.11.0 | |
 | @types/react | 19.2.18 | |
 | @types/react-dom | 19.2.5 | |
+| fake-indexeddb | 6.2.5 | solo para los tests de `src/datos/` |
 
-Se agregan más adelante: `dexie` (hito 2), `@react-pdf/renderer` (hito 4),
-`three` (hito 5).
+Se agregan más adelante: `@react-pdf/renderer` (hito 4), `three` (hito 5).
+
+**`dexie-react-hooks` no está y no entra todavía.** Existe y es tentador, pero
+primero hay que ver cómo queda el cableado con el store de Zustand que ya
+existe, en la tarea 2.2, antes de sumar una segunda vía de acceso a los datos.
+
+Para los tests alcanza con importar `fake-indexeddb/auto`: instala los globales
+que Dexie necesita y funciona con `environment: 'node'`. **No hay que pasar
+Vitest a jsdom.**
 
 ### Por qué no las últimas
 
@@ -286,6 +295,22 @@ Línea de base al cerrar el hito 0, con las siete pantallas vacías:
 dist/assets/index-*.js    289,31 KB
 precache                   15 entradas, 317,98 KiB
 ```
+
+Al cerrar la tarea 2.1 **sigue en 289,31 KB**: `src/datos/` existe con Dexie
+adentro, pero todavía no lo importa ninguna pantalla, así que no entra al
+bundle. El cableado es de la tarea 2.2.
+
+Medido con un `import` temporal en `main.tsx` para saber qué va a costar
+cuando entre:
+
+```
+con la capa de datos importada   389,49 KB   (gzip 124,42 KB)
+precache                          15 entradas, 415,81 KiB
+```
+
+Son **+100,18 KB sin comprimir y +32,66 KB en gzip**. Es el precio de Dexie y
+se paga entero en el arranque: no tiene sentido diferirlo, porque la primera
+pantalla ya lista presupuestos y eso sale de la base.
 
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
