@@ -97,17 +97,19 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
     }
 
     const ix = x + ESPESOR
-    const iw = esquinero ? prof : cuerpo.ancho - 2 * ESPESOR
-    const idep = esquinero ? prof : prof
+    // Entre los laterales, tambien en el esquinero. anchoUtil ya vale prof
+    // cuando el cuerpo es esquinero, asi que no hace falta distinguirlo: la
+    // regla general de CLAUDE.md alcanza para los dos casos.
+    const iw = anchoUtil - 2 * ESPESOR
 
     if (cuerpo.llevaPiso) {
-      push('piso', cuerpo.id, { x: ix, y: 0, z: 0, w: iw, h: ESPESOR, d: idep }, 'y', false, false)
+      push('piso', cuerpo.id, { x: ix, y: 0, z: 0, w: iw, h: ESPESOR, d: prof }, 'y', false, false)
     }
     if (cuerpo.llevaTecho) {
       push(
         'techo',
         cuerpo.id,
-        { x: ix, y: alto - ESPESOR, z: 0, w: iw, h: ESPESOR, d: idep },
+        { x: ix, y: alto - ESPESOR, z: 0, w: iw, h: ESPESOR, d: prof },
         'y',
         false,
         false,
@@ -118,7 +120,7 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
       push(
         'estante',
         cuerpo.id,
-        { x: ix, y, z: 0, w: iw, h: ESPESOR, d: idep - 2 },
+        { x: ix, y, z: 0, w: iw, h: ESPESOR, d: prof - 2 },
         'y',
         false,
         false,

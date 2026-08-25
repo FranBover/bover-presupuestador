@@ -10,7 +10,7 @@ import {
   sugerenciasRedondeo,
   type LineaMateriales,
 } from './motor.ts'
-import { cuerpoVacio, type Mueble, type Tramo } from './dominio.ts'
+import { cuerpoVacio, type Cuerpo, type Mueble, type Tramo } from './dominio.ts'
 
 function linea(codigo: string, subtotal: number): LineaMateriales {
   return { codigo, cantidad: 1, precioUnitario: subtotal, subtotal }
@@ -193,5 +193,51 @@ describe('geometria del mueble', () => {
     expect(redondearMediaPlaca(2.5)).toBe(2.5)
     expect(redondearMediaPlaca(1.2)).toBe(1.5)
     expect(redondearMediaPlaca(3.0)).toBe(3)
+  })
+})
+
+describe('cuerpo esquinero', () => {
+  // La especificacion 5.2 decia "cuadrados de profundidad x profundidad" y el
+  // motor le daba al piso el ancho completo, con lo cual sobresalia 3,6 cm de
+  // sus propios laterales. Gana la regla general de CLAUDE.md.
+  const esquinero = (extra: Partial<Cuerpo> = {}): Mueble => ({
+    nombre: 'Esquinero',
+    alto: 200,
+    profundidad: 56,
+    exteriorRevestido: false,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: false,
+    tramos: [
+      {
+        cuerpos: [{ ...cuerpoVacio('c', 'esquinero', 90), estantes: 2, ...extra }],
+        uniones: [],
+        extremoIzq: 'visible',
+        extremoDer: 'visible',
+      },
+    ],
+  })
+
+  test('piso, techo y estantes miden profundidad menos dos espesores', () => {
+    const piezas = piezasDeMueble(esquinero())
+    const interiores = piezas.filter((p) => ['piso', 'techo', 'estante'].includes(p.tipo))
+    expect(interiores.length).toBe(4)
+    for (const p of interiores) expect(p.caja.w).toBe(52.4)
+  })
+
+  test('el interior encaja justo entre los dos laterales, no los sobrepasa', () => {
+    const piezas = piezasDeMueble(esquinero())
+    const laterales = piezas.filter((p) => p.tipo === 'lateral')
+    expect(laterales.length).toBe(2)
+    const [izq, der] = laterales
+    const piso = piezas.find((p) => p.tipo === 'piso')
+    expect(piso?.caja.x).toBe(izq.caja.x + izq.caja.w)
+    expect((piso?.caja.x ?? 0) + (piso?.caja.w ?? 0)).toBeCloseTo(der.caja.x, 10)
+  })
+
+  test('el estante del esquinero se retranquea 2 cm como cualquier otro', () => {
+    const piezas = piezasDeMueble(esquinero())
+    const estante = piezas.find((p) => p.tipo === 'estante')
+    expect(estante?.caja.d).toBe(54)
   })
 })
