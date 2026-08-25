@@ -535,13 +535,31 @@ export function descripcionMueble(mueble: Mueble): string {
   const { nombre, alto, profundidad, tramos } = mueble
   const titulo = nombre.trim() || 'Módulo'
 
-  const brazos = tramos.map((t) => anchoOcupado(t, profundidad))
+  // Dos tramos y un esquinero en uno solo de los dos es una L, y lleva cuatro
+  // numeros: brazoA x brazoB x alto x profundidad. Sale del PDF de QTH.
+  //
+  // Los brazos NO son los dos anchos ocupados. ESPECIFICACION 5.2 dice que se
+  // miden desde el vertice y que se solapan en la esquina, tanto que el frente
+  // util real es brazoA + brazoB - profundidad. El esquinero vive en un solo
+  // tramo, asi que su cuadrado esta contado una sola vez: el ancho ocupado del
+  // otro tramo arranca donde termina la esquina y le falta justo la
+  // profundidad para llegar al vertice. Por eso se le suma.
+  //
+  // Se verifica solo: brazoA + brazoB - profundidad tiene que dar la suma de
+  // los dos anchos ocupados.
+  const conEsquinero = (t: Tramo) => t.cuerpos.some((c) => c.tipo === 'esquinero')
+  const enL = tramos.length === 2 && tramos.filter(conEsquinero).length === 1
 
-  // Dos tramos es una L y lleva cuatro numeros: brazoA x brazoB x alto x
-  // profundidad. Sale del PDF de QTH. Con un tramo son los tres de siempre.
-  // Con tres o mas no hay nada documentado, asi que se listan los brazos en
-  // vez de inventar un ancho unico que no significaria nada.
-  const enL = tramos.length === 2
+  // Sin esquinero, o con uno en cada tramo, no hay vertice que descontar: no
+  // se convierte nada y no se dice "en L". Salen los anchos ocupados tal cual.
+  // Con un tramo son los tres numeros de siempre. Con tres o mas no hay nada
+  // documentado, asi que se listan los brazos en vez de inventar un ancho
+  // unico que no significaria nada.
+  const brazos = tramos.map((t) => {
+    const ocupado = anchoOcupado(t, profundidad)
+    return enL && !conEsquinero(t) ? ocupado + profundidad : ocupado
+  })
+
   const medidas =
     tramos.length >= 2 ? [...brazos, alto, profundidad] : [brazos[0] ?? 0, alto, profundidad]
 
@@ -562,7 +580,16 @@ export function descripcionMueble(mueble: Mueble): string {
   if (contenido) texto += `, con ${contenido}`
   texto += '.'
 
+  // Las manijas van primero y el cierre suave ultimo, y el orden importa. Al
+  // reves daba "Lleva cierre suave en las puertas y manijas", que se lee como
+  // si el cierre suave fuera de las puertas Y de las manijas. Esto lo lee el
+  // cliente: no puede tener dos lecturas. Con la frase del cierre al final,
+  // que arrastra su propio "en ...", no queda nada que se le pueda pegar.
+  //
+  // Cuando lleguen los acabados en el hito 2 van a esta misma lista, y hay que
+  // ponerlos antes del cierre suave por la misma razon.
   const terminaciones: string[] = []
+  if (mueble.llevaManijas) terminaciones.push('manijas')
   if (mueble.cierreSuavePuertas && mueble.cierreSuaveCajones) {
     terminaciones.push('cierre suave en puertas y cajones')
   } else if (mueble.cierreSuavePuertas) {
@@ -570,7 +597,6 @@ export function descripcionMueble(mueble: Mueble): string {
   } else if (mueble.cierreSuaveCajones) {
     terminaciones.push('cierre suave en los cajones')
   }
-  if (mueble.llevaManijas) terminaciones.push('manijas')
   if (terminaciones.length) texto += ` Lleva ${enumerar(terminaciones)}.`
 
   return texto.charAt(0).toUpperCase() + texto.slice(1)

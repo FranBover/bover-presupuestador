@@ -10,9 +10,9 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
-Estado hoy, al cerrar el hito 1: **§1 a §11 resueltos, los once**. Quedan los
+Estado hoy, al cerrar el hito 1: **§1 a §13 resueltos, los trece**. Quedan los
 huecos de documentos del final, que se van cerrando a medida que aparecen.
-`npm test` da 60 en verde.
+`npm test` da 63 en verde.
 
 ---
 
@@ -125,6 +125,55 @@ La profundidad pasó a ser parámetro obligatorio de `anchoOcupado`, para que la
 forma de llamarla que daba mal deje de compilar. **`vista-previa-3d.html` la
 llama con un solo argumento**: hay que corregirlo cuando el prototipo se porte
 en el hito 5.
+
+---
+
+### 12 · Los brazos de la L salían en la convención equivocada
+
+> **RESUELTO** en la tarea 1.4.
+
+`descripcionMueble` emitía como brazos los dos anchos ocupados, uno por tramo.
+No es lo que dice `ESPECIFICACION.md` §5.2 ni lo que escribe el PDF de QTH: los
+brazos **se miden desde el vértice** y **se solapan en la esquina**, tanto que
+el frente útil real es `brazoA + brazoB − profundidad`.
+
+Dos anchos ocupados no se solapan nunca, porque el cuerpo esquinero vive en un
+solo tramo y su cuadrado está contado una sola vez. El ancho ocupado del otro
+tramo arranca donde termina la esquina, así que le falta justo la profundidad
+para llegar al vértice.
+
+**El arreglo:** al tramo que *no* tiene el esquinero se le suma la profundidad.
+En el mueble de prueba, `178,2 + 56 = 234,2`, y el texto pasa de decir
+`178×204×74×56` a decir `234×204×74×56`.
+
+Se verifica solo: `234,2 + 204,2 − 56 = 382,4`, que es exactamente
+`178,2 + 204,2`, la suma de los dos anchos ocupados.
+
+Si ningún tramo tiene esquinero, o si los dos tienen, no hay un vértice
+compartido que descontar: no se convierte nada y no se dice "en L". Salen los
+anchos ocupados tal cual. Hay un test para cada uno de los tres casos.
+
+---
+
+### 13 · "cierre suave en las puertas y manijas" tenía dos lecturas
+
+> **RESUELTO** en la tarea 1.4.
+
+El texto salía *"Lleva cierre suave en las puertas y manijas"*, que se puede
+leer como cierre suave en las puertas **y en las manijas**. Esto lo lee el
+cliente en el PDF, no Fernando: no puede tener dos lecturas.
+
+**El arreglo es de orden, no de puntuación.** Las manijas van primero y la
+frase del cierre suave queda al final: *"Lleva manijas y cierre suave en las
+puertas"*. La frase del cierre arrastra su propio `en ...`, así que cerrándola
+al final no queda nada que se le pueda pegar. Vale igual para el cierre suave
+de los cajones y para los dos a la vez.
+
+Cuando lleguen los acabados en el hito 2 van a la misma lista, y tienen que ir
+**antes** del cierre suave por la misma razón. Está anotado en el código.
+
+Hay un test que recorre las cuatro combinaciones de cierre suave con manijas y
+exige que ninguna termine en `"y manijas"`.
 
 ---
 

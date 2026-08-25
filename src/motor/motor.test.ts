@@ -757,12 +757,71 @@ describe('descripcionMueble', () => {
   })
 
   test('el mueble en L lleva cuatro numeros, como el segundo modulo de QTH', () => {
+    // Brazos medidos desde el vertice. El tramo del esquinero ya cuenta el
+    // cuadrado de la esquina: ocupa 56 + 28 = 84. Al otro, que ocupa 72, le
+    // falta justo la profundidad para llegar al vertice: 72 + 56 = 128.
     const enL = armar('Módulo', 74, 56, [
-      tramo([{ ...cuerpoVacio('a', 'puertas', 128), puertas: 2 }]),
-      tramo([{ ...cuerpoVacio('b', 'puertas', 84), puertas: 1 }]),
+      tramo([{ ...cuerpoVacio('a', 'puertas', 72), puertas: 1 }]),
+      tramo(
+        [
+          { ...cuerpoVacio('b', 'esquinero', 56), anchoPuertaEsquinero: 45 },
+          { ...cuerpoVacio('c', 'puertas', 28), puertas: 1 },
+        ],
+        ['doble'],
+      ),
     ])
-    const t = descripcionMueble(enL)
-    expect(t).toContain('en L de 128×84×74×56')
+    expect(descripcionMueble(enL)).toContain('en L de 128×84×74×56')
+  })
+
+  test('los brazos de la L se solapan en la esquina y la cuenta cierra', () => {
+    const m = armar('Bajo mesada', 74, 56, [
+      tramo(
+        [
+          { ...cuerpoVacio('a', 'puertas', 120), puertas: 2, estantes: 1 },
+          { ...cuerpoVacio('b', 'cajones', 60), cajones: 4 },
+        ],
+        ['compartida'],
+      ),
+      tramo(
+        [
+          { ...cuerpoVacio('c', 'esquinero', 90), anchoPuertaEsquinero: 45, estantes: 2 },
+          { ...cuerpoVacio('d', 'estanteria', 80), estantes: 3 },
+          { ...cuerpoVacio('e', 'bajo_pileta', 70), puertas: 2 },
+        ],
+        ['doble', 'compartida'],
+      ),
+    ])
+    expect(descripcionMueble(m)).toContain('en L de 234×204×74×56')
+
+    // La verificacion de ESPECIFICACION 5.2: brazoA + brazoB - profundidad
+    // tiene que dar la suma de los dos anchos ocupados.
+    const ocupadoA = anchoOcupado(m.tramos[0], 56)
+    const ocupadoB = anchoOcupado(m.tramos[1], 56)
+    const brazoA = ocupadoA + 56
+    const brazoB = ocupadoB
+    expect(brazoA).toBeCloseTo(234.2, 10)
+    expect(brazoB).toBeCloseTo(204.2, 10)
+    expect(brazoA + brazoB - 56).toBeCloseTo(ocupadoA + ocupadoB, 10)
+  })
+
+  test('dos tramos sin ningun esquinero: ni conversion ni "en L"', () => {
+    const m = armar('Módulo', 74, 56, [
+      tramo([{ ...cuerpoVacio('a', 'puertas', 120), puertas: 2 }]),
+      tramo([{ ...cuerpoVacio('b', 'puertas', 80), puertas: 2 }]),
+    ])
+    const t = descripcionMueble(m)
+    expect(t).not.toContain('en L')
+    expect(t).toContain('120×80×74×56')
+  })
+
+  test('dos tramos con un esquinero cada uno: ni conversion ni "en L"', () => {
+    const m = armar('Módulo', 74, 56, [
+      tramo([{ ...cuerpoVacio('a', 'esquinero', 56), anchoPuertaEsquinero: 45 }]),
+      tramo([{ ...cuerpoVacio('b', 'esquinero', 56), anchoPuertaEsquinero: 45 }]),
+    ])
+    const t = descripcionMueble(m)
+    expect(t).not.toContain('en L')
+    expect(t).toContain('56×56×74×56')
   })
 
   test('el placard de Daniela Jerez sale con su nombre y sus tres medidas', () => {
@@ -820,8 +879,34 @@ describe('descripcionMueble', () => {
       descripcionMueble({ ...base, cierreSuavePuertas: true, cierreSuaveCajones: true }),
     ).toContain('Lleva cierre suave en puertas y cajones.')
     expect(descripcionMueble({ ...base, llevaManijas: true })).toContain('Lleva manijas.')
+    // Las manijas van primero. Al reves se lee como si el cierre suave fuera
+    // tambien de las manijas, y esto lo lee el cliente.
     expect(descripcionMueble({ ...base, cierreSuavePuertas: true, llevaManijas: true })).toContain(
-      'Lleva cierre suave en las puertas y manijas.',
+      'Lleva manijas y cierre suave en las puertas.',
     )
+    expect(descripcionMueble({ ...base, cierreSuaveCajones: true, llevaManijas: true })).toContain(
+      'Lleva manijas y cierre suave en los cajones.',
+    )
+    expect(
+      descripcionMueble({
+        ...base,
+        cierreSuavePuertas: true,
+        cierreSuaveCajones: true,
+        llevaManijas: true,
+      }),
+    ).toContain('Lleva manijas y cierre suave en puertas y cajones.')
+
+    // Ninguna variante puede terminar en "y manijas", que es la lectura doble.
+    for (const p of [true, false]) {
+      for (const c of [true, false]) {
+        const t = descripcionMueble({
+          ...base,
+          cierreSuavePuertas: p,
+          cierreSuaveCajones: c,
+          llevaManijas: true,
+        })
+        expect(t).not.toContain('y manijas')
+      }
+    }
   })
 })
