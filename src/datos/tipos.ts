@@ -1,0 +1,155 @@
+// Los tipos que se guardan. Salen de ESPECIFICACION 4.2, 4.4 y 4.5.
+//
+// Esta capa importa del motor; el motor nunca importa de aca. El motor es puro
+// y no accede a datos, y esa regla de CLAUDE.md no se toca.
+
+import type { Cotizacion, ConsumoPlacas, Herrajes, ItemPrecio, Tramo } from '../motor/motor.ts'
+
+export type { ItemPrecio }
+
+export type TipoCliente = 'particular' | 'empresa'
+
+export interface Cliente {
+  id: string
+  nombre: string
+  telefono?: string
+  direccion?: string
+  tipo: TipoCliente
+  razonSocial?: string
+  cuit?: string
+  creadoEn: string
+}
+
+export type Arquetipo = 'placard' | 'bajo_mesada' | 'alacena' | 'comoda' | 'cajonera' | 'estanteria'
+
+// El mueble como lo guarda la aplicacion. No es el Mueble del motor: este tiene
+// id, arquetipo, anchoEspacio y los acabados por codigo, y el del motor tiene
+// exteriorRevestido. La unificacion de esos dos modelos esta abierta y es de la
+// tarea 2.2; ver DECISIONES-TECNICAS 5.
+export interface MuebleGuardado {
+  id: string
+  nombre: string
+  arquetipo: Arquetipo
+  alto: number
+  profundidad: number
+  /** Ancho de la pared disponible, no el ocupado. */
+  anchoEspacio: number
+  tramos: Tramo[]
+  acabadoInterior: string
+  acabadoExterior: string
+  cierreSuavePuertas: boolean
+  cierreSuaveCajones: boolean
+  llevaManijas: boolean
+  tipoManija?: string
+  llevaZocalo: boolean
+  alturaZocalo?: number
+  multiplicadorManoObra: number
+}
+
+export type EstadoPresupuesto = 'borrador' | 'enviado' | 'aceptado' | 'rechazado'
+
+// Solo un borrador se recalcula con la lista vigente. Enviado, aceptado y
+// rechazado quedan congelados con la lista que usaron.
+export const ESTADOS_CONGELADOS: readonly EstadoPresupuesto[] = ['enviado', 'aceptado', 'rechazado']
+
+export function estaCongelado(estado: EstadoPresupuesto): boolean {
+  return ESTADOS_CONGELADOS.includes(estado)
+}
+
+// Lo que hay que congelar al emitir para poder reproducir el presupuesto meses
+// despues sin recalcular nada. Es el hueco que DEUDA-MOTOR tenia fichado:
+// Presupuesto lo referenciaba y no estaba definido en ningun lado.
+//
+// La regla para decidir que entra: si un cambio posterior en otra tabla o en
+// una constante del motor podria mover el numero, el numero va guardado.
+export interface SnapshotMueble {
+  muebleId: string
+  nombre: string
+  /** El texto del PDF. ESPECIFICACION 8 lo quiere editable, asi que se guarda. */
+  descripcion: string
+  cotizacion: Cotizacion
+  consumo: ConsumoPlacas[]
+  herrajes: Herrajes
+}
+
+export interface SnapshotCalculo {
+  generadoEn: string
+  /** La version de lista con la que se calculo. Redundante con
+   *  Presupuesto.listaPreciosId a proposito: el snapshot tiene que poder
+   *  leerse solo. */
+  listaPreciosId: string
+  muebles: SnapshotMueble[]
+
+  subtotalMateriales: number
+  varios: number
+  totalMateriales: number
+  efectivo: number
+  mitadYMitad: number
+  bancarizado: number
+  tarjeta: number
+
+  /** Lo que Fernando decidio cobrar. Criterio comercial, no redondeo, asi que
+   *  no se puede recalcular: si no se guarda, se pierde. */
+  totalCobrado?: number
+
+  /** Las constantes vigentes al congelar. Si manana cambia el IVA o el
+   *  multiplicador por defecto, un presupuesto viejo tiene que seguir
+   *  explicandose con los numeros con los que se hizo. */
+  constantes: {
+    margenVarios: number
+    multiplicadorManoObra: number
+    recargoMitadYMitad: number
+    recargoBancarizado: number
+    recargoTarjeta: number
+  }
+}
+
+export interface Presupuesto {
+  id: string
+  clienteId: string
+  fecha: string
+  estado: EstadoPresupuesto
+  /** Con que version de la lista se calculo por ultima vez. Se congela cuando
+   *  el presupuesto deja de ser borrador. */
+  listaPreciosId: string
+  muebles: MuebleGuardado[]
+  diasEntrega: number
+  diasValidez: number
+  notas?: string
+  snapshot?: SnapshotCalculo
+  version: number
+}
+
+// ESPECIFICACION 4.4. La fila es la lista entera, no un diff contra la
+// anterior: son trece items y unas pocas actualizaciones por ano, asi que
+// guardar todo cuesta unos kilobytes y reproducir un presupuesto viejo es leer
+// una fila.
+export interface ListaPreciosGuardada {
+  id: string
+  /** Numero de version. La vigente es la de mayor numero: no hay puntero a la
+   *  vigente en ningun lado, porque es un dato que se puede desincronizar y
+   *  que ya se puede deducir. */
+  version: number
+  vigenteDesde: string
+  /** De donde salio esta version. Es lo que hace navegable el historial. */
+  nota: string
+  items: Record<string, ItemPrecio>
+}
+
+// ESPECIFICACION 4.5.
+export interface Acabado {
+  id: string
+  nombre: string
+  colorHex: string
+  texturaUrl?: string
+  /** Apunta a un item de la lista de precios. */
+  codigoPrecio: string
+  /** Si es true, la veta no importa y la pieza puede rotar en el plan de corte. */
+  esBlanco: boolean
+  /** Que tan seguro es codigoPrecio. Mientras no sepamos a que gama pertenece
+   *  cada acabado es una suposicion, y CLAUDE.md pide que eso se vea en el
+   *  dato y no solo en un comentario. */
+  confianzaPrecio: 'confirmado' | 'inferido' | 'pendiente'
+  /** De donde salio el acabado. */
+  origen: string
+}

@@ -625,5 +625,16 @@ export {
   cuerpoVacio,
   cuerpoPorDefecto,
 } from './dominio.ts'
-export type { Pieza, Cuerpo, Tramo, Mueble, Material, Problema, Gravedad } from './dominio.ts'
+export type {
+  Pieza,
+  Cuerpo,
+  Tramo,
+  Mueble,
+  Material,
+  Problema,
+  Gravedad,
+  Herrajes,
+  ConsumoPlacas,
+} from './dominio.ts'
 export { LISTA_CUADERNO, pendientes } from './precios.ts'
+export type { ItemPrecio, ListaPrecios, Confianza } from './precios.ts'
