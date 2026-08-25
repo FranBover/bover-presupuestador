@@ -16,6 +16,7 @@ import {
 import { LISTA_CUADERNO } from './precios.ts'
 import {
   cuerpoVacio,
+  cuerpoPorDefecto,
   HOLGURA_FRENTE,
   type Cuerpo,
   type Mueble,
@@ -618,5 +619,79 @@ describe('multiplicador de mano de obra y escalon del 50 y 50', () => {
     // del PDF. Verificado en ANALISIS-CUADERNO 7.
     expect(c.mitadYMitad * 1.21).not.toBe(2420000)
     expect(c.tarjeta).toBeCloseTo(c.bancarizado * 1.2, 6)
+  })
+})
+
+describe('valores por defecto por tipo de cuerpo', () => {
+  test('los cuatro que documenta la especificacion 6.5', () => {
+    const p = cuerpoPorDefecto('a', 'puertas', 90)
+    expect([p.puertas, p.estantes]).toStrictEqual([2, 1])
+
+    const c = cuerpoPorDefecto('b', 'cajones', 60)
+    expect([c.cajones, c.puertas]).toStrictEqual([3, 0])
+
+    const bp = cuerpoPorDefecto('c', 'bajo_pileta', 80)
+    expect(bp.llevaFondo).toBe(false)
+    expect(bp.estantes).toBe(0)
+
+    const h = cuerpoPorDefecto('d', 'hueco', 60)
+    expect(h.llevaPiso).toBe(false)
+    expect(h.estantes).toBe(0)
+  })
+
+  test('los dos que no salen de ningun documento', () => {
+    const e = cuerpoPorDefecto('e', 'estanteria', 80)
+    expect([e.estantes, e.puertas]).toStrictEqual([3, 0])
+
+    const q = cuerpoPorDefecto('f', 'esquinero', 56)
+    expect([q.estantes, q.puertas]).toStrictEqual([2, 0])
+  })
+
+  test('el esquinero nace sin ancho de puerta y por eso avisa solo', () => {
+    const q = cuerpoPorDefecto('f', 'esquinero', 56)
+    expect(q.anchoPuertaEsquinero).toBe(undefined)
+
+    const mueble: Mueble = {
+      nombre: 'Prueba',
+      alto: 200,
+      profundidad: 56,
+      exteriorRevestido: false,
+      cierreSuavePuertas: false,
+      cierreSuaveCajones: false,
+      llevaManijas: false,
+      tramos: [{ cuerpos: [q], uniones: [], extremoIzq: 'visible', extremoDer: 'visible' }],
+    }
+    expect(validarMueble(mueble).map((x) => x.codigo)).toContain('esquinero_sin_ancho_de_puerta')
+  })
+
+  test('cuerpoVacio sigue devolviendo todo en cero', () => {
+    const v = cuerpoVacio('a', 'puertas', 90)
+    expect([v.puertas, v.cajones, v.estantes]).toStrictEqual([0, 0, 0])
+    expect([v.llevaFondo, v.llevaPiso, v.llevaTecho]).toStrictEqual([true, true, true])
+  })
+
+  test('ningun cuerpo por defecto nace invalido', () => {
+    const tipos = ['puertas', 'cajones', 'bajo_pileta', 'hueco', 'estanteria', 'esquinero'] as const
+    for (const tipo of tipos) {
+      const mueble: Mueble = {
+        nombre: 'Prueba',
+        alto: 200,
+        profundidad: 56,
+        exteriorRevestido: false,
+        cierreSuavePuertas: false,
+        cierreSuaveCajones: false,
+        llevaManijas: false,
+        tramos: [
+          {
+            cuerpos: [cuerpoPorDefecto('a', tipo, 56)],
+            uniones: [],
+            extremoIzq: 'visible',
+            extremoDer: 'visible',
+          },
+        ],
+      }
+      const errores = validarMueble(mueble).filter((x) => x.gravedad === 'error')
+      expect(errores).toStrictEqual([])
+    }
   })
 })

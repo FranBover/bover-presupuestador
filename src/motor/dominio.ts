@@ -162,4 +162,34 @@ export function cuerpoVacio(id: string, tipo: TipoCuerpo, ancho: number): Cuerpo
   }
 }
 
+// Los valores por defecto de cada tipo de cuerpo. Viven en el motor y no en la
+// interfaz porque son reglas del dominio, y asi quedan testeadas.
+//
+// Los cuatro primeros salen de ESPECIFICACION 6.5. Los dos ultimos NO estan en
+// ningun documento: son una suposicion razonable para que la pantalla no
+// arranque vacia, y hay que confirmarlos con Fernando.
+//
+// El esquinero nace sin anchoPuertaEsquinero a proposito. Es el unico numero
+// del mueble que Fernando escribe a mano, asi que el cuerpo arranca disparando
+// el aviso ancho_de_esquinero_ignorado de validarMueble y la interfaz tiene de
+// donde saber que le falta pedirselo.
+export function cuerpoPorDefecto(id: string, tipo: TipoCuerpo, ancho: number): Cuerpo {
+  const base = cuerpoVacio(id, tipo, ancho)
+  switch (tipo) {
+    case 'puertas':
+      return { ...base, puertas: 2, estantes: 1 }
+    case 'cajones':
+      return { ...base, cajones: 3 }
+    case 'bajo_pileta':
+      return { ...base, llevaFondo: false, estantes: 0 }
+    case 'hueco':
+      return { ...base, llevaPiso: false, estantes: 0 }
+    // Los dos que siguen no salen de la especificacion.
+    case 'estanteria':
+      return { ...base, estantes: 3, puertas: 0 }
+    case 'esquinero':
+      return { ...base, estantes: 2, puertas: 0 }
+  }
+}
+
 export const FONDO_ESPESOR = 0.4
