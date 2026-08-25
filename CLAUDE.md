@@ -23,10 +23,16 @@ MARGEN_VARIOS   = 10 %
 MANO_DE_OBRA    = × 2.5           (editable por mueble)
 BANCARIZADO     = + 21 %          (es el IVA)
 TARJETA         = + 20 %          (se aplica sobre el bancarizado)
+50 % Y 50 %     = + 5 %           (PROVISIONAL, rama aparte, no se acumula)
 
 ALTO_PUERTA_TRES_BISAGRAS = 100 cm   (PROVISIONAL, no sale del cuaderno)
 HOLGURA_FRENTE            = 0 cm     (PROVISIONAL, luz entre frentes vecinos)
 ```
+
+`RECARGO_50_50` **no es un escalón de la cadena**: sale de `efectivo` y termina
+ahí. No entra en `bancarizado` ni en `tarjeta`, que siguen saliendo de
+`efectivo`. La prueba está en `ANALISIS-CUADERNO.md` §7: sobre los 2.000.000 del
+PDF de Daniela Jerez, 2.100.000 × 1,21 no da 2.420.000.
 
 `HOLGURA_FRENTE` es la luz entre dos frentes vecinos, y va en **cero a propósito**
 hasta que Fernando dé la medida. La fórmula ya la contempla, así que el día que

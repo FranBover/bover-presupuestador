@@ -246,10 +246,16 @@ El motor y la aplicación tienen modelos parecidos pero no iguales. En el hito 0
 no se definieron los tipos del dominio: el store guarda identificadores y nada
 más.
 
-En el hito 1 llega `dominio.ts` y ahí se unifican, con los dos modelos a la
-vista. La única incompatibilidad real es que el motor usa
-`exteriorRevestido: boolean` y la especificación §4.2 usa `acabadoInterior` y
-`acabadoExterior` con códigos del catálogo.
+En el hito 1 el motor pasó a `src/motor/` con su `dominio.ts`, pero **la
+unificación no se hizo ahí y no era el momento**. Lo único que entró del modelo
+de la especificación §4.2 fue `multiplicadorManoObra`, en la tarea 1.3, porque
+`cotizarMueble` lo necesitaba para pasárselo a la cadena de precios.
+
+La incompatibilidad real sigue abierta: el motor usa `exteriorRevestido:
+boolean` y la especificación §4.2 usa `acabadoInterior` y `acabadoExterior` con
+códigos del catálogo. Resolverla pide el catálogo de acabados, que llega en el
+**hito 2**. Hasta entonces el motor no sabe de acabados, y eso se nota en
+`descripcionMueble`, que enumera cierre suave y manijas pero ningún acabado.
 
 La regla de `CLAUDE.md` sigue mandando: el motor es puro. Si la unificación
 obliga a meterle algo de la aplicación al motor, está mal resuelta.

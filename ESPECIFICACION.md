@@ -211,8 +211,12 @@ laterales = extremos_con_panel + Σ(unión: 1 si compartida, 2 si doble)
 Cuando una unión es compartida, el tramo ocupa 1,8 cm menos de pared:
 
 ```
-anchoOcupado = Σ ancho_cuerpo − 1,8 × uniones_compartidas
+anchoOcupado = Σ ancho_útil_cuerpo − 1,8 × uniones_compartidas
 ```
+
+El **ancho útil** es el ancho cargado, salvo en el esquinero, donde es la
+profundidad. Sumar el ancho cargado hacía que el contador de la pantalla 4
+no coincidiera con lo que ocupan las piezas en cuanto había un esquinero.
 
 **Los extremos tienen tres estados.** Visible usa placa revestida, oculto usa placa blanca, y sin lateral no genera pieza (el mueble va contra la pared y resuelve con el fondo).
 
@@ -351,7 +355,9 @@ El total en efectivo, visible y actualizándose con cada toque. Ese es el motivo
 
 ### 6.5 Contenido del cuerpo
 
-Grilla de pictogramas: puertas, cajones, bajo pileta, hueco de horno o anafe, estantería abierta, esquinero, personalizado.
+Grilla de pictogramas: puertas, cajones, bajo pileta, hueco de horno o anafe, estantería abierta, esquinero.
+
+Y una opción más, que no es un pictograma de contenido: **empezar sin valores por defecto**. No es una clase de cuerpo — el cuerpo sigue siendo de puertas, de cajones o de estantería — es entrar con todo en cero y cargarlo a mano. Por eso `TipoCuerpo` tiene seis valores y no siete: "personalizado" no existe en el dominio.
 
 Una sola pregunta de seguimiento según el tipo. Los defaults tienen que estar bien elegidos o la pantalla no sirve:
 

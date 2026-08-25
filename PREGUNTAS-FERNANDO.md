@@ -51,7 +51,7 @@ Alcanza con fotos de las páginas.
 
 **¿La lista de tarjetas se mantiene?** Confiable 12 cuotas, Master BPN 6, Visa BPN 6. Si cambia seguido va a configuración.
 
-**¿Cuántos milímetros de luz dejás entre dos frentes vecinos?** Entre dos puertas del mismo mueble, y entre una puerta y el cajón de al lado. El sistema lo tiene en cero hasta que lo digas.
+**¿Cuántos milímetros de luz dejás entre dos frentes vecinos?** Entre dos puertas del mismo mueble, entre una puerta y el cajón de al lado, y entre dos cajones uno encima del otro. ¿Es la misma medida en horizontal que en vertical? El sistema lo tiene en cero hasta que lo digas.
 
 ---
 

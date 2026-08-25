@@ -10,10 +10,9 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
-Estado hoy, al cerrar la tarea 1.2: **§1, §2, §3, §4, §5, §6, §8 y §9
-resueltos**. Quedan §7 y §10 para la tarea 1.3, y los huecos de documentos
-del final, que se van cerrando a medida que aparecen. `npm test` da 38 en
-verde.
+Estado hoy, al cerrar el hito 1: **§1 a §11 resueltos, los once**. Quedan los
+huecos de documentos del final, que se van cerrando a medida que aparecen.
+`npm test` da 60 en verde.
 
 ---
 
@@ -103,6 +102,32 @@ documentar cuánta luz lleva.
 
 ---
 
+### 11 · `anchoOcupado` suma el ancho cargado y no el ancho útil
+
+> **RESUELTO** en `46afd6f` (tarea 1.3).
+
+Apareció con el diferencial de la tarea 1.2, ya cerrada §3 y §4. El número 11
+es el siguiente libre, no el orden en que se encontró.
+
+`anchoOcupado` sumaba `cuerpo.ancho` mientras `piezasDeTramo` usa el ancho
+útil, que en un esquinero es la profundidad. En el tramo de tres cuerpos del
+mueble de prueba el contador daba **238,2** y las piezas ocupaban **204,2**.
+El ancho del esquinero se descartaba en el despiece pero no en el contador.
+
+Es la misma clase de error que §4: una regla escrita en dos lugares. Se
+resolvió con `anchoUtilDe`, la función que había salido justamente de §4.
+
+**Dónde importaba.** La pantalla 4 muestra cuánto de la pared se ocupó y cuánto
+falta. La primera vez que se cargara una cocina en L, ese contador mentía 34 cm
+delante del cliente.
+
+La profundidad pasó a ser parámetro obligatorio de `anchoOcupado`, para que la
+forma de llamarla que daba mal deje de compilar. **`vista-previa-3d.html` la
+llama con un solo argumento**: hay que corregirlo cuando el prototipo se porte
+en el hito 5.
+
+---
+
 ## Falta implementar lo que los documentos ya prometen
 
 ### 6 · No hay ninguna validación
@@ -121,6 +146,12 @@ Hace falta una función de validación pura en el motor, que devuelva la lista
 de problemas. La interfaz decide si avisa o bloquea; el motor solo informa.
 
 ### 7 · El multiplicador de mano de obra no es editable
+
+> **RESUELTO** en `1cdf325` (tarea 1.3). `cotizarDesdeLineas` toma el
+> multiplicador como tercer parámetro opcional, y `Mueble` suma
+> `multiplicadorManoObra?`. El escalón del 50 % y 50 % entró como
+> `RECARGO_50_50 = 0.05`, provisional, y `mitadYMitad` en `Cotizacion`.
+> **No se acumula**: sale de `efectivo` y termina ahí.
 
 `cotizarDesdeLineas` usa la constante 2,5 fija. La especificación §5.6 dice
 "multiplicador editable por mueble" y la pantalla 8 lo pide editable. Falta el
@@ -158,6 +189,10 @@ inventado"_.
 Mientras existan, alguien los va a usar. Borrarlos al portar.
 
 ### 10 · Faltan los valores por defecto por tipo de cuerpo
+
+> **RESUELTO** en `395c043` (tarea 1.3). `cuerpoPorDefecto(id, tipo, ancho)`.
+> Los cuatro de §6.5 salen del documento; `estanteria` y `esquinero` no están
+> en ninguna parte y quedan marcados como suposición en el código.
 
 `cuerpoVacio` devuelve todo en cero. Los defaults de §6.5 (puertas → 2 puertas
 y 1 estante, cajonera → 3 cajones, bajo pileta → sin fondo, hueco → sin piso)
