@@ -12,6 +12,16 @@ export const MULTIPLICADOR_MANO_OBRA = 2.5
 export const RECARGO_BANCARIZADO = 0.21
 export const RECARGO_TARJETA = 0.2
 
+// PROVISIONAL, en cero hasta que Fernando lo diga. Es la luz entre dos frentes
+// vecinos: entre dos puertas del mismo cuerpo, y entre el frente de un cuerpo y
+// el del cuerpo de al lado. En la realidad hay unos milimetros, pero el numero
+// no esta relevado. Va en cero a proposito: el hito 6 calibra el consumo de
+// placas contra el cuaderno, y si metemos ahora una medida inventada en el
+// ancho de cada frente, calibramos contra una suposicion nuestra y queda
+// cocida adentro. La formula ya la contempla, asi que el dia que de la medida
+// es tocar esta constante y nada mas.
+export const HOLGURA_FRENTE = 0
+
 // PROVISIONAL. La especificacion 9 lo lista como pendiente de confirmar con
 // Fernando: dice que "generalmente" pone tres bisagras cuando la puerta es
 // grande, sin dar el numero. Los 100 cm son una suposicion para que el motor

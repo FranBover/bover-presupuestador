@@ -10,7 +10,7 @@ import {
   sugerenciasRedondeo,
   type LineaMateriales,
 } from './motor.ts'
-import { cuerpoVacio, type Cuerpo, type Mueble, type Tramo } from './dominio.ts'
+import { cuerpoVacio, HOLGURA_FRENTE, type Cuerpo, type Mueble, type Tramo } from './dominio.ts'
 
 function linea(codigo: string, subtotal: number): LineaMateriales {
   return { codigo, cantidad: 1, precioUnitario: subtotal, subtotal }
@@ -173,7 +173,12 @@ describe('geometria del mueble', () => {
 
     const hojas = piezas.filter((p) => p.tipo === 'frente_puerta')
     expect(hojas[0].caja.z).toBe(56)
-    expect(hojas[0].caja.w).toBe(60)
+    // 59,55 y no 60. El cuerpo mide 120, pero su union derecha es compartida,
+    // asi que el frente llega hasta el eje del panel compartido: 120 - 0,9 =
+    // 119,1, repartido entre dos hojas. El 60 de antes tenia adentro el solape
+    // de DEUDA-MOTOR 5, donde esta hoja se pisaba 1,8 cm con el frente del
+    // cajon de al lado. No volver a ponerlo en 60.
+    expect(hojas[0].caja.w).toBe(59.55)
 
     const h = contarHerrajes(mueble)
     expect(h.bisagras).toBe(4)
@@ -275,5 +280,72 @@ describe('bisagras del esquinero', () => {
 
   test('la puerta del esquinero cuenta una manija', () => {
     expect(contarHerrajes(conEsquinero({ bisagrasPorPuerta: 3 })).manijas).toBe(1)
+  })
+})
+
+describe('frentes vecinos', () => {
+  // Regresion de DEUDA-MOTOR 5. Antes, en una union compartida, la segunda
+  // puerta iba de 60 a 120 y el primer frente de cajon de 118,2 a 178,2: se
+  // pisaban los 1,8 cm del panel compartido.
+  const dosCuerpos = (union: 'compartida' | 'doble'): Mueble => ({
+    nombre: 'Bajo mesada',
+    alto: 74,
+    profundidad: 56,
+    exteriorRevestido: false,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: true,
+    tramos: [
+      {
+        cuerpos: [
+          { ...cuerpoVacio('a', 'puertas', 120), puertas: 2 },
+          { ...cuerpoVacio('b', 'cajones', 60), cajones: 4 },
+        ],
+        uniones: [union],
+        extremoIzq: 'visible',
+        extremoDer: 'visible',
+      },
+    ],
+  })
+
+  const rangos = (m: Mueble) =>
+    piezasDeMueble(m)
+      .filter((p) => p.tipo.startsWith('frente'))
+      .map((p) => [p.cuerpoId, p.caja.x, p.caja.x + p.caja.w] as const)
+
+  test('con union compartida los frentes no comparten ni un milimetro', () => {
+    const r = rangos(dosCuerpos('compartida'))
+    const deA = r.filter(([id]) => id === 'a')
+    const deB = r.filter(([id]) => id === 'b')
+    const finA = Math.max(...deA.map(([, , fin]) => fin))
+    const inicioB = Math.min(...deB.map(([, ini]) => ini))
+    expect(finA).toBeLessThanOrEqual(inicioB + 1e-9)
+    expect(finA).toBeCloseTo(119.1, 10)
+    expect(inicioB).toBeCloseTo(119.1, 10)
+  })
+
+  test('ningun par de frentes se solapa, ni con union doble', () => {
+    for (const union of ['compartida', 'doble'] as const) {
+      const r = rangos(dosCuerpos(union))
+      for (const [ida, ia, fa] of r) {
+        for (const [idb, ib, fb] of r) {
+          if (ida === idb) continue
+          const solape = Math.min(fa, fb) - Math.max(ia, ib)
+          expect(solape).toBeLessThanOrEqual(1e-9)
+        }
+      }
+    }
+  })
+
+  test('con union doble los frentes se tocan en el borde, como antes', () => {
+    const r = rangos(dosCuerpos('doble'))
+    const finA = Math.max(...r.filter(([id]) => id === 'a').map(([, , f]) => f))
+    const inicioB = Math.min(...r.filter(([id]) => id === 'b').map(([, i]) => i))
+    expect(finA).toBeCloseTo(120, 10)
+    expect(inicioB).toBeCloseTo(120, 10)
+  })
+
+  test('HOLGURA_FRENTE en cero no mueve ningun numero', () => {
+    expect(HOLGURA_FRENTE).toBe(0)
   })
 })

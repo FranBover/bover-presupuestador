@@ -6,6 +6,7 @@ import {
   RECARGO_BANCARIZADO,
   RECARGO_TARJETA,
   ALTO_PUERTA_TRES_BISAGRAS,
+  HOLGURA_FRENTE,
   type Cuerpo,
   type Tramo,
   type Mueble,
@@ -141,22 +142,43 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
 
     const zFrente = prof
 
+    // Limites horizontales del frente. Va de borde exterior a borde exterior,
+    // salvo donde hay una union compartida: ahi el limite cae en el eje del
+    // panel compartido, asi que cada vecino llega hasta la mitad y los dos
+    // frentes se tocan sin pisarse. En una union doble los cuerpos no se
+    // solapan y los frentes ya quedaban pegados.
+    // La holgura es media de cada lado que de a un vecino, para que entre los
+    // dos vecinos quede una completa.
+    const vecinoIzq = i > 0
+    const vecinoDer = i < ultimo
+    const compartidaIzq = vecinoIzq && tramo.uniones[i - 1] === 'compartida'
+    const compartidaDer = vecinoDer && tramo.uniones[i] === 'compartida'
+
+    const frenteIzq = x + (compartidaIzq ? ESPESOR / 2 : 0) + (vecinoIzq ? HOLGURA_FRENTE / 2 : 0)
+    const frenteDer =
+      x + anchoUtil - (compartidaDer ? ESPESOR / 2 : 0) - (vecinoDer ? HOLGURA_FRENTE / 2 : 0)
+    const anchoFrente = frenteDer - frenteIzq
+
     if (esquinero && cuerpo.anchoPuertaEsquinero) {
+      // El ancho lo escribe Fernando a mano, porque parte del frente queda
+      // tapado por el retorno del cuerpo vecino. Se respeta tal cual: solo se
+      // ubica desde el limite que corresponde.
       push(
         'frente_puerta',
         cuerpo.id,
-        { x, y: 0, z: zFrente, w: cuerpo.anchoPuertaEsquinero, h: alto, d: ESPESOR },
+        { x: frenteIzq, y: 0, z: zFrente, w: cuerpo.anchoPuertaEsquinero, h: alto, d: ESPESOR },
         'z',
         true,
         true,
       )
     } else {
       for (let j = 0; j < cuerpo.puertas; j++) {
-        const w = cuerpo.ancho / cuerpo.puertas
+        // Entre dos puertas del mismo cuerpo va una holgura completa.
+        const w = (anchoFrente - (cuerpo.puertas - 1) * HOLGURA_FRENTE) / cuerpo.puertas
         push(
           'frente_puerta',
           cuerpo.id,
-          { x: x + j * w, y: 0, z: zFrente, w, h: alto, d: ESPESOR },
+          { x: frenteIzq + j * (w + HOLGURA_FRENTE), y: 0, z: zFrente, w, h: alto, d: ESPESOR },
           'z',
           true,
           true,
@@ -167,7 +189,7 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
         push(
           'frente_cajon',
           cuerpo.id,
-          { x, y: j * h, z: zFrente, w: cuerpo.ancho, h, d: ESPESOR },
+          { x: frenteIzq, y: j * h, z: zFrente, w: anchoFrente, h, d: ESPESOR },
           'z',
           true,
           true,
