@@ -17,13 +17,12 @@ listo para empezar a desarrollar.
 
 - `motor-presupuestos/` — motor de calculo con 14 tests en verde
 - `vista-previa-3d.html` — prototipo de la vista 3D (necesita `motor.js` al lado)
-- `src/recursos/logo-bover-maderas.png` — logotipo completo, aplanado sobre
-  blanco. Es el del encabezado del PDF del hito 4.
-- `src/recursos/icono-fuente-blanco.png` — la marca sobre blanco
+- `recursos/originales/logo-bover-maderas-transparente.png` — el logotipo
+  completo. PNG real, 1008 × 381, con alfa. Es el unico sin degradar y el
+  que va en el encabezado del PDF del hito 4.
 - `public/icono-fuente.png` — la marca sobre verde a sangre, 1024 × 1024.
   Fuente de los seis iconos de la PWA.
-- `recursos/originales/logo-bover-maderas-transparente.png` — el original
-  apaisado con transparencia. Archivado: no sirve como fuente de iconos.
+- `src/recursos/icono-fuente-blanco.png` — la marca sobre blanco
 
 ## Estado
 
@@ -57,5 +56,6 @@ npm run dev          # servidor de desarrollo en http://localhost:5173
 Los iconos ya estan generados y versionados. Solo hay que volver a correr
 `npm run generar-iconos` si cambia `public/icono-fuente.png`.
 
-El logo del PDF y la variante blanca del icono estan en `src/recursos/`,
-fuera de `public/` para que el service worker no los precachee.
+La variante blanca del icono esta en `src/recursos/` y el logotipo del PDF en
+`recursos/originales/`, los dos fuera de `public/` para que el service worker
+no los precachee.
