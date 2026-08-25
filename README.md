@@ -17,8 +17,13 @@ listo para empezar a desarrollar.
 
 - `motor-presupuestos/` — motor de calculo con 14 tests en verde
 - `vista-previa-3d.html` — prototipo de la vista 3D (necesita `motor.js` al lado)
-- `logo-bover-maderas*.png` — logo recortado, con y sin fondo
-- 'logobovermaderastransparente.png'
+- `src/recursos/logo-bover-maderas.png` — logotipo completo, aplanado sobre
+  blanco. Es el del encabezado del PDF del hito 4.
+- `src/recursos/icono-fuente-blanco.png` — la marca sobre blanco
+- `public/icono-fuente.png` — la marca sobre verde a sangre, 1024 × 1024.
+  Fuente de los seis iconos de la PWA.
+- `recursos/originales/logo-bover-maderas-transparente.png` — el original
+  apaisado con transparencia. Archivado: no sirve como fuente de iconos.
 
 ## Estado
 

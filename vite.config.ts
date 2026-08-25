@@ -40,7 +40,7 @@ export default defineConfig({
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
-        // La fuente del icono pesa 166 KB y no se muestra en ninguna pantalla.
+        // La fuente del icono pesa 62 KB y no se muestra en ninguna pantalla.
         globIgnores: ['**/icono-fuente*.png'],
       },
     }),
