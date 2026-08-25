@@ -23,8 +23,13 @@ export function interiorDe(cuerpo: Cuerpo): number {
   return cuerpo.ancho - 2 * ESPESOR
 }
 
-export function anchoOcupado(tramo: Tramo): number {
-  const suma = tramo.cuerpos.reduce((a, c) => a + c.ancho, 0)
+// Cuanto de la pared ocupa el tramo. Suma anchos utiles, no anchos cargados:
+// en un esquinero manda la profundidad, igual que en piezasDeTramo. Antes
+// sumaba cuerpo.ancho y el contador de la pantalla 4 mentia en cuanto habia un
+// esquinero. La profundidad es obligatoria justamente para que no se pueda
+// llamar de la manera que daba mal.
+export function anchoOcupado(tramo: Tramo, profundidad: number): number {
+  const suma = tramo.cuerpos.reduce((a, c) => a + anchoUtilDe(c, profundidad), 0)
   const compartidas = tramo.uniones.filter((u) => u === 'compartida').length
   return suma - compartidas * ESPESOR
 }

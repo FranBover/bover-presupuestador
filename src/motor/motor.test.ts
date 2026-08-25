@@ -118,7 +118,7 @@ describe('geometria del mueble', () => {
       extremoDer: 'visible',
     }
     expect(contarLaterales(tramo)).toBe(6)
-    expect(anchoOcupado(tramo)).toBe(270)
+    expect(anchoOcupado(tramo, 56)).toBe(270)
   })
 
   test('restar un lateral en cada union baja de 6 a 4 paneles', () => {
@@ -133,7 +133,7 @@ describe('geometria del mueble', () => {
       extremoDer: 'visible',
     }
     expect(contarLaterales(tramo)).toBe(4)
-    expect(Math.round(anchoOcupado(tramo) * 10) / 10).toBe(266.4)
+    expect(Math.round(anchoOcupado(tramo, 56) * 10) / 10).toBe(266.4)
   })
 
   test('un extremo contra pared sin lateral resta un panel', () => {
@@ -469,7 +469,7 @@ describe('casos borde del despiece', () => {
   test('tramo de un solo cuerpo: dos laterales, sin uniones, y el frente entero', () => {
     const t = soloUno()
     expect(contarLaterales(t)).toBe(2)
-    expect(anchoOcupado(t)).toBe(90)
+    expect(anchoOcupado(t, 56)).toBe(90)
 
     const piezas = piezasDeMueble(mueble(t))
     expect(piezas.filter((p) => p.tipo === 'lateral').length).toBe(2)
@@ -513,5 +513,54 @@ describe('casos borde del despiece', () => {
 
     // Lo demas queda igual: sacar el fondo no toca ninguna otra pieza.
     expect(sin.length).toBe(con.length - 1)
+  })
+})
+
+describe('anchoOcupado con esquinero', () => {
+  // El contador de la pantalla 4 sumaba cuerpo.ancho, mientras el despiece usa
+  // el ancho util. Con un esquinero de por medio los dos numeros no coincidian:
+  // 238,2 contra los 204,2 que ocupan las piezas.
+  const tramo: Tramo = {
+    cuerpos: [
+      { ...cuerpoVacio('c', 'esquinero', 90), anchoPuertaEsquinero: 45 },
+      cuerpoVacio('d', 'estanteria', 80),
+      cuerpoVacio('e', 'bajo_pileta', 70),
+    ],
+    uniones: ['doble', 'compartida'],
+    extremoIzq: 'sin_lateral',
+    extremoDer: 'oculto',
+  }
+
+  test('descuenta el ancho cargado del esquinero y usa la profundidad', () => {
+    // 56 + 80 + 70 - 1,8 de la union compartida
+    expect(anchoOcupado(tramo, 56)).toBeCloseTo(204.2, 10)
+    // Con el ancho cargado daba 90 + 80 + 70 - 1,8
+    expect(anchoOcupado(tramo, 56)).not.toBeCloseTo(238.2, 10)
+  })
+
+  test('coincide con lo que ocupan las piezas del mismo tramo', () => {
+    const mueble: Mueble = {
+      nombre: 'En L',
+      alto: 74,
+      profundidad: 56,
+      exteriorRevestido: false,
+      cierreSuavePuertas: false,
+      cierreSuaveCajones: false,
+      llevaManijas: false,
+      tramos: [tramo],
+    }
+    const piezas = piezasDeMueble(mueble)
+    const derecha = Math.max(...piezas.map((p) => p.caja.x + p.caja.w))
+    expect(derecha).toBeCloseTo(anchoOcupado(tramo, mueble.profundidad), 10)
+  })
+
+  test('sin esquinero sigue dando lo mismo que antes', () => {
+    const sinEsquinero: Tramo = {
+      cuerpos: [cuerpoVacio('a', 'puertas', 120), cuerpoVacio('b', 'cajones', 60)],
+      uniones: ['compartida'],
+      extremoIzq: 'visible',
+      extremoDer: 'visible',
+    }
+    expect(anchoOcupado(sinEsquinero, 56)).toBeCloseTo(178.2, 10)
   })
 })
