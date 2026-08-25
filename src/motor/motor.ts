@@ -13,6 +13,7 @@ import {
   type Pieza,
   type Material,
   type Herrajes,
+  type Problema,
   type ConsumoPlacas,
 } from './dominio.ts'
 import { type ListaPrecios, precio } from './precios.ts'
@@ -33,6 +34,13 @@ export function contarLaterales(tramo: Tramo): number {
     (tramo.extremoIzq === 'sin_lateral' ? 0 : 1) + (tramo.extremoDer === 'sin_lateral' ? 0 : 1)
   const internos = tramo.uniones.reduce((a, u) => a + (u === 'compartida' ? 1 : 2), 0)
   return extremos + internos
+}
+
+// El esquinero ocupa un cuadrado de lado igual a la profundidad, asi que su
+// ancho cargado no se usa. Vive aca y no repetido en cada lugar que lo
+// necesite: duplicar la regla es lo que causo DEUDA-MOTOR 4.
+export function anchoUtilDe(cuerpo: Cuerpo, profundidad: number): number {
+  return cuerpo.tipo === 'esquinero' ? profundidad : cuerpo.ancho
 }
 
 export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
@@ -67,7 +75,7 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
 
   tramo.cuerpos.forEach((cuerpo, i) => {
     const esquinero = cuerpo.tipo === 'esquinero'
-    const anchoUtil = esquinero ? prof : cuerpo.ancho
+    const anchoUtil = anchoUtilDe(cuerpo, prof)
 
     const hayIzq =
       !(i === 0 && tramo.extremoIzq === 'sin_lateral') &&
@@ -231,6 +239,141 @@ export function bisagrasDe(cuerpo: Cuerpo, altoPuerta: number): number {
   return puertas * sugeridas
 }
 
+// Funcion pura: mira el mueble y devuelve la lista de problemas. No lanza, no
+// corrige y no bloquea. La interfaz decide que hacer con cada uno.
+export function validarMueble(mueble: Mueble): Problema[] {
+  const problemas: Problema[] = []
+  const interiorMinimo = 2 * ESPESOR
+
+  if (mueble.alto <= 0) {
+    problemas.push({
+      codigo: 'alto_invalido',
+      gravedad: 'error',
+      mensaje: `El alto del mueble tiene que ser mayor que cero, y es ${mueble.alto}.`,
+    })
+  }
+  if (mueble.profundidad <= 0) {
+    problemas.push({
+      codigo: 'profundidad_invalida',
+      gravedad: 'error',
+      mensaje: `La profundidad del mueble tiene que ser mayor que cero, y es ${mueble.profundidad}.`,
+    })
+  }
+  if (mueble.tramos.length === 0) {
+    problemas.push({
+      codigo: 'mueble_sin_tramos',
+      gravedad: 'error',
+      mensaje: 'El mueble no tiene ningun tramo, asi que no genera ninguna pieza.',
+    })
+  }
+
+  const vistos = new Set<string>()
+  const duplicados = new Set<string>()
+
+  mueble.tramos.forEach((tramo, t) => {
+    const numero = t + 1
+
+    if (tramo.cuerpos.length === 0) {
+      problemas.push({
+        codigo: 'tramo_sin_cuerpos',
+        gravedad: 'error',
+        mensaje: `El tramo ${numero} no tiene ningun cuerpo.`,
+        tramo: t,
+      })
+    }
+
+    const esperadas = Math.max(0, tramo.cuerpos.length - 1)
+    if (tramo.uniones.length !== esperadas) {
+      problemas.push({
+        codigo: 'uniones_descuadradas',
+        gravedad: 'error',
+        mensaje:
+          `El tramo ${numero} tiene ${tramo.cuerpos.length} cuerpos y ${tramo.uniones.length} ` +
+          `uniones, cuando tendria que tener ${esperadas}. El ancho ocupado sale mal calculado.`,
+        tramo: t,
+      })
+    }
+
+    for (const cuerpo of tramo.cuerpos) {
+      const en = { tramo: t, cuerpoId: cuerpo.id }
+
+      if (vistos.has(cuerpo.id)) duplicados.add(cuerpo.id)
+      vistos.add(cuerpo.id)
+
+      if (cuerpo.cajones > 0 && cuerpo.puertas > 0) {
+        problemas.push({
+          codigo: 'cajones_y_puertas',
+          gravedad: 'error',
+          mensaje: `El cuerpo "${cuerpo.id}" tiene ${cuerpo.cajones} cajones y ${cuerpo.puertas} puertas. Si tiene cajones, no lleva puertas.`,
+          ...en,
+        })
+      }
+
+      const anchoUtil = anchoUtilDe(cuerpo, mueble.profundidad)
+      if (anchoUtil <= interiorMinimo) {
+        problemas.push({
+          codigo: 'ancho_insuficiente',
+          gravedad: 'error',
+          mensaje: `El cuerpo "${cuerpo.id}" mide ${anchoUtil} de ancho util y los dos laterales se comen ${interiorMinimo}. No queda interior.`,
+          ...en,
+        })
+      }
+
+      for (const [campo, valor] of [
+        ['estantes', cuerpo.estantes],
+        ['cajones', cuerpo.cajones],
+        ['puertas', cuerpo.puertas],
+      ] as const) {
+        if (valor < 0) {
+          problemas.push({
+            codigo: 'cantidad_negativa',
+            gravedad: 'error',
+            mensaje: `El cuerpo "${cuerpo.id}" tiene ${valor} ${campo}. No se generan piezas y no avisa nadie.`,
+            ...en,
+          })
+        }
+      }
+
+      if (cuerpo.tipo === 'esquinero') {
+        if (!cuerpo.anchoPuertaEsquinero) {
+          problemas.push({
+            codigo: 'esquinero_sin_ancho_de_puerta',
+            gravedad: 'aviso',
+            mensaje: `El cuerpo esquinero "${cuerpo.id}" no tiene ancho de puerta. Lo escribe Fernando a mano, porque parte del frente queda tapado por el retorno del cuerpo vecino.`,
+            ...en,
+          })
+        } else if (cuerpo.anchoPuertaEsquinero > mueble.profundidad) {
+          problemas.push({
+            codigo: 'puerta_esquinero_muy_ancha',
+            gravedad: 'aviso',
+            mensaje: `La puerta del esquinero "${cuerpo.id}" mide ${cuerpo.anchoPuertaEsquinero} y el cuerpo solo ${mueble.profundidad} de frente.`,
+            ...en,
+          })
+        }
+        if (cuerpo.ancho !== mueble.profundidad) {
+          problemas.push({
+            codigo: 'ancho_de_esquinero_ignorado',
+            gravedad: 'aviso',
+            mensaje: `El cuerpo esquinero "${cuerpo.id}" tiene cargado un ancho de ${cuerpo.ancho}, pero se usa la profundidad del mueble, ${mueble.profundidad}. Ese ancho no se usa para nada.`,
+            ...en,
+          })
+        }
+      }
+    }
+  })
+
+  for (const id of duplicados) {
+    problemas.push({
+      codigo: 'cuerpo_duplicado',
+      gravedad: 'error',
+      mensaje: `Hay mas de un cuerpo con el identificador "${id}". Las piezas quedan sin poder atribuirse a un cuerpo.`,
+      cuerpoId: id,
+    })
+  }
+
+  return problemas
+}
+
 export function contarHerrajes(mueble: Mueble): Herrajes {
   let bisagras = 0
   let correderas = 0
@@ -352,5 +495,5 @@ export {
   areaCorte,
   cuerpoVacio,
 } from './dominio.ts'
-export type { Pieza, Cuerpo, Tramo, Mueble, Material } from './dominio.ts'
+export type { Pieza, Cuerpo, Tramo, Mueble, Material, Problema, Gravedad } from './dominio.ts'
 export { LISTA_CUADERNO, pendientes } from './precios.ts'

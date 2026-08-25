@@ -8,9 +8,17 @@ import {
   contarHerrajes,
   redondearMediaPlaca,
   sugerenciasRedondeo,
+  validarMueble,
   type LineaMateriales,
 } from './motor.ts'
-import { cuerpoVacio, HOLGURA_FRENTE, type Cuerpo, type Mueble, type Tramo } from './dominio.ts'
+import {
+  cuerpoVacio,
+  HOLGURA_FRENTE,
+  type Cuerpo,
+  type Mueble,
+  type Tramo,
+  type Union,
+} from './dominio.ts'
 
 function linea(codigo: string, subtotal: number): LineaMateriales {
   return { codigo, cantidad: 1, precioUnitario: subtotal, subtotal }
@@ -347,5 +355,92 @@ describe('frentes vecinos', () => {
 
   test('HOLGURA_FRENTE en cero no mueve ningun numero', () => {
     expect(HOLGURA_FRENTE).toBe(0)
+  })
+})
+
+describe('validarMueble', () => {
+  const base = (tramos: Tramo[], extra: Partial<Mueble> = {}): Mueble => ({
+    nombre: 'Prueba',
+    alto: 200,
+    profundidad: 56,
+    exteriorRevestido: false,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: false,
+    tramos,
+    ...extra,
+  })
+
+  const unTramo = (cuerpos: Cuerpo[], uniones: Union[] = []): Tramo => ({
+    cuerpos,
+    uniones,
+    extremoIzq: 'visible',
+    extremoDer: 'visible',
+  })
+
+  const codigos = (m: Mueble) => validarMueble(m).map((p) => p.codigo)
+
+  test('un mueble sano no devuelve ningun problema', () => {
+    const m = base([
+      unTramo(
+        [
+          { ...cuerpoVacio('a', 'puertas', 120), puertas: 2, estantes: 1 },
+          { ...cuerpoVacio('b', 'cajones', 60), cajones: 4 },
+        ],
+        ['compartida'],
+      ),
+    ])
+    expect(validarMueble(m)).toStrictEqual([])
+  })
+
+  test('error: un cuerpo con cajones y puertas a la vez', () => {
+    const m = base([unTramo([{ ...cuerpoVacio('a', 'puertas', 120), puertas: 2, cajones: 3 }])])
+    const p = validarMueble(m)
+    expect(p.map((x) => x.codigo)).toContain('cajones_y_puertas')
+    expect(p[0].gravedad).toBe('error')
+    expect(p[0].cuerpoId).toBe('a')
+  })
+
+  test('error: uniones que no son cuerpos menos uno', () => {
+    const m = base([unTramo([cuerpoVacio('a', 'hueco', 60), cuerpoVacio('b', 'hueco', 60)], [])])
+    const p = validarMueble(m)
+    expect(p.map((x) => x.codigo)).toContain('uniones_descuadradas')
+    expect(p[0].tramo).toBe(0)
+  })
+
+  test('error: un tramo sin cuerpos', () => {
+    expect(codigos(base([unTramo([])]))).toContain('tramo_sin_cuerpos')
+  })
+
+  test('error: un ancho que no deja interior', () => {
+    expect(codigos(base([unTramo([cuerpoVacio('a', 'hueco', 3.6)])]))).toContain(
+      'ancho_insuficiente',
+    )
+  })
+
+  test('error: alto o profundidad en cero', () => {
+    const m = base([unTramo([cuerpoVacio('a', 'hueco', 60)])], { alto: 0, profundidad: 0 })
+    const c = codigos(m)
+    expect(c).toContain('alto_invalido')
+    expect(c).toContain('profundidad_invalida')
+  })
+
+  test('aviso: un esquinero sin ancho de puerta', () => {
+    const m = base([unTramo([cuerpoVacio('c', 'esquinero', 56)])])
+    const p = validarMueble(m)
+    const aviso = p.find((x) => x.codigo === 'esquinero_sin_ancho_de_puerta')
+    expect(aviso?.gravedad).toBe('aviso')
+  })
+
+  test('aviso: la puerta del esquinero mas ancha que la profundidad', () => {
+    const m = base([unTramo([{ ...cuerpoVacio('c', 'esquinero', 56), anchoPuertaEsquinero: 80 }])])
+    expect(codigos(m)).toContain('puerta_esquinero_muy_ancha')
+  })
+
+  test('el motor informa y no bloquea: devuelve la lista y sigue calculando', () => {
+    const m = base([unTramo([{ ...cuerpoVacio('a', 'puertas', 120), puertas: 2, cajones: 3 }])])
+    expect(validarMueble(m).length).toBeGreaterThan(0)
+    expect(() => piezasDeMueble(m)).not.toThrow()
+    expect(piezasDeMueble(m).length).toBeGreaterThan(0)
   })
 })

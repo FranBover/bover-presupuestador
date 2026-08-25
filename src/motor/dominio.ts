@@ -105,6 +105,20 @@ export interface Mueble {
   llevaManijas: boolean
 }
 
+export type Gravedad = 'error' | 'aviso'
+
+// El motor informa, no bloquea. Devuelve la lista de problemas y se acabo:
+// quien decide si avisa, si impide seguir o si no hace nada es la interfaz.
+// Es el principio de diseno de CLAUDE.md: donde Fernando tiene criterio, la
+// app sugiere y el decide.
+export interface Problema {
+  codigo: string
+  gravedad: Gravedad
+  mensaje: string
+  tramo?: number
+  cuerpoId?: string
+}
+
 export interface Herrajes {
   bisagras: number
   correderas: number
