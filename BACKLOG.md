@@ -20,11 +20,16 @@ Leer `ESPECIFICACION.md` antes de empezar cualquier tarea.
 
 ## Hito 1 · Motor
 
-El motor ya está escrito y con 14 tests en verde. Esta etapa es portarlo, no reescribirlo.
+El motor ya está escrito. Esta etapa es portarlo, no reescribirlo.
 
-- [ ] Copiar `dominio.ts`, `motor.ts`, `corte.ts`, `precios.ts` a `src/motor/`
-- [ ] Copiar `motor.test.ts`, pasar a Vitest
-- [ ] Verificar que los 14 tests siguen pasando
+Los 14 tests están en verde y ahora se comprueba con un comando: `npm test`
+tiene que decir **16 tests**, los 14 del motor más los 2 de rutas. Antes del
+port no corrían, porque `motor.test.ts` importaba de una ruta que no existía y
+`vite.config.ts` ni siquiera lo tomaba.
+
+- [x] Copiar `dominio.ts`, `motor.ts`, `corte.ts`, `precios.ts` a `src/motor/`
+- [x] Copiar `motor.test.ts`, pasar a Vitest
+- [x] Verificar que los 14 tests siguen pasando
 - [ ] Agregar tests de casos borde: cuerpo esquinero, tramo de un solo cuerpo, extremo sin lateral, mueble sin fondo
 - [ ] Función `descripcionMueble(mueble)` que genere el texto del PDF
 

@@ -4,6 +4,8 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    // El motor importa con la extension .ts explicita. Compatible con noEmit.
+    "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "moduleDetection": "force",
     "verbatimModuleSyntax": true,

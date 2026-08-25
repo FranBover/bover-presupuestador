@@ -23,7 +23,15 @@ MARGEN_VARIOS   = 10 %
 MANO_DE_OBRA    = × 2.5           (editable por mueble)
 BANCARIZADO     = + 21 %          (es el IVA)
 TARJETA         = + 20 %          (se aplica sobre el bancarizado)
+
+ALTO_PUERTA_TRES_BISAGRAS = 100 cm   (PROVISIONAL, no sale del cuaderno)
 ```
+
+`ALTO_PUERTA_TRES_BISAGRAS` es la única que no está verificada: por encima de
+ese alto el motor sugiere tres bisagras en vez de dos. La especificación §9 lo
+lista como pendiente de confirmar con Fernando, que dice que "generalmente"
+pone tres cuando la puerta es grande, sin dar el número. Es una sugerencia que
+él corrige con un toque, no un cálculo.
 
 ## Reglas que no se negocian
 
@@ -81,4 +89,4 @@ Y la escalera de pagos: 2.000.000 → 2.420.000 → 2.904.000.
 
 ## Estado de los datos
 
-La lista de precios es de **junio 2025** y 10 de 12 ítems están inferidos del cuaderno, no confirmados. Sirven para desarrollar, no para cotizar de verdad. Que la interfaz sea honesta al respecto en vez de mostrarlos como si fueran ciertos.
+La lista de precios es de **junio 2025**. De los 12 ítems, **2 están confirmados** (fondo y manija, que aparecen repetidos en dos bloques del cuaderno), **8 están inferidos** de una sola cuenta del cuaderno, y **2 no tienen precio cargado**: zócalo y tapacantos están en 0. Sirven para desarrollar, no para cotizar de verdad. Que la interfaz sea honesta al respecto en vez de mostrarlos como si fueran ciertos: un ítem en 0 no es un ítem gratis.

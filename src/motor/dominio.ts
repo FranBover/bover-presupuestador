@@ -1,13 +1,21 @@
 export const ESPESOR = 1.8
 export const PLACA_ANCHO = 183
 export const PLACA_ALTO = 275
-export const PLACA_AREA = PLACA_ANCHO * PLACA_ALTO
+
+// Se suma a cada pieza al planificar el corte. Vivia en corte.ts, pero figura
+// en la tabla de constantes de CLAUDE.md y de la especificacion 5.1, donde el
+// resto esta aca.
+export const KERF = 0.4
 
 export const MARGEN_VARIOS = 0.1
 export const MULTIPLICADOR_MANO_OBRA = 2.5
 export const RECARGO_BANCARIZADO = 0.21
 export const RECARGO_TARJETA = 0.2
 
+// PROVISIONAL. La especificacion 9 lo lista como pendiente de confirmar con
+// Fernando: dice que "generalmente" pone tres bisagras cuando la puerta es
+// grande, sin dar el numero. Los 100 cm son una suposicion para que el motor
+// sugiera algo, no un dato del cuaderno.
 export const ALTO_PUERTA_TRES_BISAGRAS = 100
 
 export type Material = 'blanca' | 'revestida' | 'fondo'
@@ -85,7 +93,6 @@ export interface Mueble {
   cierreSuavePuertas: boolean
   cierreSuaveCajones: boolean
   llevaManijas: boolean
-  factorAprovechamiento?: number
 }
 
 export interface Herrajes {

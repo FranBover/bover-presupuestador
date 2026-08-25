@@ -7,13 +7,8 @@ package-lock.json
 # le repagina las tablas. No se toca.
 *.md
 
-# Motor todavia suelto en la raiz. Se formatea cuando se mueva a src/motor/
-# en el hito 1, junto con el resto del codigo.
-/corte.ts
-/dominio.ts
-/motor.ts
-/motor.test.ts
-/precios.ts
+# El motor ya vive en src/motor/ y se formatea con el resto del codigo.
+# El prototipo 3D queda afuera hasta que se porte en el hito 5.
 /vista-previa-3d.html
 
 # Iconos generados

@@ -1,5 +1,4 @@
-import { test, describe } from 'node:test'
-import assert from 'node:assert/strict'
+import { test, describe, expect } from 'vitest'
 import {
   cotizarDesdeLineas,
   contarLaterales,
@@ -10,8 +9,8 @@ import {
   redondearMediaPlaca,
   sugerenciasRedondeo,
   type LineaMateriales,
-} from '../src/motor.ts'
-import { cuerpoVacio, type Mueble, type Tramo } from '../src/dominio.ts'
+} from './motor.ts'
+import { cuerpoVacio, type Mueble, type Tramo } from './dominio.ts'
 
 function linea(codigo: string, subtotal: number): LineaMateriales {
   return { codigo, cantidad: 1, precioUnitario: subtotal, subtotal }
@@ -23,8 +22,8 @@ describe('cadena de precios contra el cuaderno', () => {
       [linea('placa_revestida_b', 138300), linea('corredera', 60000), linea('manija', 10000)],
       20000,
     )
-    assert.equal(c.totalMateriales, 228300)
-    assert.equal(c.efectivo, 570750)
+    expect(c.totalMateriales).toBe(228300)
+    expect(c.efectivo).toBe(570750)
   })
 
   test('bloque 2: materiales 379.000 + varios 40.000 => 1.047.500', () => {
@@ -38,8 +37,8 @@ describe('cadena de precios contra el cuaderno', () => {
       ],
       40000,
     )
-    assert.equal(c.totalMateriales, 419000)
-    assert.equal(c.efectivo, 1047500)
+    expect(c.totalMateriales).toBe(419000)
+    expect(c.efectivo).toBe(1047500)
   })
 
   test('bloque 3: materiales 541.000 + varios 50.000 => 1.477.500', () => {
@@ -52,8 +51,8 @@ describe('cadena de precios contra el cuaderno', () => {
       ],
       50000,
     )
-    assert.equal(c.totalMateriales, 591000)
-    assert.equal(c.efectivo, 1477500)
+    expect(c.totalMateriales).toBe(591000)
+    expect(c.efectivo).toBe(1477500)
   })
 
   test('bloque 4: materiales 702.600 + varios 55.000 => 1.894.000', () => {
@@ -68,33 +67,33 @@ describe('cadena de precios contra el cuaderno', () => {
       ],
       55000,
     )
-    assert.equal(c.totalMateriales, 757600)
-    assert.equal(c.efectivo, 1894000)
+    expect(c.totalMateriales).toBe(757600)
+    expect(c.efectivo).toBe(1894000)
   })
 
   test('el varios automatico del 10% cae cerca del que anota a mano', () => {
     const auto = cotizarDesdeLineas([linea('x', 702600)])
-    assert.equal(Math.round(auto.varios), 70260)
-    assert.ok(Math.abs(auto.varios - 55000) / 702600 < 0.03)
+    expect(Math.round(auto.varios)).toBe(70260)
+    expect(Math.abs(auto.varios - 55000) / 702600 < 0.03).toBe(true)
   })
 
   test('escalera de pago del PDF de Daniela Jerez', () => {
     const c = cotizarDesdeLineas([linea('mueble', 800000)], 0)
-    assert.equal(c.efectivo, 2000000)
-    assert.equal(c.bancarizado, 2420000)
-    assert.equal(Math.round(c.tarjeta / 10000) * 10000, 2900000)
+    expect(c.efectivo).toBe(2000000)
+    expect(c.bancarizado).toBe(2420000)
+    expect(Math.round(c.tarjeta / 10000) * 10000).toBe(2900000)
   })
 
   test('sugiere redondeos hacia abajo como hace el a mano', () => {
-    assert.deepEqual(sugerenciasRedondeo(1477500), [1470000, 1450000, 1400000])
-    assert.ok(sugerenciasRedondeo(1047500).includes(1000000))
+    expect(sugerenciasRedondeo(1477500)).toStrictEqual([1470000, 1450000, 1400000])
+    expect(sugerenciasRedondeo(1047500).includes(1000000)).toBe(true)
   })
 })
 
 describe('geometria del mueble', () => {
   test('el estante va entre laterales: ancho menos dos espesores', () => {
     const c = cuerpoVacio('a', 'puertas', 60)
-    assert.equal(interiorDe(c), 56.4)
+    expect(interiorDe(c)).toBe(56.4)
   })
 
   test('cajas independientes: dos laterales por cuerpo', () => {
@@ -108,8 +107,8 @@ describe('geometria del mueble', () => {
       extremoIzq: 'oculto',
       extremoDer: 'visible',
     }
-    assert.equal(contarLaterales(tramo), 6)
-    assert.equal(anchoOcupado(tramo), 270)
+    expect(contarLaterales(tramo)).toBe(6)
+    expect(anchoOcupado(tramo)).toBe(270)
   })
 
   test('restar un lateral en cada union baja de 6 a 4 paneles', () => {
@@ -123,8 +122,8 @@ describe('geometria del mueble', () => {
       extremoIzq: 'oculto',
       extremoDer: 'visible',
     }
-    assert.equal(contarLaterales(tramo), 4)
-    assert.equal(Math.round(anchoOcupado(tramo) * 10) / 10, 266.4)
+    expect(contarLaterales(tramo)).toBe(4)
+    expect(Math.round(anchoOcupado(tramo) * 10) / 10).toBe(266.4)
   })
 
   test('un extremo contra pared sin lateral resta un panel', () => {
@@ -134,7 +133,7 @@ describe('geometria del mueble', () => {
       extremoIzq: 'sin_lateral',
       extremoDer: 'visible',
     }
-    assert.equal(contarLaterales(tramo), 1)
+    expect(contarLaterales(tramo)).toBe(1)
   })
 
   test('el mueble dibujado: puertas + cajonera con lateral compartido', () => {
@@ -145,7 +144,8 @@ describe('geometria del mueble', () => {
       alto: 74,
       profundidad: 56,
       exteriorRevestido: false,
-      cierreSuave: false,
+      cierreSuavePuertas: false,
+      cierreSuaveCajones: false,
       llevaManijas: true,
       tramos: [
         {
@@ -159,39 +159,39 @@ describe('geometria del mueble', () => {
 
     const piezas = piezasDeMueble(mueble)
     const laterales = piezas.filter((p) => p.tipo === 'lateral')
-    assert.equal(laterales.length, 3)
+    expect(laterales.length).toBe(3)
 
     const frentes = piezas.filter((p) => p.tipo.startsWith('frente'))
-    assert.equal(frentes.length, 6)
+    expect(frentes.length).toBe(6)
 
     const estante = piezas.find((p) => p.tipo === 'estante')
-    assert.equal(estante?.caja.w, 116.4)
-    assert.equal(estante?.caja.y, 37)
+    expect(estante?.caja.w).toBe(116.4)
+    expect(estante?.caja.y).toBe(37)
 
     const compartido = laterales.filter((p) => Math.abs(p.caja.x - 118.2) < 0.01)
-    assert.equal(compartido.length, 1)
+    expect(compartido.length).toBe(1)
 
     const hojas = piezas.filter((p) => p.tipo === 'frente_puerta')
-    assert.equal(hojas[0].caja.z, 56)
-    assert.equal(hojas[0].caja.w, 60)
+    expect(hojas[0].caja.z).toBe(56)
+    expect(hojas[0].caja.w).toBe(60)
 
     const h = contarHerrajes(mueble)
-    assert.equal(h.bisagras, 4)
-    assert.equal(h.correderas, 4)
-    assert.equal(h.manijas, 6)
+    expect(h.bisagras).toBe(4)
+    expect(h.correderas).toBe(4)
+    expect(h.manijas).toBe(6)
   })
 
   test('mueble en L: los brazos se solapan en la esquina', () => {
     const brazoA = 128
     const brazoB = 84
     const profundidad = 56
-    assert.equal(brazoA + brazoB - profundidad, 156)
+    expect(brazoA + brazoB - profundidad).toBe(156)
   })
 
   test('las placas se redondean a la media placa como en el cuaderno', () => {
-    assert.equal(redondearMediaPlaca(2.1), 2.5)
-    assert.equal(redondearMediaPlaca(2.5), 2.5)
-    assert.equal(redondearMediaPlaca(1.2), 1.5)
-    assert.equal(redondearMediaPlaca(3.0), 3)
+    expect(redondearMediaPlaca(2.1)).toBe(2.5)
+    expect(redondearMediaPlaca(2.5)).toBe(2.5)
+    expect(redondearMediaPlaca(1.2)).toBe(1.5)
+    expect(redondearMediaPlaca(3.0)).toBe(3)
   })
 })

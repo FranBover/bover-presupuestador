@@ -15,7 +15,8 @@ listo para empezar a desarrollar.
 
 ## Codigo ya escrito
 
-- `motor-presupuestos/` — motor de calculo con 14 tests en verde
+- `src/motor/` — motor de calculo. 14 tests en `src/motor/motor.test.ts`,
+  que corren con `npm test` junto a los 2 de rutas: 16 en total.
 - `vista-previa-3d.html` — prototipo de la vista 3D (necesita `motor.js` al lado)
 - `recursos/originales/logo-bover-maderas-transparente.png` — el logotipo
   completo. PNG real, 1008 × 381, con alfa. Es el unico sin degradar y el
@@ -49,8 +50,8 @@ npm run dev          # servidor de desarrollo en http://localhost:5173
 | `npm run preview` | Sirve `dist/` como en produccion |
 | `npm run typecheck` | `tsc --noEmit`, sin compilar |
 | `npm run lint` | ESLint, falla ante la primera advertencia |
-| `npm run format` | Prettier sobre el codigo; no toca los `.md` ni el motor |
-| `npm test` | Vitest |
+| `npm run format` | Prettier sobre el codigo, motor incluido; no toca los `.md` |
+| `npm test` | Vitest. Tienen que dar 16 en verde |
 | `npm run generar-iconos` | Regenera los iconos de la PWA desde `public/icono-fuente.png` |
 
 Los iconos ya estan generados y versionados. Solo hay que volver a correr

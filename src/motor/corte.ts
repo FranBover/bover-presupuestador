@@ -1,6 +1,15 @@
-import { PLACA_ANCHO, PLACA_ALTO, medidasCorte, type Pieza, type Material } from './dominio.ts'
+import {
+  PLACA_ANCHO,
+  PLACA_ALTO,
+  KERF,
+  medidasCorte,
+  type Pieza,
+  type Material,
+} from './dominio.ts'
 
-export const KERF = 0.4
+// KERF se define en dominio.ts, con el resto de las constantes. Se reexporta
+// para no cambiar lo que ve quien importa este modulo.
+export { KERF } from './dominio.ts'
 
 export interface PiezaColocada {
   pieza: Pieza

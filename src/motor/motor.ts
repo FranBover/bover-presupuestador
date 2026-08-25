@@ -1,13 +1,11 @@
 import {
   ESPESOR,
   FONDO_ESPESOR,
-  PLACA_AREA,
   MARGEN_VARIOS,
   MULTIPLICADOR_MANO_OBRA,
   RECARGO_BANCARIZADO,
   RECARGO_TARJETA,
   ALTO_PUERTA_TRES_BISAGRAS,
-  areaCorte,
   type Cuerpo,
   type Tramo,
   type Mueble,
@@ -34,10 +32,6 @@ export function contarLaterales(tramo: Tramo): number {
     (tramo.extremoIzq === 'sin_lateral' ? 0 : 1) + (tramo.extremoDer === 'sin_lateral' ? 0 : 1)
   const internos = tramo.uniones.reduce((a, u) => a + (u === 'compartida' ? 1 : 2), 0)
   return extremos + internos
-}
-
-function materialDe(visible: boolean, exteriorRevestido: boolean): Material {
-  return visible && exteriorRevestido ? 'revestida' : 'blanca'
 }
 
 export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
@@ -190,10 +184,6 @@ export function piezasDeMueble(mueble: Mueble): Pieza[] {
   return mueble.tramos.flatMap((t) => piezasDeTramo(t, mueble))
 }
 
-export function redondearMediaPlaca(x: number): number {
-  return Math.ceil(x * 2) / 2
-}
-
 export function consumoPlacas(piezas: Pieza[]): ConsumoPlacas[] {
   return planificarTodo(piezas).map((r) => ({
     material: r.material,
@@ -319,13 +309,17 @@ export function sugerenciasRedondeo(efectivo: number): number[] {
   return [...new Set([a, b, c])].filter((x) => x > 0)
 }
 
-export { planificarTodo, planificarCorte } from './corte.ts'
+// redondearMediaPlaca vivia duplicada, identica, aca y en corte.ts. Queda la
+// de corte.ts, que es donde se usa, y se reexporta para no cambiar lo que ve
+// quien importa el motor.
+export { planificarTodo, planificarCorte, redondearMediaPlaca } from './corte.ts'
 export type { ResultadoCorte, PlacaCortada } from './corte.ts'
 export {
   ESPESOR,
   FONDO_ESPESOR,
   PLACA_ANCHO,
   PLACA_ALTO,
+  KERF,
   medidasCorte,
   areaCorte,
   cuerpoVacio,
