@@ -3,7 +3,15 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { crearBase, nuevoId, type BaseBover } from './db.ts'
-import { estaCongelado } from './tipos.ts'
+import { estaCongelado, type EstadoPresupuesto, type Presupuesto } from './tipos.ts'
+import {
+  ajustarPorcentaje,
+  borradoresDesactualizados,
+  guardarVersion,
+  historial,
+  listaVigente,
+  precioDesactualizado,
+} from './listasPrecios.ts'
 import { sembrar } from './semillas.ts'
 import { LISTA_CUADERNO } from '../motor/motor.ts'
 
@@ -145,6 +153,206 @@ describe('semillas', () => {
     const fila = await db.listasPrecios.toCollection().first()
     for (const a of await db.acabados.toArray()) {
       expect(Object.keys(fila?.items ?? {})).toContain(a.codigoPrecio)
+    }
+  })
+})
+
+// Un presupuesto minimo, lo justo para probar el congelado.
+function presupuesto(listaPreciosId: string, estado: EstadoPresupuesto = 'borrador'): Presupuesto {
+  return {
+    id: nuevoId(),
+    clienteId: nuevoId(),
+    fecha: '2026-08-25',
+    estado,
+    listaPreciosId,
+    muebles: [],
+    diasEntrega: 25,
+    diasValidez: 5,
+    version: 1,
+  }
+}
+
+describe('versionado de la lista de precios', () => {
+  beforeEach(async () => {
+    await sembrar(db)
+  })
+
+  test('guardar una edicion crea UNA version, no una por campo', async () => {
+    const v1 = await listaVigente(db)
+    if (!v1) throw new Error('sin lista')
+
+    // La pantalla trabaja sobre una copia y toca cuatro precios de una sesion.
+    const editados = structuredClone(v1.items)
+    editados.placa_blanca.precio = 100000
+    editados.placa_revestida_a.precio = 130000
+    editados.manija.precio = 6000
+    editados.fondo.precio = 40000
+
+    await guardarVersion(db, editados, 'Edicion a mano')
+
+    expect(await db.listasPrecios.count()).toBe(2)
+    const vigente = await listaVigente(db)
+    expect(vigente?.version).toBe(2)
+    expect(vigente?.items.placa_blanca.precio).toBe(100000)
+    expect(vigente?.items.manija.precio).toBe(6000)
+  })
+
+  test('la vigente es siempre la de mayor version despues de varias ediciones', async () => {
+    for (let i = 0; i < 5; i++) {
+      const v = await listaVigente(db)
+      if (!v) throw new Error('sin lista')
+      const items = structuredClone(v.items)
+      items.placa_blanca.precio = 100000 + i
+      await guardarVersion(db, items, `Edicion ${i}`)
+    }
+    const vigente = await listaVigente(db)
+    expect(vigente?.version).toBe(6)
+    expect(vigente?.items.placa_blanca.precio).toBe(100004)
+    expect(await db.listasPrecios.count()).toBe(6)
+  })
+
+  test('la version anterior queda intacta: el historial sirve', async () => {
+    const v1 = await listaVigente(db)
+    if (!v1) throw new Error('sin lista')
+    const items = structuredClone(v1.items)
+    items.placa_blanca.precio = 999999
+    await guardarVersion(db, items, 'Edicion')
+
+    const vieja = await db.listasPrecios.get(v1.id)
+    expect(vieja?.items.placa_blanca.precio).toBe(93000)
+
+    const orden = await historial(db)
+    expect(orden.map((l) => l.version)).toStrictEqual([2, 1])
+    expect(orden[0].nota).toBe('Edicion')
+  })
+
+  test('guardarVersion no comparte objetos con lo que le pasaron', async () => {
+    const v1 = await listaVigente(db)
+    if (!v1) throw new Error('sin lista')
+    const items = structuredClone(v1.items)
+    const fila = await guardarVersion(db, items, 'x')
+    items.placa_blanca.precio = 1
+    const leida = await db.listasPrecios.get(fila.id)
+    expect(leida?.items.placa_blanca.precio).toBe(93000)
+  })
+})
+
+describe('ajuste general por porcentaje', () => {
+  beforeEach(async () => {
+    await sembrar(db)
+  })
+
+  test('crea una sola version con su nota', async () => {
+    await ajustarPorcentaje(db, 15)
+    expect(await db.listasPrecios.count()).toBe(2)
+    const vigente = await listaVigente(db)
+    expect(vigente?.version).toBe(2)
+    expect(vigente?.nota).toBe('Ajuste general +15 %')
+  })
+
+  test('sube los precios y los deja enteros', async () => {
+    const antes = await listaVigente(db)
+    await ajustarPorcentaje(db, 15)
+    const despues = await listaVigente(db)
+
+    // 93.000 x 1,15 = 106.950
+    expect(despues?.items.placa_blanca.precio).toBe(106950)
+    // 122.200 x 1,15 = 140.530
+    expect(despues?.items.placa_revestida_a.precio).toBe(140530)
+
+    for (const item of Object.values(despues?.items ?? {})) {
+      expect(Number.isInteger(item.precio)).toBe(true)
+    }
+    // Ninguno quedo igual salvo los que estaban en 0.
+    for (const [codigo, item] of Object.entries(antes?.items ?? {})) {
+      if (item.precio > 0) expect(despues?.items[codigo].precio).toBeGreaterThan(item.precio)
+    }
+  })
+
+  test('un porcentaje con decimales redondea, no trunca', async () => {
+    await ajustarPorcentaje(db, 7.3)
+    const v = await listaVigente(db)
+    expect(v?.items.placa_blanca.precio).toBe(Math.round(93000 * 1.073))
+    expect(v?.items.manija.precio).toBe(Math.round(5000 * 1.073))
+    expect(v?.nota).toBe('Ajuste general +7,3 %')
+  })
+
+  test('los items en 0 no se tocan, ni su precio ni su actualizadoEn', async () => {
+    const antes = await listaVigente(db)
+    await ajustarPorcentaje(db, 15, '2026-08-25')
+    const despues = await listaVigente(db)
+
+    for (const codigo of ['zocalo', 'tapacantos']) {
+      expect(despues?.items[codigo].precio).toBe(0)
+      // Lo que importa: siguen viejos, asi que la pantalla 9 los sigue
+      // mostrando en rojo. Un aumento general no los vuelve datos frescos.
+      expect(despues?.items[codigo].actualizadoEn).toBe(antes?.items[codigo].actualizadoEn)
+      expect(despues?.items[codigo].confianza).toBe('pendiente')
+    }
+    // Y el resto si se actualizo.
+    expect(despues?.items.placa_blanca.actualizadoEn).toBe('2026-08-25')
+  })
+
+  test('el kit tiene precio, asi que el ajuste si lo sube', async () => {
+    await ajustarPorcentaje(db, 10)
+    const v = await listaVigente(db)
+    expect(v?.items.kit.precio).toBe(110000)
+    // Pero sigue sin saberse que incluye.
+    expect(v?.items.kit.confianza).toBe('pendiente')
+  })
+})
+
+describe('precios desactualizados', () => {
+  beforeEach(async () => {
+    await sembrar(db)
+  })
+
+  test('un borrador con la lista vigente no esta desactualizado', async () => {
+    const v = await listaVigente(db)
+    if (!v) throw new Error('sin lista')
+    const p = presupuesto(v.id)
+    await db.presupuestos.add(p)
+    expect(await precioDesactualizado(db, p)).toBe(false)
+  })
+
+  test('un borrador con una lista vieja si lo esta', async () => {
+    const v1 = await listaVigente(db)
+    if (!v1) throw new Error('sin lista')
+    const p = presupuesto(v1.id)
+    await db.presupuestos.add(p)
+
+    await ajustarPorcentaje(db, 15)
+
+    expect(await precioDesactualizado(db, p)).toBe(true)
+    const pendientes = await borradoresDesactualizados(db)
+    expect(pendientes.map((x) => x.id)).toStrictEqual([p.id])
+  })
+
+  test('un presupuesto emitido conserva su lista aunque haya versiones nuevas', async () => {
+    const v1 = await listaVigente(db)
+    if (!v1) throw new Error('sin lista')
+    const emitido = presupuesto(v1.id, 'enviado')
+    await db.presupuestos.add(emitido)
+
+    await ajustarPorcentaje(db, 15)
+    await ajustarPorcentaje(db, 20)
+
+    const leido = await db.presupuestos.get(emitido.id)
+    expect(leido?.listaPreciosId).toBe(v1.id)
+    // Congelado no es lo mismo que desactualizado: se quedo con su lista
+    // porque asi se decidio.
+    expect(await precioDesactualizado(db, leido as Presupuesto)).toBe(false)
+    expect(await borradoresDesactualizados(db)).toStrictEqual([])
+  })
+
+  test('aceptado y rechazado tambien quedan congelados', async () => {
+    const v1 = await listaVigente(db)
+    if (!v1) throw new Error('sin lista')
+    for (const estado of ['aceptado', 'rechazado'] as const) {
+      const p = presupuesto(v1.id, estado)
+      await db.presupuestos.add(p)
+      await ajustarPorcentaje(db, 5)
+      expect(await precioDesactualizado(db, p)).toBe(false)
     }
   })
 })
