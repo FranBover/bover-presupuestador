@@ -21,6 +21,9 @@ import {
   restaurarDesdeTexto,
   VERSION_FORMATO_RESPALDO,
 } from './respaldo.ts'
+import { aMuebleDelMotor, aMueblesDelMotor, codigoRevestidaDe } from './conversion.ts'
+import type { Acabado, MuebleGuardado } from './tipos.ts'
+import { cotizarMueble, cuerpoVacio, piezasDeMueble, validarMueble } from '../motor/motor.ts'
 import { sembrar } from './semillas.ts'
 import { LISTA_CUADERNO } from '../motor/motor.ts'
 
@@ -511,5 +514,160 @@ describe('respaldo a JSON', () => {
     expect(vuelta.listasPrecios.length).toBe(2)
     expect(vuelta.acabados.length).toBe(4)
     expect(vuelta.clientes.length).toBe(1)
+  })
+})
+
+// Un mueble guardado minimo, con los acabados que le pasen.
+function muebleGuardado(
+  acabadoInterior: string,
+  acabadoExterior: string,
+  extra: Partial<MuebleGuardado> = {},
+): MuebleGuardado {
+  return {
+    id: 'm1',
+    nombre: 'Bajo mesada',
+    arquetipo: 'bajo_mesada',
+    alto: 74,
+    profundidad: 56,
+    anchoEspacio: 200,
+    tramos: [
+      {
+        cuerpos: [
+          { ...cuerpoVacio('a', 'puertas', 120), puertas: 2, estantes: 1 },
+          { ...cuerpoVacio('b', 'cajones', 60), cajones: 4 },
+        ],
+        uniones: ['compartida'],
+        extremoIzq: 'visible',
+        extremoDer: 'visible',
+      },
+    ],
+    acabadoInterior,
+    acabadoExterior,
+    cierreSuavePuertas: true,
+    cierreSuaveCajones: false,
+    llevaManijas: true,
+    llevaZocalo: false,
+    multiplicadorManoObra: 2.5,
+    ...extra,
+  }
+}
+
+describe('conversion de MuebleGuardado al Mueble del motor', () => {
+  let catalogo: Acabado[]
+
+  beforeEach(async () => {
+    await sembrar(db)
+    catalogo = await db.acabados.toArray()
+  })
+
+  const buscar = (nombre: string) => {
+    const a = catalogo.find((x) => x.nombre === nombre)
+    if (!a) throw new Error(`no hay acabado ${nombre}`)
+    return a
+  }
+
+  test('el exterior blanco da exteriorRevestido false', () => {
+    const blanco = buscar('Blanco liso')
+    const { mueble } = aMuebleDelMotor(muebleGuardado(blanco.id, blanco.id), catalogo)
+    expect(mueble.exteriorRevestido).toBe(false)
+  })
+
+  test('el exterior de color da exteriorRevestido true', () => {
+    const blanco = buscar('Blanco liso')
+    const roble = buscar('Roble dakar')
+    const { mueble } = aMuebleDelMotor(muebleGuardado(blanco.id, roble.id), catalogo)
+    expect(mueble.exteriorRevestido).toBe(true)
+  })
+
+  test('produce el Mueble que el motor espera, y ese mueble cotiza', () => {
+    const blanco = buscar('Blanco liso')
+    const roble = buscar('Roble dakar')
+    const guardado = muebleGuardado(blanco.id, roble.id)
+    const { mueble } = aMuebleDelMotor(guardado, catalogo)
+
+    // El motor no protesta.
+    expect(validarMueble(mueble)).toStrictEqual([])
+
+    const piezas = piezasDeMueble(mueble)
+    expect(piezas.length).toBeGreaterThan(0)
+    // Con exterior revestido tiene que haber piezas de los dos materiales.
+    expect(new Set(piezas.map((p) => p.material))).toContain('revestida')
+
+    const c = cotizarMueble(mueble, LISTA_CUADERNO)
+    expect(c.efectivo).toBeGreaterThan(0)
+    expect(c.lineas.length).toBeGreaterThan(0)
+  })
+
+  test('el multiplicador del mueble guardado llega a la cotizacion', () => {
+    const blanco = buscar('Blanco liso')
+    const normal = aMuebleDelMotor(muebleGuardado(blanco.id, blanco.id), catalogo).mueble
+    const caro = aMuebleDelMotor(
+      muebleGuardado(blanco.id, blanco.id, { multiplicadorManoObra: 3 }),
+      catalogo,
+    ).mueble
+    const a = cotizarMueble(normal, LISTA_CUADERNO)
+    const b = cotizarMueble(caro, LISTA_CUADERNO)
+    expect(b.totalMateriales).toBe(a.totalMateriales)
+    expect(b.efectivo / a.efectivo).toBeCloseTo(3 / 2.5, 10)
+  })
+
+  test('no avisa nada cuando el interior es blanco', () => {
+    const blanco = buscar('Blanco liso')
+    const roble = buscar('Roble dakar')
+    const { avisos } = aMuebleDelMotor(muebleGuardado(blanco.id, roble.id), catalogo)
+    expect(avisos).toStrictEqual([])
+  })
+
+  test('avisa cuando el acabado interior no es blanco, porque no se cobra', () => {
+    const nogal = buscar('Nogal')
+    const roble = buscar('Roble dakar')
+    const { avisos } = aMuebleDelMotor(muebleGuardado(nogal.id, roble.id), catalogo)
+    expect(avisos.length).toBe(1)
+    expect(avisos[0].codigo).toBe('acabado_interior_no_se_cobra')
+    expect(avisos[0].gravedad).toBe('aviso')
+    expect(avisos[0].muebleId).toBe('m1')
+    expect(avisos[0].mensaje).toContain('Nogal')
+  })
+
+  test('un acabado exterior desconocido se cobra revestido y sale como error', () => {
+    const blanco = buscar('Blanco liso')
+    const { mueble, avisos } = aMuebleDelMotor(muebleGuardado(blanco.id, 'no-existe'), catalogo)
+    // La opcion cara: mejor pasarse de mas que cotizar por debajo del costo.
+    expect(mueble.exteriorRevestido).toBe(true)
+    expect(avisos.map((a) => a.codigo)).toContain('acabado_exterior_desconocido')
+    expect(avisos[0].gravedad).toBe('error')
+  })
+
+  test('un acabado interior desconocido avisa pero no rompe', () => {
+    const roble = buscar('Roble dakar')
+    const { mueble, avisos } = aMuebleDelMotor(muebleGuardado('no-existe', roble.id), catalogo)
+    expect(mueble.exteriorRevestido).toBe(true)
+    expect(avisos.map((a) => a.codigo)).toStrictEqual(['acabado_interior_desconocido'])
+  })
+
+  test('codigoRevestidaDe lleva la gama del acabado al precio', () => {
+    const blanco = buscar('Blanco liso')
+    const roble = buscar('Roble dakar')
+    expect(codigoRevestidaDe(muebleGuardado(blanco.id, roble.id), catalogo)).toBe(
+      'placa_revestida_a',
+    )
+    // Con exterior blanco no hay placa revestida que elegir.
+    expect(codigoRevestidaDe(muebleGuardado(blanco.id, blanco.id), catalogo)).toBe(undefined)
+  })
+
+  test('aMueblesDelMotor junta los avisos de todos los muebles', () => {
+    const nogal = buscar('Nogal')
+    const roble = buscar('Roble dakar')
+    const blanco = buscar('Blanco liso')
+    const { muebles, avisos } = aMueblesDelMotor(
+      [
+        muebleGuardado(blanco.id, roble.id, { id: 'm1' }),
+        muebleGuardado(nogal.id, roble.id, { id: 'm2' }),
+      ],
+      catalogo,
+    )
+    expect(muebles.length).toBe(2)
+    expect(avisos.length).toBe(1)
+    expect(avisos[0].muebleId).toBe('m2')
   })
 })
