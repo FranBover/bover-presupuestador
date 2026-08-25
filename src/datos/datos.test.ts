@@ -22,7 +22,20 @@ import {
   VERSION_FORMATO_RESPALDO,
 } from './respaldo.ts'
 import { aMuebleDelMotor, aMueblesDelMotor, codigoRevestidaDe } from './conversion.ts'
-import type { Acabado, MuebleGuardado } from './tipos.ts'
+import type { Acabado, Cliente, MuebleGuardado } from './tipos.ts'
+import {
+  borrarCliente,
+  borrarPresupuesto,
+  buscarPresupuestosPorCliente,
+  crearCliente,
+  crearPresupuesto,
+  guardarCliente,
+  guardarPresupuesto,
+  listarClientes,
+  listarPresupuestos,
+  obtenerCliente,
+  obtenerPresupuesto,
+} from './repositorios.ts'
 import { cotizarMueble, cuerpoVacio, piezasDeMueble, validarMueble } from '../motor/motor.ts'
 import { sembrar } from './semillas.ts'
 import { LISTA_CUADERNO } from '../motor/motor.ts'
@@ -181,6 +194,7 @@ function presupuesto(listaPreciosId: string, estado: EstadoPresupuesto = 'borrad
     diasEntrega: 25,
     diasValidez: 5,
     version: 1,
+    totalEfectivo: 0,
   }
 }
 
@@ -669,5 +683,183 @@ describe('conversion de MuebleGuardado al Mueble del motor', () => {
     expect(muebles.length).toBe(2)
     expect(avisos.length).toBe(1)
     expect(avisos[0].muebleId).toBe('m2')
+  })
+})
+
+describe('CRUD de clientes', () => {
+  beforeEach(async () => {
+    await sembrar(db)
+  })
+
+  test('crear, leer, listar, actualizar y borrar', async () => {
+    const c = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+    expect(c.id).toBeTruthy()
+    expect((await obtenerCliente(db, c.id))?.nombre).toBe('Milla Norma')
+
+    await crearCliente(db, { nombre: 'QTH SRL', tipo: 'empresa', cuit: '30-11111111-1' })
+    // Ordenados por nombre.
+    expect((await listarClientes(db)).map((x) => x.nombre)).toStrictEqual([
+      'Milla Norma',
+      'QTH SRL',
+    ])
+
+    await guardarCliente(db, { ...c, telefono: '2942-537041' })
+    expect((await obtenerCliente(db, c.id))?.telefono).toBe('2942-537041')
+
+    await borrarCliente(db, c.id)
+    expect(await obtenerCliente(db, c.id)).toBe(undefined)
+  })
+
+  test('no se puede borrar un cliente que tiene presupuestos', async () => {
+    const c = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+    await crearPresupuesto(db, c.id)
+    await expect(borrarCliente(db, c.id)).rejects.toThrow(/1 presupuesto/)
+    expect(await obtenerCliente(db, c.id)).toBeTruthy()
+  })
+})
+
+describe('CRUD de presupuestos y totalEfectivo', () => {
+  let catalogo: Acabado[]
+  let cliente: Cliente
+
+  beforeEach(async () => {
+    await sembrar(db)
+    catalogo = await db.acabados.toArray()
+    cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+  })
+
+  const buscar = (nombre: string) => {
+    const a = catalogo.find((x) => x.nombre === nombre)
+    if (!a) throw new Error(`no hay acabado ${nombre}`)
+    return a
+  }
+
+  test('un presupuesto nuevo arranca en borrador, con la lista vigente y total 0', async () => {
+    const v = await listaVigente(db)
+    const p = await crearPresupuesto(db, cliente.id)
+    expect(p.estado).toBe('borrador')
+    expect(p.listaPreciosId).toBe(v?.id)
+    expect(p.totalEfectivo).toBe(0)
+    expect(p.muebles).toStrictEqual([])
+  })
+
+  test('totalEfectivo se recalcula al guardar y coincide con cotizarMueble', async () => {
+    const blanco = buscar('Blanco liso')
+    const roble = buscar('Roble dakar')
+    const p = await crearPresupuesto(db, cliente.id)
+    const conMueble = { ...p, muebles: [muebleGuardado(blanco.id, roble.id)] }
+
+    const { presupuesto: guardado } = await guardarPresupuesto(db, conMueble)
+
+    const { mueble } = aMuebleDelMotor(conMueble.muebles[0], catalogo)
+    const esperado = Math.round(
+      cotizarMueble(mueble, LISTA_CUADERNO, { codigoRevestida: 'placa_revestida_a' }).efectivo,
+    )
+    expect(guardado.totalEfectivo).toBe(esperado)
+    expect(guardado.totalEfectivo).toBeGreaterThan(0)
+
+    // Y quedo escrito, no solo devuelto.
+    expect((await obtenerPresupuesto(db, p.id))?.totalEfectivo).toBe(esperado)
+  })
+
+  test('con dos muebles suma los dos, cada uno con su multiplicador', async () => {
+    const blanco = buscar('Blanco liso')
+    const roble = buscar('Roble dakar')
+    const p = await crearPresupuesto(db, cliente.id)
+    const uno = muebleGuardado(blanco.id, roble.id, { id: 'm1' })
+    const dos = muebleGuardado(blanco.id, roble.id, { id: 'm2', multiplicadorManoObra: 3 })
+
+    const { presupuesto: soloUno } = await guardarPresupuesto(db, { ...p, muebles: [uno] })
+    const { presupuesto: ambos } = await guardarPresupuesto(db, { ...p, muebles: [uno, dos] })
+
+    const efectivoDe = (g: MuebleGuardado) =>
+      cotizarMueble(aMuebleDelMotor(g, catalogo).mueble, LISTA_CUADERNO, {
+        codigoRevestida: 'placa_revestida_a',
+      }).efectivo
+
+    expect(ambos.totalEfectivo).toBe(Math.round(efectivoDe(uno) + efectivoDe(dos)))
+    expect(ambos.totalEfectivo).toBeGreaterThan(soloUno.totalEfectivo)
+  })
+
+  test('guardar devuelve los avisos de conversion', async () => {
+    const nogal = buscar('Nogal')
+    const roble = buscar('Roble dakar')
+    const p = await crearPresupuesto(db, cliente.id)
+    const { avisos } = await guardarPresupuesto(db, {
+      ...p,
+      muebles: [muebleGuardado(nogal.id, roble.id)],
+    })
+    expect(avisos.map((a) => a.codigo)).toStrictEqual(['acabado_interior_no_se_cobra'])
+  })
+
+  test('borrar un presupuesto lo saca de la base', async () => {
+    const p = await crearPresupuesto(db, cliente.id)
+    await borrarPresupuesto(db, p.id)
+    expect(await obtenerPresupuesto(db, p.id)).toBe(undefined)
+  })
+})
+
+describe('la pantalla 1: listado y buscador', () => {
+  let cliente: Cliente
+  let otro: Cliente
+
+  beforeEach(async () => {
+    await sembrar(db)
+    cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+    otro = await crearCliente(db, { nombre: 'QTH SRL', tipo: 'empresa' })
+  })
+
+  test('el listado trae nombre de cliente, fecha, total y estado', async () => {
+    const p = await crearPresupuesto(db, cliente.id, { fecha: '2026-08-20' })
+    await guardarPresupuesto(db, { ...p, totalEfectivo: 0 })
+
+    const resumenes = await listarPresupuestos(db)
+    expect(resumenes.length).toBe(1)
+    expect(resumenes[0]).toMatchObject({
+      id: p.id,
+      clienteNombre: 'Milla Norma',
+      fecha: '2026-08-20',
+      estado: 'borrador',
+    })
+    expect(typeof resumenes[0].totalEfectivo).toBe('number')
+  })
+
+  test('el listado sale del mas nuevo al mas viejo', async () => {
+    await crearPresupuesto(db, cliente.id, { fecha: '2026-01-05' })
+    await crearPresupuesto(db, cliente.id, { fecha: '2026-08-20' })
+    await crearPresupuesto(db, otro.id, { fecha: '2026-05-10' })
+    expect((await listarPresupuestos(db)).map((r) => r.fecha)).toStrictEqual([
+      '2026-08-20',
+      '2026-05-10',
+      '2026-01-05',
+    ])
+  })
+
+  test('el limite recorta los recientes', async () => {
+    for (const fecha of ['2026-01-05', '2026-08-20', '2026-05-10']) {
+      await crearPresupuesto(db, cliente.id, { fecha })
+    }
+    expect((await listarPresupuestos(db, 2)).map((r) => r.fecha)).toStrictEqual([
+      '2026-08-20',
+      '2026-05-10',
+    ])
+  })
+
+  test('el buscador filtra por nombre de cliente, sin distinguir mayusculas', async () => {
+    await crearPresupuesto(db, cliente.id, { fecha: '2026-08-20' })
+    await crearPresupuesto(db, otro.id, { fecha: '2026-08-21' })
+
+    const r = await buscarPresupuestosPorCliente(db, 'milla')
+    expect(r.map((x) => x.clienteNombre)).toStrictEqual(['Milla Norma'])
+
+    const q = await buscarPresupuestosPorCliente(db, 'QTH')
+    expect(q.map((x) => x.clienteNombre)).toStrictEqual(['QTH SRL'])
+  })
+
+  test('un buscador vacio devuelve todo, y uno sin resultados devuelve nada', async () => {
+    await crearPresupuesto(db, cliente.id)
+    await crearPresupuesto(db, otro.id)
+    expect((await buscarPresupuestosPorCliente(db, '   ')).length).toBe(2)
+    expect(await buscarPresupuestosPorCliente(db, 'zzz')).toStrictEqual([])
   })
 })

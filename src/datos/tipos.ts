@@ -118,6 +118,15 @@ export interface Presupuesto {
   notas?: string
   snapshot?: SnapshotCalculo
   version: number
+  /** Suma del efectivo de todos los muebles, recalculada al guardar.
+   *
+   *  La pantalla 1 lista nombre, fecha, total y estado. Recalcular el total de
+   *  cada presupuesto cada vez que se pinta la lista es correr el motor entero
+   *  N veces por scroll, con el plan de corte adentro.
+   *
+   *  Es un campo sin indexar, asi que entro sin migracion: stores() de Dexie
+   *  declara indices y no la forma de los objetos. Ver el comentario de db.ts. */
+  totalEfectivo: number
 }
 
 // ESPECIFICACION 4.4. La fila es la lista entera, no un diff contra la

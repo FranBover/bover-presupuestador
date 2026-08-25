@@ -1,0 +1,240 @@
+import { cotizarMueble, type ListaPrecios } from '../motor/motor.ts'
+import { aMuebleDelMotor, codigoRevestidaDe, type AvisoConversion } from './conversion.ts'
+import { nuevoId, type BaseBover } from './db.ts'
+import { listaVigente } from './listasPrecios.ts'
+import {
+  estaCongelado,
+  type Acabado,
+  type Cliente,
+  type EstadoPresupuesto,
+  type ListaPreciosGuardada,
+  type Presupuesto,
+} from './tipos.ts'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Clientes
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function crearCliente(
+  db: BaseBover,
+  datos: Omit<Cliente, 'id' | 'creadoEn'> & { creadoEn?: string },
+): Promise<Cliente> {
+  const cliente: Cliente = {
+    id: nuevoId(),
+    creadoEn: datos.creadoEn ?? new Date().toISOString(),
+    ...datos,
+  }
+  await db.clientes.add(cliente)
+  return cliente
+}
+
+export async function obtenerCliente(db: BaseBover, id: string): Promise<Cliente | undefined> {
+  return db.clientes.get(id)
+}
+
+export async function listarClientes(db: BaseBover): Promise<Cliente[]> {
+  return db.clientes.orderBy('nombre').toArray()
+}
+
+export async function guardarCliente(db: BaseBover, cliente: Cliente): Promise<void> {
+  await db.clientes.put(cliente)
+}
+
+/**
+ * Borra un cliente. Se niega si tiene presupuestos: borrarlo los dejaria
+ * huerfanos y la pantalla 1 no podria ni mostrar su nombre. Si hay que borrar
+ * de verdad, primero se borran los presupuestos.
+ */
+export async function borrarCliente(db: BaseBover, id: string): Promise<void> {
+  const cuantos = await db.presupuestos.where('clienteId').equals(id).count()
+  if (cuantos > 0) {
+    throw new Error(
+      `El cliente tiene ${cuantos} presupuesto${cuantos === 1 ? '' : 's'}. Borralos primero.`,
+    )
+  }
+  await db.clientes.delete(id)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Presupuestos
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * El total en efectivo del presupuesto entero.
+ *
+ * Se cotiza mueble por mueble y se suma, no se juntan todos los materiales en
+ * una sola cadena. Tiene que ser asi porque el multiplicador de mano de obra es
+ * editable POR MUEBLE (ESPECIFICACION 5.6): con una sola cadena no habria donde
+ * aplicar dos multiplicadores distintos.
+ */
+export function calcularTotalEfectivo(
+  presupuesto: Presupuesto,
+  lista: ListaPrecios,
+  acabados: Acabado[],
+): { total: number; avisos: AvisoConversion[] } {
+  let total = 0
+  const avisos: AvisoConversion[] = []
+
+  for (const guardado of presupuesto.muebles) {
+    const { mueble, avisos: suyos } = aMuebleDelMotor(guardado, acabados)
+    avisos.push(...suyos)
+    total += cotizarMueble(mueble, lista, {
+      codigoRevestida: codigoRevestidaDe(guardado, acabados),
+    }).efectivo
+  }
+
+  return { total: Math.round(total), avisos }
+}
+
+function comoListaDelMotor(fila: ListaPreciosGuardada): ListaPrecios {
+  return { id: fila.id, vigenteDesde: fila.vigenteDesde, items: fila.items }
+}
+
+/** La lista con la que corresponde calcular este presupuesto. */
+async function listaAUsar(
+  db: BaseBover,
+  presupuesto: Presupuesto,
+): Promise<ListaPreciosGuardada | undefined> {
+  // Congelado: la suya, la que uso cuando se emitio. Borrador: la vigente.
+  // La regla de que estados estan congelados vive en tipos.ts y no se escribe
+  // de nuevo aca.
+  if (estaCongelado(presupuesto.estado)) return db.listasPrecios.get(presupuesto.listaPreciosId)
+  return listaVigente(db)
+}
+
+export async function crearPresupuesto(
+  db: BaseBover,
+  clienteId: string,
+  extra: Partial<Presupuesto> = {},
+): Promise<Presupuesto> {
+  const vigente = await listaVigente(db)
+  if (!vigente) throw new Error('No hay lista de precios: falta sembrar la base')
+
+  const presupuesto: Presupuesto = {
+    id: nuevoId(),
+    clienteId,
+    fecha: new Date().toISOString().slice(0, 10),
+    estado: 'borrador',
+    listaPreciosId: vigente.id,
+    muebles: [],
+    diasEntrega: 25,
+    diasValidez: 5,
+    version: 1,
+    totalEfectivo: 0,
+    ...extra,
+  }
+  await db.presupuestos.add(presupuesto)
+  return presupuesto
+}
+
+export async function obtenerPresupuesto(
+  db: BaseBover,
+  id: string,
+): Promise<Presupuesto | undefined> {
+  return db.presupuestos.get(id)
+}
+
+/**
+ * Guarda y recalcula totalEfectivo. Un borrador se recalcula con la lista
+ * vigente y se queda con ella; uno congelado, con la suya y sin tocarla.
+ */
+export async function guardarPresupuesto(
+  db: BaseBover,
+  presupuesto: Presupuesto,
+): Promise<{ presupuesto: Presupuesto; avisos: AvisoConversion[] }> {
+  const [lista, acabados] = await Promise.all([listaAUsar(db, presupuesto), db.acabados.toArray()])
+
+  let guardado = presupuesto
+  let avisos: AvisoConversion[] = []
+
+  if (lista) {
+    const { total, avisos: suyos } = calcularTotalEfectivo(
+      presupuesto,
+      comoListaDelMotor(lista),
+      acabados,
+    )
+    avisos = suyos
+    guardado = {
+      ...presupuesto,
+      listaPreciosId: lista.id,
+      totalEfectivo: total,
+    }
+  }
+
+  await db.presupuestos.put(guardado)
+  return { presupuesto: guardado, avisos }
+}
+
+export async function borrarPresupuesto(db: BaseBover, id: string): Promise<void> {
+  await db.presupuestos.delete(id)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La pantalla 1
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Lo que la pantalla 1 lista: nombre, fecha, total y estado. */
+export interface ResumenPresupuesto {
+  id: string
+  clienteId: string
+  clienteNombre: string
+  fecha: string
+  estado: EstadoPresupuesto
+  totalEfectivo: number
+}
+
+async function aResumenes(db: BaseBover, presupuestos: Presupuesto[]) {
+  // Solo los clientes que aparecen, no la tabla entera.
+  const ids = [...new Set(presupuestos.map((p) => p.clienteId))]
+  const clientes = await db.clientes.bulkGet(ids)
+  const nombres = new Map(clientes.filter((c) => !!c).map((c) => [c.id, c.nombre]))
+
+  return presupuestos
+    .slice()
+    .sort((a, b) => b.fecha.localeCompare(a.fecha))
+    .map((p): ResumenPresupuesto => ({
+      id: p.id,
+      clienteId: p.clienteId,
+      clienteNombre: nombres.get(p.clienteId) ?? 'Sin cliente',
+      fecha: p.fecha,
+      estado: p.estado,
+      totalEfectivo: p.totalEfectivo,
+    }))
+}
+
+export async function listarPresupuestos(
+  db: BaseBover,
+  limite?: number,
+): Promise<ResumenPresupuesto[]> {
+  const todos = await db.presupuestos.orderBy('fecha').reverse().toArray()
+  const recortados = limite === undefined ? todos : todos.slice(0, limite)
+  return aResumenes(db, recortados)
+}
+
+/**
+ * Buscador de la pantalla 1: por nombre de CLIENTE, no de presupuesto.
+ *
+ * Las dos consultas van por indice — `clientes.nombre` y
+ * `presupuestos.clienteId` — asi que no se trae la tabla de clientes a memoria
+ * para filtrar.
+ *
+ * Es busqueda por PREFIJO: "mil" encuentra "Milla Norma", "norma" no. Buscar
+ * por cualquier palabra del nombre necesitaria un indice multiValor sobre las
+ * palabras, y eso si pide un db.version(2). Ver informes/2.2.md.
+ */
+export async function buscarPresupuestosPorCliente(
+  db: BaseBover,
+  texto: string,
+): Promise<ResumenPresupuesto[]> {
+  const busqueda = texto.trim()
+  if (!busqueda) return listarPresupuestos(db)
+
+  const idsCliente = (await db.clientes
+    .where('nombre')
+    .startsWithIgnoreCase(busqueda)
+    .primaryKeys()) as string[]
+  if (idsCliente.length === 0) return []
+
+  const presupuestos = await db.presupuestos.where('clienteId').anyOf(idsCliente).toArray()
+  return aResumenes(db, presupuestos)
+}
