@@ -1,9 +1,15 @@
 export type Confianza = 'confirmado' | 'inferido' | 'pendiente'
 
+/** Como agrupa la pantalla 9. ESPECIFICACION 6.9 la pide agrupada por
+ *  categoria. Es un campo explicito y no algo derivado del prefijo del codigo:
+ *  algun dia va a haber un item cuyo codigo no siga el patron. */
+export type CategoriaPrecio = 'placas' | 'herrajes' | 'otros'
+
 export interface ItemPrecio {
   codigo: string
   descripcion: string
   unidad: string
+  categoria: CategoriaPrecio
   precio: number
   /** ISO corta, aaaa-mm-dd. La pantalla 9 la marca en rojo a los 30 dias. */
   actualizadoEn: string
@@ -21,16 +27,19 @@ export interface ListaPrecios {
 // actualizado por separado.
 const JUNIO_2025 = '2025-06-01'
 
+// La categoria va como argumento y no sale de una tabla aparte: asi no se puede
+// agregar un item nuevo y olvidarse de categorizarlo.
 function item(
   codigo: string,
   descripcion: string,
   unidad: string,
+  categoria: CategoriaPrecio,
   precio: number,
   confianza: Confianza,
   origen: string,
   actualizadoEn: string = JUNIO_2025,
 ): ItemPrecio {
-  return { codigo, descripcion, unidad, precio, actualizadoEn, confianza, origen }
+  return { codigo, descripcion, unidad, categoria, precio, actualizadoEn, confianza, origen }
 }
 
 export const LISTA_CUADERNO: ListaPrecios = {
@@ -41,6 +50,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'placa_blanca',
       'Placa MDF blanca 18mm 183x275',
       'placa',
+      'placas',
       93000,
       'inferido',
       'Foto 2: 2 1/2 placas = 230.000. Foto 3: 1 placa = 93.000',
@@ -49,6 +59,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'placa_revestida_a',
       'Placa MDF revestida gama A 18mm',
       'placa',
+      'placas',
       122200,
       'inferido',
       'Foto 3: 3 placas = 366.600',
@@ -57,6 +68,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'placa_revestida_b',
       'Placa MDF revestida gama B 18mm',
       'placa',
+      'placas',
       138300,
       'inferido',
       'Foto 3: 1 placa = 138.300 y 3 placas = 414.000',
@@ -65,6 +77,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'fondo',
       'Placa de fondo 3mm',
       'placa',
+      'placas',
       35000,
       'confirmado',
       'Foto 2 y foto 3: 1 fondo = 35.000 en dos bloques distintos',
@@ -73,6 +86,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'bisagra_simple',
       'Bisagra cierre simple',
       'unidad',
+      'herrajes',
       2000,
       'inferido',
       'Foto 3: 16 bisagras = 32.000',
@@ -81,6 +95,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'bisagra_suave',
       'Bisagra cierre suave',
       'unidad',
+      'herrajes',
       3000,
       'inferido',
       'Foto 2: 8 bisagras = 24.000. Falta confirmar si la diferencia es el cierre suave',
@@ -89,6 +104,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'corredera_simple',
       'Corredera cierre simple (juego por cajon)',
       'cajon',
+      'herrajes',
       20000,
       'inferido',
       'Foto 2: 3 correderas = 60.000',
@@ -97,6 +113,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'corredera_suave',
       'Corredera cierre suave (juego por cajon)',
       'cajon',
+      'herrajes',
       25000,
       'inferido',
       'Foto 3: 3 correderas = 75.000. Otro bloque da 30.000, hay mas de un tipo',
@@ -105,6 +122,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'manija',
       'Manija',
       'unidad',
+      'herrajes',
       5000,
       'confirmado',
       'Foto 2: 6 = 30.000. Foto 3: 2 = 10.000 y 3 = 15.000',
@@ -113,6 +131,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'perfil_aluminio',
       'Perfil de aluminio tipo C',
       'unidad',
+      'herrajes',
       40000,
       'inferido',
       'Foto 3: 1 1/2 perfil = 60.000',
@@ -121,6 +140,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'kit',
       'Kit x 200',
       'unidad',
+      'otros',
       100000,
       'pendiente',
       'Foto 3: 1 kit = 100.000. Aparece una sola vez y no se sabe que incluye. Preguntado a Fernando',
@@ -129,6 +149,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'zocalo',
       'Zocalo',
       'metro',
+      'otros',
       0,
       'pendiente',
       'No aparece desglosado en el cuaderno',
@@ -137,6 +158,7 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'tapacantos',
       'Tapacantos',
       'metro',
+      'otros',
       0,
       'pendiente',
       'Va dentro del 10% de varios, no se cotiza aparte',

@@ -39,6 +39,7 @@ import {
 } from './repositorios.ts'
 import { usarPresupuestoEnCurso } from '../estado/presupuestoEnCurso.ts'
 import { abrirPresupuestoDesdeLaBase } from '../estado/abrirPresupuesto.ts'
+import { contiene, normalizar } from './texto.ts'
 import { cotizarMueble, cuerpoVacio, piezasDeMueble, validarMueble } from '../motor/motor.ts'
 import { sembrar } from './semillas.ts'
 import { LISTA_CUADERNO } from '../motor/motor.ts'
@@ -1020,5 +1021,98 @@ describe('abrir un presupuesto y la lista de precios', () => {
     await abrirPresupuestoDesdeLaBase(db, otro.id)
     expect(usarPresupuestoEnCurso.getState().avisoRecalculo).toBe(null)
     expect(usarPresupuestoEnCurso.getState().presupuestoId).toBe(otro.id)
+  })
+})
+
+describe('categoria de los items de precio', () => {
+  test('los trece items estan categorizados, y cada uno donde va', async () => {
+    await sembrar(db)
+    const fila = await listaVigente(db)
+    const items = fila?.items ?? {}
+
+    const esperado: Record<string, string> = {
+      placa_blanca: 'placas',
+      placa_revestida_a: 'placas',
+      placa_revestida_b: 'placas',
+      fondo: 'placas',
+      bisagra_simple: 'herrajes',
+      bisagra_suave: 'herrajes',
+      corredera_simple: 'herrajes',
+      corredera_suave: 'herrajes',
+      manija: 'herrajes',
+      perfil_aluminio: 'herrajes',
+      zocalo: 'otros',
+      tapacantos: 'otros',
+      kit: 'otros',
+    }
+
+    expect(Object.keys(items).sort()).toStrictEqual(Object.keys(esperado).sort())
+    for (const [codigo, categoria] of Object.entries(esperado)) {
+      expect(items[codigo].categoria).toBe(categoria)
+    }
+  })
+
+  test('el reparto por categoria es 4 placas, 6 herrajes y 3 otros', async () => {
+    await sembrar(db)
+    const fila = await listaVigente(db)
+    const items = Object.values(fila?.items ?? {})
+    const cuenta = (c: string) => items.filter((i) => i.categoria === c).length
+    expect([cuenta('placas'), cuenta('herrajes'), cuenta('otros')]).toStrictEqual([4, 6, 3])
+  })
+
+  test('el ajuste general conserva la categoria', async () => {
+    await sembrar(db)
+    await ajustarPorcentaje(db, 15)
+    const fila = await listaVigente(db)
+    expect(fila?.items.placa_blanca.categoria).toBe('placas')
+    expect(fila?.items.kit.categoria).toBe('otros')
+  })
+})
+
+describe('buscador por nombre de cliente', () => {
+  beforeEach(async () => {
+    await sembrar(db)
+  })
+
+  async function conClientes() {
+    const milla = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+    const jose = await crearCliente(db, { nombre: 'José Peña', tipo: 'particular' })
+    const qth = await crearCliente(db, { nombre: 'QTH SRL', tipo: 'empresa' })
+    for (const c of [milla, jose, qth]) await crearPresupuesto(db, c.id)
+    return { milla, jose, qth }
+  }
+
+  test('encuentra por el medio del nombre, no solo por el principio', async () => {
+    await conClientes()
+    const r = await buscarPresupuestosPorCliente(db, 'norma')
+    expect(r.map((x) => x.clienteNombre)).toStrictEqual(['Milla Norma'])
+  })
+
+  test('no distingue mayusculas', async () => {
+    await conClientes()
+    for (const texto of ['MILLA', 'milla', 'MiLlA']) {
+      const r = await buscarPresupuestosPorCliente(db, texto)
+      expect(r.map((x) => x.clienteNombre)).toStrictEqual(['Milla Norma'])
+    }
+  })
+
+  test('no distingue tildes, en los dos sentidos', async () => {
+    await conClientes()
+    // Se escribe sin tilde y el nombre la tiene.
+    expect((await buscarPresupuestosPorCliente(db, 'jose')).length).toBe(1)
+    // Se escribe con tilde.
+    expect((await buscarPresupuestosPorCliente(db, 'José')).length).toBe(1)
+    // La ñ tambien: "Peña" se encuentra escribiendo "pena".
+    expect((await buscarPresupuestosPorCliente(db, 'pena')).length).toBe(1)
+    expect((await buscarPresupuestosPorCliente(db, 'PEÑA')).length).toBe(1)
+  })
+
+  test('normalizar y contiene, sueltos', () => {
+    expect(normalizar('  MILLÁ Norma ')).toBe('milla norma')
+    expect(normalizar('José Peña')).toBe('jose pena')
+    expect(contiene('Milla Norma', 'norma')).toBe(true)
+    expect(contiene('Milla Norma', 'NORMA')).toBe(true)
+    expect(contiene('José Peña', 'pena')).toBe(true)
+    expect(contiene('Milla Norma', 'zzz')).toBe(false)
   })
 })

@@ -7,6 +7,7 @@ import {
 } from './conversion.ts'
 import { nuevoId, type BaseBover } from './db.ts'
 import { listaVigente } from './listasPrecios.ts'
+import { contiene } from './texto.ts'
 import {
   estaCongelado,
   type Acabado,
@@ -219,13 +220,14 @@ export async function listarPresupuestos(
 /**
  * Buscador de la pantalla 1: por nombre de CLIENTE, no de presupuesto.
  *
- * Las dos consultas van por indice — `clientes.nombre` y
- * `presupuestos.clienteId` — asi que no se trae la tabla de clientes a memoria
- * para filtrar.
+ * Filtra en memoria a proposito. Fernando va a tener unos doscientos clientes
+ * despues de un ano: recorrerlos es medio milisegundo, y permite buscar por
+ * cualquier parte del nombre, sin tildes y sin distinguir mayusculas. Con un
+ * indice de prefijo, "norma" no encontraria "Milla Norma", y para que ademas
+ * ignorara mayusculas y tildes habria que guardar un campo normalizado al lado
+ * y mantenerlo sincronizado.
  *
- * Es busqueda por PREFIJO: "mil" encuentra "Milla Norma", "norma" no. Buscar
- * por cualquier palabra del nombre necesitaria un indice multiValor sobre las
- * palabras, y eso si pide un db.version(2). Ver informes/2.2.md.
+ * Si alguna vez hay tantos clientes que se note, se revisa.
  */
 export async function buscarPresupuestosPorCliente(
   db: BaseBover,
@@ -234,10 +236,8 @@ export async function buscarPresupuestosPorCliente(
   const busqueda = texto.trim()
   if (!busqueda) return listarPresupuestos(db)
 
-  const idsCliente = (await db.clientes
-    .where('nombre')
-    .startsWithIgnoreCase(busqueda)
-    .primaryKeys()) as string[]
+  const clientes = await db.clientes.toArray()
+  const idsCliente = clientes.filter((c) => contiene(c.nombre, busqueda)).map((c) => c.id)
   if (idsCliente.length === 0) return []
 
   const presupuestos = await db.presupuestos.where('clienteId').anyOf(idsCliente).toArray()

@@ -637,4 +637,4 @@ export type {
   ConsumoPlacas,
 } from './dominio.ts'
 export { LISTA_CUADERNO, pendientes } from './precios.ts'
-export type { ItemPrecio, ListaPrecios, Confianza } from './precios.ts'
+export type { ItemPrecio, ListaPrecios, Confianza, CategoriaPrecio } from './precios.ts'
