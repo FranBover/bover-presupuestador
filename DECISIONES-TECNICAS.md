@@ -28,6 +28,24 @@ los archivos del motor. Prettier reformatea el contenido de las cercas de
 código dentro del Markdown, así que un `format` suelto arruina los ejemplos de
 la especificación sin cambiar una sola palabra.
 
+### Los archivos binarios se verifican contra el repo, nunca contra una copia
+
+Dos afirmaciones de este documento sobre el logo salieron mal por revisar la
+copia que estaba en el conocimiento del proyecto de Claude en vez del archivo
+del repositorio. Los `.md` sobreviven la ida y vuelta intactos —
+`ESPECIFICACION.md` se restauró byte a byte desde ahí — pero **las imágenes se
+transcodifican**: la copia llegó como JPEG aplanado sobre blanco, con otro alto
+y con el nombre normalizado sin guiones.
+
+Cualquier afirmación sobre formato, transparencia, dimensiones o nombre de un
+binario se comprueba en el repositorio, con el archivo en la mano.
+
+### Cuando se reemplaza un archivo a mano, se verifica el tamaño
+
+La fuente de íconos nueva se copió a la raíz en vez de a `public/`, y la vieja
+de 166 KB siguió ahí. Se detectó recién al regenerar. Un `ls` con el tamaño
+esperado, en la ruta esperada, lo habría cortado en el momento.
+
 ---
 
 ## 1. Versiones fijadas
@@ -125,8 +143,11 @@ Cualquier otra ruta redirige a `/` con `<Navigate replace>`.
 
 **Por qué así y no como modal de estado.** El gesto de volver de iOS cierra la
 hoja en vez de sacar a Fernando de la pantalla. Es la diferencia entre tocar un
-cuerpo por error y perder el paso. Verificado en el hito 0: `history.back()`
-cierra la hoja y deja la pantalla de cuerpos abajo.
+cuerpo por error y perder el paso.
+
+Verificado en el hito 0 con `history.back()` en Chrome de escritorio. **Falta
+verificarlo con el deslizamiento desde el borde en el iPhone**, que es el gesto
+real. Si ahí no cierra la hoja, esta decisión se revisa antes del hito 3.
 
 Las URL no se escriben a mano en ningún componente: salen de las funciones y
 los patrones de `src/rutas/rutas.ts`.
@@ -145,8 +166,8 @@ los patrones de `src/rutas/rutas.ts`.
 - `apple-touch-icon` declarado en el `index.html`: iOS ignora los íconos del
   manifest para la pantalla de inicio.
 - `viewport-fit=cover` más `env(safe-area-inset-*)`, aplicado en `Marco.tsx`.
-- `globIgnores: ['**/icono-fuente*.png']`: la fuente de los íconos no se
-  precachea.
+- `globIgnores: ['**/icono-fuente*.png']`: la fuente de los íconos, 62 KB, no
+  se precachea.
 - La instalación en iOS solo funciona desde Safari, no desde Chrome.
 
 ### El teléfono de Fernando
@@ -156,22 +177,47 @@ que la elección queda confirmada y no hay plan B que preparar.
 
 ### Íconos
 
-El archivo original `logobovermaderastransparente.png` es un JPEG con extensión
-`.png`, sin transparencia y apaisado. No sirve como fuente de íconos.
-
-La fuente es `public/icono-fuente.png`, 1024 × 1024: la marca de la hoja sobre
-`#0C6C3C` a sangre. Se eligió la marca sola y no el logotipo completo porque a
-60 × 60 px "BOVER MADERAS" en dos renglones no se lee, y porque el verde pleno
-se encuentra de un vistazo entre los otros íconos.
+La fuente es `public/icono-fuente.png`, 1024 × 1024, 62 KB: la marca de la hoja
+sobre `#0C6C3C` a sangre, con paleta adaptativa. Se eligió la marca sola y no el
+logotipo completo porque a 60 × 60 px "BOVER MADERAS" en dos renglones no se
+lee, y porque el verde pleno se encuentra de un vistazo entre los otros íconos.
 
 Se generan con `@vite-pwa/assets-generator` desde `pwa-assets.config.ts`, con
-el preset `minimal-2023` **pisado**: `padding: 0` y `background: '#0C6C3C'` en
-todos los tamaños. El preset por defecto le mete `padding: 0.3` y fondo blanco
-al maskable y al apple-touch, lo que dejaría un rectángulo verde flotando
-dentro de un cuadrado blanco, encima recortado en squircle por iOS.
+el preset `minimal-2023` **pisado en los seis tamaños**: `padding: 0` y
+`background: '#0C6C3C'`.
 
-`src/recursos/logo-bover-maderas.png` es el logotipo completo, en PNG real. Ese
-es el que va en el encabezado del PDF del hito 4, no el del ícono.
+Dos cosas del generador que conviene tener anotadas, porque no están en su
+documentación y se descubrieron leyendo el código:
+
+- El resolver aplica `padding ?? 0.3` a **todos** los tipos de asset, no solo
+  al maskable y al apple-touch. Sin pisarlo, los seis salen con marco.
+- `generateTransparentAsset` cablea el lienzo en alfa 0 e **ignora** el
+  `background` que se le pase. Lo que deja verdes de borde a borde a
+  `pwa-64/192/512` es el `padding: 0` sobre una fuente cuadrada. El
+  `background` queda declarado igual por si la fuente deja de ser cuadrada.
+
+Verificado recorriendo el borde de 1 px de los seis archivos: cada píxel en
+`rgba(12,108,60,255)`, alfa 255 en toda la imagen, y entre 17 % y 28 % de
+píxeles interiores distintos del verde, que es la hoja.
+
+### Los logotipos
+
+En el repositorio hay dos, y no son intercambiables:
+
+| Archivo | Qué es | Para qué |
+|---|---|---|
+| `recursos/originales/logo-bover-maderas-transparente.png` | PNG real, 1008 × 381, RGBA, transparencia genuina | **el bueno.** Encabezado del PDF del hito 4 |
+| `public/icono-fuente.png` | 1024 × 1024, marca sola sobre verde | íconos de la PWA |
+
+Ninguno de los dos logotipos completos sirve como fuente de íconos: son
+apaisados y el manifest los quiere cuadrados. Por eso el ícono usa la marca
+recortada.
+
+> Nota histórica, para que no se vuelva a discutir. Una versión anterior de
+> este documento decía que el logotipo era "un JPEG con extensión .png, sin
+> transparencia" y lo llamaba `logobovermaderastransparente.png`. Las dos cosas
+> eran falsas: describían la copia transcodificada del conocimiento del
+> proyecto, no el archivo del repositorio. Ver §0.
 
 ---
 
@@ -208,6 +254,22 @@ vista. La única incompatibilidad real es que el motor usa
 La regla de `CLAUDE.md` sigue mandando: el motor es puro. Si la unificación
 obliga a meterle algo de la aplicación al motor, está mal resuelta.
 
+### Los tests del motor no corren desde el repositorio
+
+Los 14 tests pasan, pero **solo si se los arma en el layout que esperan**:
+`motor.test.ts` importa `'../src/motor.ts'`, o sea que asume
+`motor-presupuestos/src/` y `motor-presupuestos/test/`, como dice el README.
+En el repositorio los archivos están planos en la raíz, así que la importación
+no resuelve. Encima `vite.config.ts` filtra por `src/**/*.test.ts`, con lo cual
+`npm test` ni siquiera los ve.
+
+No es un error del motor: es la consecuencia de haber aplanado las carpetas.
+**Se arregla solo en el hito 1**, al mover todo a `src/motor/`. Pero hasta que
+`npm test` los liste, el "14 en verde" del README es una afirmación que nadie
+puede comprobar corriendo un comando.
+
+Primera tarea del hito 1: que `npm test` muestre 16 tests, no 2.
+
 ---
 
 ## 6. Peso del bundle
@@ -215,8 +277,8 @@ obliga a meterle algo de la aplicación al motor, está mal resuelta.
 Línea de base al cerrar el hito 0, con las siete pantallas vacías:
 
 ```
-dist/assets/index-*.js    289 KB
-precache                   15 entradas, 315 KB
+dist/assets/index-*.js    289,31 KB
+precache                   15 entradas, 317,98 KiB
 ```
 
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
