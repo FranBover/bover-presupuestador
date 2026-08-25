@@ -10,8 +10,10 @@ import {
   sugerenciasRedondeo,
   validarMueble,
   consumoPlacas,
+  cotizarMueble,
   type LineaMateriales,
 } from './motor.ts'
+import { LISTA_CUADERNO } from './precios.ts'
 import {
   cuerpoVacio,
   HOLGURA_FRENTE,
@@ -562,5 +564,59 @@ describe('anchoOcupado con esquinero', () => {
       extremoDer: 'visible',
     }
     expect(anchoOcupado(sinEsquinero, 56)).toBeCloseTo(178.2, 10)
+  })
+})
+
+describe('multiplicador de mano de obra y escalon del 50 y 50', () => {
+  const lineas = [linea('mueble', 800000)]
+
+  test('sin multiplicador propio usa la constante 2,5', () => {
+    expect(cotizarDesdeLineas(lineas, 0).efectivo).toBe(2000000)
+  })
+
+  test('el multiplicador se puede pasar por parametro', () => {
+    expect(cotizarDesdeLineas(lineas, 0, 3).efectivo).toBe(2400000)
+    expect(cotizarDesdeLineas(lineas, 0, 2).efectivo).toBe(1600000)
+  })
+
+  test('multiplicadorManoObra del mueble manda sobre la constante', () => {
+    const base: Mueble = {
+      nombre: 'Prueba',
+      alto: 200,
+      profundidad: 56,
+      exteriorRevestido: false,
+      cierreSuavePuertas: false,
+      cierreSuaveCajones: false,
+      llevaManijas: false,
+      tramos: [
+        {
+          cuerpos: [{ ...cuerpoVacio('a', 'puertas', 120), puertas: 2 }],
+          uniones: [],
+          extremoIzq: 'visible',
+          extremoDer: 'visible',
+        },
+      ],
+    }
+    const conDefecto = cotizarMueble(base, LISTA_CUADERNO)
+    const conPropio = cotizarMueble({ ...base, multiplicadorManoObra: 3 }, LISTA_CUADERNO)
+    expect(conPropio.totalMateriales).toBe(conDefecto.totalMateriales)
+    expect(conPropio.efectivo / conDefecto.efectivo).toBeCloseTo(3 / 2.5, 10)
+  })
+
+  test('el 50 y 50 sale de efectivo por 1,05, como en el PDF de Daniela Jerez', () => {
+    const c = cotizarDesdeLineas(lineas, 0)
+    expect(c.efectivo).toBe(2000000)
+    expect(c.mitadYMitad).toBe(2100000)
+  })
+
+  test('el 50 y 50 NO se acumula: es una rama aparte, no un escalon', () => {
+    const c = cotizarDesdeLineas(lineas, 0)
+    // bancarizado y tarjeta salen de efectivo, no de mitadYMitad.
+    expect(c.bancarizado).toBe(2420000)
+    expect(c.bancarizado).toBe(c.efectivo * 1.21)
+    // Si alguien lo encadenara, bancarizado daria esto otro. No es el numero
+    // del PDF. Verificado en ANALISIS-CUADERNO 7.
+    expect(c.mitadYMitad * 1.21).not.toBe(2420000)
+    expect(c.tarjeta).toBeCloseTo(c.bancarizado * 1.2, 6)
   })
 })

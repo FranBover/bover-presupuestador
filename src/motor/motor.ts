@@ -5,6 +5,7 @@ import {
   MULTIPLICADOR_MANO_OBRA,
   RECARGO_BANCARIZADO,
   RECARGO_TARJETA,
+  RECARGO_50_50,
   ALTO_PUERTA_TRES_BISAGRAS,
   HOLGURA_FRENTE,
   type Cuerpo,
@@ -409,15 +410,25 @@ export interface Cotizacion {
   varios: number
   totalMateriales: number
   efectivo: number
+  /** Rama aparte: sale de efectivo y no alimenta bancarizado ni tarjeta. */
+  mitadYMitad: number
   bancarizado: number
   tarjeta: number
 }
 
-export function cotizarDesdeLineas(lineas: LineaMateriales[], variosManual?: number): Cotizacion {
+export function cotizarDesdeLineas(
+  lineas: LineaMateriales[],
+  variosManual?: number,
+  multiplicador: number = MULTIPLICADOR_MANO_OBRA,
+): Cotizacion {
   const subtotalMateriales = lineas.reduce((a, l) => a + l.subtotal, 0)
   const varios = variosManual ?? subtotalMateriales * MARGEN_VARIOS
   const totalMateriales = subtotalMateriales + varios
-  const efectivo = totalMateriales * MULTIPLICADOR_MANO_OBRA
+  const efectivo = totalMateriales * multiplicador
+  // Las tres salen de efectivo, no una de la otra. El 50 y 50 no es un escalon
+  // de la cadena: si se encadenara, bancarizado dejaria de dar 2.420.000 sobre
+  // los 2.000.000 del PDF de Daniela Jerez.
+  const mitadYMitad = efectivo * (1 + RECARGO_50_50)
   const bancarizado = efectivo * (1 + RECARGO_BANCARIZADO)
   const tarjeta = bancarizado * (1 + RECARGO_TARJETA)
   return {
@@ -426,6 +437,7 @@ export function cotizarDesdeLineas(lineas: LineaMateriales[], variosManual?: num
     varios,
     totalMateriales,
     efectivo,
+    mitadYMitad,
     bancarizado,
     tarjeta,
   }
@@ -475,7 +487,7 @@ export function cotizarMueble(
   agregar(codigoCorredera, herrajes.correderas)
   agregar('manija', herrajes.manijas)
 
-  return cotizarDesdeLineas(lineas)
+  return cotizarDesdeLineas(lineas, undefined, mueble.multiplicadorManoObra)
 }
 
 export function sugerenciasRedondeo(efectivo: number): number[] {

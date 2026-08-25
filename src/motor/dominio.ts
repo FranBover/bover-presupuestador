@@ -12,6 +12,18 @@ export const MULTIPLICADOR_MANO_OBRA = 2.5
 export const RECARGO_BANCARIZADO = 0.21
 export const RECARGO_TARJETA = 0.2
 
+// PROVISIONAL. En el PDF de Daniela Jerez el contado total adelantado sale
+// 2.000.000 y el 50 % y 50 % sale 2.100.000, exactamente un 5 % mas. Fernando
+// cree que es redondeo, pero los dos numeros ya son redondos, asi que no hay
+// nada que redondear entre uno y otro. ESPECIFICACION 9, item 4, lo lista como
+// pendiente de confirmar.
+//
+// OJO: no se acumula. mitadYMitad sale de efectivo x 1,05 y ahi termina. No
+// entra en bancarizado ni en tarjeta, que siguen saliendo de efectivo. Es una
+// rama aparte de la cadena, no un escalon. La prueba esta en
+// ANALISIS-CUADERNO 7: 2.100.000 x 1,21 no da 2.420.000.
+export const RECARGO_50_50 = 0.05
+
 // PROVISIONAL, en cero hasta que Fernando lo diga. Es la luz entre dos frentes
 // vecinos: entre dos puertas del mismo cuerpo, y entre el frente de un cuerpo y
 // el del cuerpo de al lado. En la realidad hay unos milimetros, pero el numero
@@ -103,6 +115,9 @@ export interface Mueble {
   cierreSuavePuertas: boolean
   cierreSuaveCajones: boolean
   llevaManijas: boolean
+  // Editable por mueble, ESPECIFICACION 5.6. Si no viene, manda
+  // MULTIPLICADOR_MANO_OBRA.
+  multiplicadorManoObra?: number
 }
 
 export type Gravedad = 'error' | 'aviso'
