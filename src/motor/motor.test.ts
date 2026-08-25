@@ -11,6 +11,7 @@ import {
   validarMueble,
   consumoPlacas,
   cotizarMueble,
+  descripcionMueble,
   type LineaMateriales,
 } from './motor.ts'
 import { LISTA_CUADERNO } from './precios.ts'
@@ -693,5 +694,134 @@ describe('valores por defecto por tipo de cuerpo', () => {
       const errores = validarMueble(mueble).filter((x) => x.gravedad === 'error')
       expect(errores).toStrictEqual([])
     }
+  })
+})
+
+describe('descripcionMueble', () => {
+  const armar = (
+    nombre: string,
+    alto: number,
+    prof: number,
+    tramos: Tramo[],
+    extra: Partial<Mueble> = {},
+  ): Mueble => ({
+    nombre,
+    alto,
+    profundidad: prof,
+    exteriorRevestido: false,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: false,
+    tramos,
+    ...extra,
+  })
+
+  const tramo = (cuerpos: Cuerpo[], uniones: Union[] = []): Tramo => ({
+    cuerpos,
+    uniones,
+    extremoIzq: 'visible',
+    extremoDer: 'visible',
+  })
+
+  // El modulo del PDF de QTH, 09/06/2025: "un modulo de 120x74x56 con tres
+  // cajones y dos puertas". ANALISIS-CUADERNO 8.
+  const qth = () =>
+    armar(
+      'Módulo',
+      74,
+      56,
+      [
+        tramo(
+          [
+            { ...cuerpoVacio('a', 'cajones', 60), cajones: 3 },
+            { ...cuerpoVacio('b', 'puertas', 60), puertas: 2 },
+          ],
+          ['doble'],
+        ),
+      ],
+      { llevaManijas: true },
+    )
+
+  test('reproduce el modulo del PDF de QTH', () => {
+    const t = descripcionMueble(qth())
+    expect(t).toContain('120×74×56')
+    expect(t).toContain('tres cajones')
+    expect(t).toContain('dos puertas')
+  })
+
+  test('no usa ni una palabra del vocabulario interno', () => {
+    const t = descripcionMueble(qth()).toLowerCase()
+    for (const palabra of ['cuerpo', 'tramo', 'unión', 'union', 'extremo', 'pieza']) {
+      expect(t).not.toContain(palabra)
+    }
+  })
+
+  test('el mueble en L lleva cuatro numeros, como el segundo modulo de QTH', () => {
+    const enL = armar('Módulo', 74, 56, [
+      tramo([{ ...cuerpoVacio('a', 'puertas', 128), puertas: 2 }]),
+      tramo([{ ...cuerpoVacio('b', 'puertas', 84), puertas: 1 }]),
+    ])
+    const t = descripcionMueble(enL)
+    expect(t).toContain('en L de 128×84×74×56')
+  })
+
+  test('el placard de Daniela Jerez sale con su nombre y sus tres medidas', () => {
+    const placard = armar('Placard', 236, 60, [
+      tramo([{ ...cuerpoVacio('a', 'puertas', 180), puertas: 3, estantes: 4 }]),
+    ])
+    expect(descripcionMueble(placard)).toContain('Placard de 180×236×60')
+  })
+
+  test('concordancia de singular y plural', () => {
+    const uno = armar('Módulo', 74, 56, [
+      tramo([{ ...cuerpoVacio('a', 'puertas', 60), puertas: 1, estantes: 1 }]),
+    ])
+    const t = descripcionMueble(uno)
+    expect(t).toContain('una puerta')
+    expect(t).toContain('un estante')
+    expect(t).not.toContain('puertas')
+    expect(t).not.toContain('estantes')
+  })
+
+  test('las cantidades van en palabras, no en digitos', () => {
+    const m = armar('Módulo', 74, 56, [tramo([{ ...cuerpoVacio('a', 'cajones', 60), cajones: 4 }])])
+    const t = descripcionMueble(m)
+    expect(t).toContain('cuatro cajones')
+    expect(t).not.toContain('4 cajones')
+  })
+
+  test('el ancho es el ocupado, no la suma de los anchos cargados', () => {
+    // Union compartida: 120 + 60 - 1,8 = 178,2, que redondea a 178.
+    const m = armar('Módulo', 74, 56, [
+      tramo(
+        [
+          { ...cuerpoVacio('a', 'puertas', 120), puertas: 2 },
+          { ...cuerpoVacio('b', 'cajones', 60), cajones: 3 },
+        ],
+        ['compartida'],
+      ),
+    ])
+    expect(descripcionMueble(m)).toContain('178×74×56')
+  })
+
+  test('la puerta a mano del esquinero se cuenta como puerta', () => {
+    const m = armar('Módulo', 74, 56, [
+      tramo([{ ...cuerpoVacio('c', 'esquinero', 56), anchoPuertaEsquinero: 45 }]),
+    ])
+    expect(descripcionMueble(m)).toContain('una puerta')
+  })
+
+  test('las terminaciones que el motor conoce van al final', () => {
+    const base = armar('Módulo', 74, 56, [
+      tramo([{ ...cuerpoVacio('a', 'puertas', 60), puertas: 2 }]),
+    ])
+    expect(descripcionMueble(base)).not.toContain('Lleva')
+    expect(
+      descripcionMueble({ ...base, cierreSuavePuertas: true, cierreSuaveCajones: true }),
+    ).toContain('Lleva cierre suave en puertas y cajones.')
+    expect(descripcionMueble({ ...base, llevaManijas: true })).toContain('Lleva manijas.')
+    expect(descripcionMueble({ ...base, cierreSuavePuertas: true, llevaManijas: true })).toContain(
+      'Lleva cierre suave en las puertas y manijas.',
+    )
   })
 })

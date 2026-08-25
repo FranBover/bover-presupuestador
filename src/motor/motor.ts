@@ -490,6 +490,92 @@ export function cotizarMueble(
   return cotizarDesdeLineas(lineas, undefined, mueble.multiplicadorManoObra)
 }
 
+// El texto del PDF. Lo lee el cliente, no Fernando, asi que va escrito con las
+// palabras de el: dice "modulo" y no dice nunca cuerpo, tramo, union ni
+// extremo. El modelo son los dos PDF reales transcritos en
+// ANALISIS-CUADERNO 8.
+//
+// Funcion pura, sin efectos. Los acabados no aparecen porque el motor todavia
+// no los conoce: entran en el hito 2, agregandolos a la lista de terminaciones
+// de mas abajo.
+
+const NUMEROS = [
+  'cero',
+  'un',
+  'dos',
+  'tres',
+  'cuatro',
+  'cinco',
+  'seis',
+  'siete',
+  'ocho',
+  'nueve',
+  'diez',
+]
+
+// Las cantidades chicas van en palabras, como las escribe el. De once para
+// arriba en digitos, que es donde la palabra empieza a estorbar mas de lo que
+// ayuda.
+function enPalabras(n: number): string {
+  return n >= 0 && n < NUMEROS.length ? NUMEROS[n] : String(n)
+}
+
+function enumerar(partes: string[]): string {
+  if (partes.length <= 1) return partes[0] ?? ''
+  return `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`
+}
+
+function contar(cantidad: number, singular: string, plural: string): string {
+  return cantidad === 1 ? singular : `${enPalabras(cantidad)} ${plural}`
+}
+
+const entero = (x: number) => String(Math.round(x))
+
+export function descripcionMueble(mueble: Mueble): string {
+  const { nombre, alto, profundidad, tramos } = mueble
+  const titulo = nombre.trim() || 'Módulo'
+
+  const brazos = tramos.map((t) => anchoOcupado(t, profundidad))
+
+  // Dos tramos es una L y lleva cuatro numeros: brazoA x brazoB x alto x
+  // profundidad. Sale del PDF de QTH. Con un tramo son los tres de siempre.
+  // Con tres o mas no hay nada documentado, asi que se listan los brazos en
+  // vez de inventar un ancho unico que no significaria nada.
+  const enL = tramos.length === 2
+  const medidas =
+    tramos.length >= 2 ? [...brazos, alto, profundidad] : [brazos[0] ?? 0, alto, profundidad]
+
+  let texto = `${enL ? `${titulo} en L` : titulo} de ${medidas.map(entero).join('×')}`
+
+  const cuerpos = tramos.flatMap((t) => t.cuerpos)
+  const suma = (f: (c: Cuerpo) => number) => cuerpos.reduce((a, c) => a + f(c), 0)
+
+  // El orden sale del PDF de QTH: "con tres cajones y dos puertas".
+  const partes = [
+    { n: suma((c) => c.cajones), singular: 'un cajón', plural: 'cajones' },
+    { n: suma(puertasDe), singular: 'una puerta', plural: 'puertas' },
+    { n: suma((c) => c.estantes), singular: 'un estante', plural: 'estantes' },
+  ]
+  const contenido = enumerar(
+    partes.filter((p) => p.n > 0).map((p) => contar(p.n, p.singular, p.plural)),
+  )
+  if (contenido) texto += `, con ${contenido}`
+  texto += '.'
+
+  const terminaciones: string[] = []
+  if (mueble.cierreSuavePuertas && mueble.cierreSuaveCajones) {
+    terminaciones.push('cierre suave en puertas y cajones')
+  } else if (mueble.cierreSuavePuertas) {
+    terminaciones.push('cierre suave en las puertas')
+  } else if (mueble.cierreSuaveCajones) {
+    terminaciones.push('cierre suave en los cajones')
+  }
+  if (mueble.llevaManijas) terminaciones.push('manijas')
+  if (terminaciones.length) texto += ` Lleva ${enumerar(terminaciones)}.`
+
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
 export function sugerenciasRedondeo(efectivo: number): number[] {
   const a = Math.floor(efectivo / 10000) * 10000
   const b = Math.floor(efectivo / 50000) * 50000
