@@ -35,7 +35,12 @@ import {
   listarPresupuestos,
   obtenerCliente,
   obtenerPresupuesto,
+  abrirPresupuesto,
 } from './repositorios.ts'
+import {
+  abrirPresupuestoDesdeLaBase,
+  usarPresupuestoEnCurso,
+} from '../estado/presupuestoEnCurso.ts'
 import { cotizarMueble, cuerpoVacio, piezasDeMueble, validarMueble } from '../motor/motor.ts'
 import { sembrar } from './semillas.ts'
 import { LISTA_CUADERNO } from '../motor/motor.ts'
@@ -861,5 +866,161 @@ describe('la pantalla 1: listado y buscador', () => {
     await crearPresupuesto(db, otro.id)
     expect((await buscarPresupuestosPorCliente(db, '   ')).length).toBe(2)
     expect(await buscarPresupuestosPorCliente(db, 'zzz')).toStrictEqual([])
+  })
+})
+
+describe('abrir un presupuesto y la lista de precios', () => {
+  let catalogo: Acabado[]
+  let cliente: Cliente
+
+  beforeEach(async () => {
+    await sembrar(db)
+    catalogo = await db.acabados.toArray()
+    cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+    usarPresupuestoEnCurso.getState().cerrarPresupuesto()
+  })
+
+  const buscar = (nombre: string) => {
+    const a = catalogo.find((x) => x.nombre === nombre)
+    if (!a) throw new Error(`no hay acabado ${nombre}`)
+    return a
+  }
+
+  async function borradorConMueble() {
+    const blanco = buscar('Blanco liso')
+    const roble = buscar('Roble dakar')
+    const p = await crearPresupuesto(db, cliente.id)
+    const { presupuesto } = await guardarPresupuesto(db, {
+      ...p,
+      muebles: [muebleGuardado(blanco.id, roble.id)],
+    })
+    return presupuesto
+  }
+
+  test('un borrador con la lista vigente se abre sin aviso y sin tocarse', async () => {
+    const p = await borradorConMueble()
+    const abierto = await abrirPresupuesto(db, p.id)
+    expect(abierto?.aviso).toBe(undefined)
+    expect(abierto?.presupuesto.listaPreciosId).toBe(p.listaPreciosId)
+    expect(abierto?.presupuesto.totalEfectivo).toBe(p.totalEfectivo)
+  })
+
+  test('un borrador con la lista vieja se recalcula y deja el aviso con los dos totales', async () => {
+    const p = await borradorConMueble()
+    const listaVieja = p.listaPreciosId
+    const totalViejo = p.totalEfectivo
+    expect(totalViejo).toBeGreaterThan(0)
+
+    await ajustarPorcentaje(db, 15)
+    const nueva = await listaVigente(db)
+
+    const abierto = await abrirPresupuesto(db, p.id)
+
+    // Se recalculo con la vigente y se quedo con ella.
+    expect(abierto?.presupuesto.listaPreciosId).toBe(nueva?.id)
+    expect(abierto?.presupuesto.totalEfectivo).toBeGreaterThan(totalViejo)
+
+    // Y el aviso trae los dos totales.
+    expect(abierto?.aviso).toMatchObject({
+      presupuestoId: p.id,
+      listaAnterior: listaVieja,
+      listaNueva: nueva?.id,
+      totalAnterior: totalViejo,
+    })
+    expect(abierto?.aviso?.totalNuevo).toBe(abierto?.presupuesto.totalEfectivo)
+
+    // Quedo escrito, no solo devuelto.
+    const releido = await obtenerPresupuesto(db, p.id)
+    expect(releido?.listaPreciosId).toBe(nueva?.id)
+    expect(releido?.totalEfectivo).toBe(abierto?.aviso?.totalNuevo)
+  })
+
+  test('el recalculo sube el total en la misma proporcion que el ajuste', async () => {
+    const p = await borradorConMueble()
+    await ajustarPorcentaje(db, 100)
+    const abierto = await abrirPresupuesto(db, p.id)
+    // Con todos los precios al doble, el total tiene que quedar cerca del doble.
+    // No exacto: el redondeo a media placa y el entero de los precios mueven algo.
+    const razon = (abierto?.presupuesto.totalEfectivo ?? 0) / p.totalEfectivo
+    expect(razon).toBeGreaterThan(1.9)
+    expect(razon).toBeLessThan(2.1)
+  })
+
+  test('un presupuesto enviado con la lista vieja no se toca', async () => {
+    const p = await borradorConMueble()
+    const { presupuesto: enviado } = await guardarPresupuesto(db, { ...p, estado: 'enviado' })
+    const listaCongelada = enviado.listaPreciosId
+    const totalCongelado = enviado.totalEfectivo
+
+    await ajustarPorcentaje(db, 15)
+    await ajustarPorcentaje(db, 20)
+
+    const abierto = await abrirPresupuesto(db, enviado.id)
+    expect(abierto?.aviso).toBe(undefined)
+    expect(abierto?.presupuesto.listaPreciosId).toBe(listaCongelada)
+    expect(abierto?.presupuesto.totalEfectivo).toBe(totalCongelado)
+
+    const releido = await obtenerPresupuesto(db, enviado.id)
+    expect(releido?.listaPreciosId).toBe(listaCongelada)
+    expect(releido?.totalEfectivo).toBe(totalCongelado)
+  })
+
+  test('aceptado y rechazado tampoco se recalculan', async () => {
+    for (const estado of ['aceptado', 'rechazado'] as const) {
+      const p = await borradorConMueble()
+      const { presupuesto: congelado } = await guardarPresupuesto(db, { ...p, estado })
+      const total = congelado.totalEfectivo
+      await ajustarPorcentaje(db, 30)
+      const abierto = await abrirPresupuesto(db, congelado.id)
+      expect(abierto?.aviso).toBe(undefined)
+      expect(abierto?.presupuesto.totalEfectivo).toBe(total)
+    }
+  })
+
+  test('abrir uno que no existe devuelve undefined', async () => {
+    expect(await abrirPresupuesto(db, 'no-existe')).toBe(undefined)
+  })
+
+  test('el store expone el aviso de recalculo y se puede descartar', async () => {
+    const p = await borradorConMueble()
+    await ajustarPorcentaje(db, 15)
+
+    await abrirPresupuestoDesdeLaBase(db, p.id)
+
+    const estado = usarPresupuestoEnCurso.getState()
+    expect(estado.presupuestoId).toBe(p.id)
+    expect(estado.avisoRecalculo?.presupuestoId).toBe(p.id)
+    expect(estado.avisoRecalculo?.totalNuevo).toBeGreaterThan(
+      estado.avisoRecalculo?.totalAnterior ?? 0,
+    )
+
+    usarPresupuestoEnCurso.getState().descartarAvisoRecalculo()
+    expect(usarPresupuestoEnCurso.getState().avisoRecalculo).toBe(null)
+  })
+
+  test('el store expone los avisos de conversion del presupuesto abierto', async () => {
+    const nogal = buscar('Nogal')
+    const roble = buscar('Roble dakar')
+    const p = await crearPresupuesto(db, cliente.id)
+    await guardarPresupuesto(db, { ...p, muebles: [muebleGuardado(nogal.id, roble.id)] })
+
+    await abrirPresupuestoDesdeLaBase(db, p.id)
+
+    const estado = usarPresupuestoEnCurso.getState()
+    expect(estado.avisosConversion.map((a) => a.codigo)).toStrictEqual([
+      'acabado_interior_no_se_cobra',
+    ])
+  })
+
+  test('abrir otro presupuesto limpia el aviso del anterior', async () => {
+    const p = await borradorConMueble()
+    await ajustarPorcentaje(db, 15)
+    await abrirPresupuestoDesdeLaBase(db, p.id)
+    expect(usarPresupuestoEnCurso.getState().avisoRecalculo).not.toBe(null)
+
+    const otro = await borradorConMueble()
+    await abrirPresupuestoDesdeLaBase(db, otro.id)
+    expect(usarPresupuestoEnCurso.getState().avisoRecalculo).toBe(null)
+    expect(usarPresupuestoEnCurso.getState().presupuestoId).toBe(otro.id)
   })
 })

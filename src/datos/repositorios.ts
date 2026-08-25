@@ -1,5 +1,10 @@
 import { cotizarMueble, type ListaPrecios } from '../motor/motor.ts'
-import { aMuebleDelMotor, codigoRevestidaDe, type AvisoConversion } from './conversion.ts'
+import {
+  aMuebleDelMotor,
+  aMueblesDelMotor,
+  codigoRevestidaDe,
+  type AvisoConversion,
+} from './conversion.ts'
 import { nuevoId, type BaseBover } from './db.ts'
 import { listaVigente } from './listasPrecios.ts'
 import {
@@ -237,4 +242,76 @@ export async function buscarPresupuestosPorCliente(
 
   const presupuestos = await db.presupuestos.where('clienteId').anyOf(idsCliente).toArray()
   return aResumenes(db, presupuestos)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Abrir un presupuesto
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Lo que pasó al abrir un borrador cuyos precios se habían movido.
+ *
+ * La interfaz lo muestra en el hito 3. Acá solo tiene que quedar disponible.
+ */
+export interface AvisoRecalculo {
+  presupuestoId: string
+  listaAnterior: string
+  listaNueva: string
+  totalAnterior: number
+  totalNuevo: number
+}
+
+/**
+ * Abre un presupuesto, recalculándolo si hace falta.
+ *
+ * Un borrador se recalcula con la lista vigente y se queda con ella. La
+ * decisión está tomada: un borrador no es una promesa, y cotizar por debajo del
+ * costo es peor que un número que se mueve.
+ *
+ * La condición con la que se tomó esa decisión era que se avise, así que cuando
+ * el recálculo pasa se devuelve el aviso con el total anterior y el nuevo.
+ *
+ * Un presupuesto que ya no es borrador no se recalcula ni se toca.
+ */
+export async function abrirPresupuesto(
+  db: BaseBover,
+  id: string,
+): Promise<
+  { presupuesto: Presupuesto; aviso?: AvisoRecalculo; avisos: AvisoConversion[] } | undefined
+> {
+  const presupuesto = await db.presupuestos.get(id)
+  if (!presupuesto) return undefined
+
+  // Los avisos de conversion se calculan siempre, haya recalculo o no. Que el
+  // acabado interior no se cobre no depende de los precios: es permanente, y si
+  // solo saliera cuando la lista se movio, un presupuesto con la lista al dia
+  // no avisaria nunca. Es puro y no escribe nada.
+  const acabados = await db.acabados.toArray()
+  const { avisos } = aMueblesDelMotor(presupuesto.muebles, acabados)
+
+  // Congelado: ni se recalcula ni se toca. La regla de que estados lo estan
+  // vive en tipos.ts y no se escribe de nuevo aca.
+  if (estaCongelado(presupuesto.estado)) return { presupuesto, avisos }
+
+  const vigente = await listaVigente(db)
+  if (!vigente || presupuesto.listaPreciosId === vigente.id) {
+    return { presupuesto, avisos }
+  }
+
+  const listaAnterior = presupuesto.listaPreciosId
+  const totalAnterior = presupuesto.totalEfectivo
+
+  const { presupuesto: recalculado } = await guardarPresupuesto(db, presupuesto)
+
+  return {
+    presupuesto: recalculado,
+    avisos,
+    aviso: {
+      presupuestoId: recalculado.id,
+      listaAnterior,
+      listaNueva: recalculado.listaPreciosId,
+      totalAnterior,
+      totalNuevo: recalculado.totalEfectivo,
+    },
+  }
 }
