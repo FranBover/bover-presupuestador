@@ -37,10 +37,8 @@ import {
   obtenerPresupuesto,
   abrirPresupuesto,
 } from './repositorios.ts'
-import {
-  abrirPresupuestoDesdeLaBase,
-  usarPresupuestoEnCurso,
-} from '../estado/presupuestoEnCurso.ts'
+import { usarPresupuestoEnCurso } from '../estado/presupuestoEnCurso.ts'
+import { abrirPresupuestoDesdeLaBase } from '../estado/abrirPresupuesto.ts'
 import { cotizarMueble, cuerpoVacio, piezasDeMueble, validarMueble } from '../motor/motor.ts'
 import { sembrar } from './semillas.ts'
 import { LISTA_CUADERNO } from '../motor/motor.ts'

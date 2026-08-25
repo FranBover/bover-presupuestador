@@ -1,6 +1,9 @@
 import { create } from 'zustand'
-import type { BaseBover } from '../datos/db.ts'
-import { abrirPresupuesto as abrirEnLaBase, type AvisoRecalculo } from '../datos/repositorios.ts'
+// Solo TIPOS de la capa de datos. Un import de tipos se borra al compilar, asi
+// que el store no arrastra Dexie al bundle: la pantalla que lo use decide
+// cuando entra la base. El ayudante que si toca la base vive en
+// abrirPresupuesto.ts, al lado.
+import type { AvisoRecalculo } from '../datos/repositorios.ts'
 import type { AvisoConversion } from '../datos/conversion.ts'
 
 /**
@@ -74,21 +77,3 @@ export const usarPresupuestoEnCurso = create<PresupuestoEnCurso>((set) => ({
 
   descartarAvisoRecalculo: () => set({ avisoRecalculo: null }),
 }))
-
-/**
- * Abre un presupuesto de la base y deja el store listo, con los avisos.
- *
- * Vive fuera del store para que el store no importe la base: asi se puede usar
- * el store en un test sin IndexedDB, y esta funcion se prueba con la base sin
- * montar React.
- */
-export async function abrirPresupuestoDesdeLaBase(db: BaseBover, id: string) {
-  const abierto = await abrirEnLaBase(db, id)
-  if (!abierto) return undefined
-
-  const store = usarPresupuestoEnCurso.getState()
-  store.abrirPresupuesto(id)
-  store.registrarAvisos(abierto.aviso ?? null, abierto.avisos)
-
-  return abierto
-}

@@ -10,9 +10,10 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
-Estado hoy, al cerrar el hito 1: **§1 a §13 resueltos, los trece**. Quedan los
-huecos de documentos del final, que se van cerrando a medida que aparecen.
-`npm test` da 63 en verde.
+Estado hoy, en el hito 2: **§1 a §13 resueltos**. Queda abierto **§14**, que
+apareció al escribir el puente de acabados en la tarea 2.2 y conviene cerrar
+antes de la calibración del hito 6. Los huecos de documentos del final se van
+cerrando a medida que aparecen. `npm test` da 136 en verde.
 
 ---
 
@@ -174,6 +175,33 @@ Cuando lleguen los acabados en el hito 2 van a la misma lista, y tienen que ir
 
 Hay un test que recorre las cuatro combinaciones de cierre suave con manijas y
 exige que ninguna termine en `"y manijas"`.
+
+---
+
+### 14 · `Acabado.esBlanco` hace dos trabajos
+
+> **SIN RESOLVER.** Conviene cerrarlo **antes de la calibración del hito 6**.
+
+El nombre pregunta si es blanco. El comentario de `ESPECIFICACION.md` §4.5 dice
+que sirve para saber si la veta importa. **Son dos preguntas distintas** y el
+campo las contesta con un solo booleano.
+
+Un grafito liso no es blanco, así que se cobra como placa revestida — y eso está
+bien, es una placa revestida. Pero tampoco tiene veta, y como `esBlanco` es
+`false`, el plan de corte le prohíbe rotar igual que a un roble.
+
+**No es un error de precio: es rendimiento perdido.** Las piezas de ese acabado
+podrían acomodarse en las dos orientaciones y no lo hacen, así que el
+planificador abre más placa de la que haría falta.
+
+Importa cerrarlo antes del hito 6 porque ahí se calibra el consumo de placas
+contra los presupuestos reales de Fernando. Calibrar con esto adentro sería
+ajustar el modelo contra un desperdicio que no existe.
+
+La forma probable es separar en dos campos —"se cobra como blanca" y "tiene
+veta"— pero eso toca el catálogo de acabados y conviene decidirlo con los
+nombres comerciales reales en la mano, que están pedidos en
+`PREGUNTAS-FERNANDO.md`.
 
 ---
 

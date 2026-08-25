@@ -51,6 +51,8 @@ Alcanza con fotos de las páginas.
 
 **¿La lista de tarjetas se mantiene?** Confiable 12 cuotas, Master BPN 6, Visa BPN 6. Si cambia seguido va a configuración.
 
+**¿Alguna vez hacés el interior de un mueble en un color que no sea blanco?** Hoy el sistema cobra todo lo que queda oculto como placa blanca, que es lo que vimos en el cuaderno. Si a veces va revestido por dentro, hay que cambiar cómo se calcula.
+
 **¿Cuántos milímetros de luz dejás entre dos frentes vecinos?** Entre dos puertas del mismo mueble, entre una puerta y el cajón de al lado, y entre dos cajones uno encima del otro. ¿Es la misma medida en horizontal que en vertical? El sistema lo tiene en cero hasta que lo digas.
 
 ---

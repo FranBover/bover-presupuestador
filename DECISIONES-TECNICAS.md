@@ -255,16 +255,38 @@ El motor y la aplicación tienen modelos parecidos pero no iguales. En el hito 0
 no se definieron los tipos del dominio: el store guarda identificadores y nada
 más.
 
-En el hito 1 el motor pasó a `src/motor/` con su `dominio.ts`, pero **la
-unificación no se hizo ahí y no era el momento**. Lo único que entró del modelo
-de la especificación §4.2 fue `multiplicadorManoObra`, en la tarea 1.3, porque
-`cotizarMueble` lo necesitaba para pasárselo a la cadena de precios.
+Esto ya está resuelto, en el hito 2, y **no como decía este párrafo**. No se
+unificaron en un tipo: se separaron en dos, con un puente explícito en el medio.
 
-La incompatibilidad real sigue abierta: el motor usa `exteriorRevestido:
-boolean` y la especificación §4.2 usa `acabadoInterior` y `acabadoExterior` con
-códigos del catálogo. Resolverla pide el catálogo de acabados, que llega en el
-**hito 2**. Hasta entonces el motor no sabe de acabados, y eso se nota en
-`descripcionMueble`, que enumera cierre suave y manijas pero ningún acabado.
+| | |
+|---|---|
+| `Mueble` de `src/motor/dominio.ts` | lo que el motor sabe calcular. `exteriorRevestido: boolean` |
+| `MuebleGuardado` de `src/datos/tipos.ts` | lo que se guarda y se imprime. `id`, `arquetipo`, `anchoEspacio`, `acabadoInterior`, `acabadoExterior`, `llevaZocalo` |
+| `src/datos/conversion.ts` | el puente. Funciones puras que reciben el catálogo de acabados como parámetro |
+
+**Por qué separados y no unificados.** Un tipo único obligaba a una de dos cosas:
+o el motor pasa a conocer el catálogo de acabados —y deja de ser puro, que es la
+regla de `CLAUDE.md` que no se toca—, o el mueble guardado pierde los acabados y
+se queda con el booleano, y entonces el acabado no se puede ni mostrar ni
+imprimir. Las dos son peores que un puente de cuarenta líneas.
+
+El puente resuelve el exterior con `exteriorRevestido = !acabado.esBlanco`.
+
+**El acabado interior no llega al cálculo, y hay que saberlo.** El motor elige el
+material con `visible && exteriorRevestido`, así que todo lo oculto se cobra como
+placa blanca, siempre. El interior se guarda, se muestra y se imprime, pero no
+mueve el precio. Es correcto para lo que vimos —`ANALISIS-CUADERNO.md` §5 muestra
+interior blanco y exterior revestido, y es lo que le permite al cliente abaratar
+sin perder el aspecto— pero si Fernando alguna vez hace el interior de un color,
+el presupuesto sale por debajo del costo.
+
+Por eso la conversión devuelve **el mueble y una lista de avisos**: un interior
+que no es blanco levanta `acabado_interior_no_se_cobra`. El aviso vive en la
+conversión y no en `validarMueble` porque el motor no conoce los acabados. Está
+preguntado en `PREGUNTAS-FERNANDO.md`, prioridad 2.
+
+De la especificación §4.2, `multiplicadorManoObra` fue el único campo que entró
+al modelo del motor, en la tarea 1.3, porque `cotizarMueble` lo necesitaba.
 
 La regla de `CLAUDE.md` sigue mandando: el motor es puro. Si la unificación
 obliga a meterle algo de la aplicación al motor, está mal resuelta.
@@ -311,6 +333,22 @@ precache                          15 entradas, 415,81 KiB
 Son **+100,18 KB sin comprimir y +32,66 KB en gzip**. Es el precio de Dexie y
 se paga entero en el arranque: no tiene sentido diferirlo, porque la primera
 pantalla ya lista presupuestos y eso sale de la base.
+
+Al cerrar la tarea 2.2 está en **289,51 KB**: los +0,20 KB son los dos campos de
+avisos que sumó el store, que sí es código de la aplicación. La capa de datos
+sigue afuera.
+
+**Ojo con una trampa que ya se activó una vez.** A mitad de la 2.2, el bundle
+saltó a 385,22 KB sin que ninguna pantalla importara la base: `presupuestoEnCurso.ts`
+había empezado a importar `repositorios.ts` para un ayudante, y
+`NavegacionDeAndamiaje.tsx` importa el store, así que Dexie entró por ahí. El
+ayudante se movió a `src/estado/abrirPresupuesto.ts` y el store quedó importando
+**solo tipos**, que se borran al compilar.
+
+La regla que queda: **el store importa tipos de la capa de datos, nunca valores.**
+Lo que toca la base vive al lado, en su propio archivo, y lo importa la pantalla
+que lo necesita. Medir el bundle al cerrar cada tarea es lo que hizo visible el
+salto.
 
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
