@@ -241,3 +241,39 @@ describe('cuerpo esquinero', () => {
     expect(estante?.caja.d).toBe(54)
   })
 })
+
+describe('bisagras del esquinero', () => {
+  // Regresion de DEUDA-MOTOR 4. Sin el override explicito este test pasa en
+  // verde sin tocar el error, porque el camino sin override si contemplaba el
+  // esquinero. El atajo de bisagrasPorPuerta multiplicaba por cuerpo.puertas,
+  // que en un esquinero es 0, y devolvia 0 bisagras.
+  const conEsquinero = (extra: Partial<Cuerpo>): Mueble => ({
+    nombre: 'Esquinero',
+    alto: 74,
+    profundidad: 56,
+    exteriorRevestido: false,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: true,
+    tramos: [
+      {
+        cuerpos: [{ ...cuerpoVacio('c', 'esquinero', 90), anchoPuertaEsquinero: 45, ...extra }],
+        uniones: [],
+        extremoIzq: 'visible',
+        extremoDer: 'visible',
+      },
+    ],
+  })
+
+  test('sin override sugiere dos bisagras', () => {
+    expect(contarHerrajes(conEsquinero({})).bisagras).toBe(2)
+  })
+
+  test('con bisagrasPorPuerta en 3 da 3, no 0', () => {
+    expect(contarHerrajes(conEsquinero({ bisagrasPorPuerta: 3 })).bisagras).toBe(3)
+  })
+
+  test('la puerta del esquinero cuenta una manija', () => {
+    expect(contarHerrajes(conEsquinero({ bisagrasPorPuerta: 3 })).manijas).toBe(1)
+  })
+})

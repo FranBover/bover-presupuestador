@@ -196,10 +196,16 @@ export function consumoPlacas(piezas: Pieza[]): ConsumoPlacas[] {
   }))
 }
 
+export function puertasDe(cuerpo: Cuerpo): number {
+  // El esquinero lleva puertas: 0 porque su frente sale de
+  // anchoPuertaEsquinero. Se cuenta una sola vez, antes de cualquier bifurcacion.
+  return cuerpo.tipo === 'esquinero' && cuerpo.anchoPuertaEsquinero ? 1 : cuerpo.puertas
+}
+
 export function bisagrasDe(cuerpo: Cuerpo, altoPuerta: number): number {
-  if (cuerpo.bisagrasPorPuerta) return cuerpo.puertas * cuerpo.bisagrasPorPuerta
+  const puertas = puertasDe(cuerpo)
+  if (cuerpo.bisagrasPorPuerta) return puertas * cuerpo.bisagrasPorPuerta
   const sugeridas = altoPuerta > ALTO_PUERTA_TRES_BISAGRAS ? 3 : 2
-  const puertas = cuerpo.tipo === 'esquinero' && cuerpo.anchoPuertaEsquinero ? 1 : cuerpo.puertas
   return puertas * sugeridas
 }
 
@@ -212,9 +218,7 @@ export function contarHerrajes(mueble: Mueble): Herrajes {
     for (const cuerpo of tramo.cuerpos) {
       bisagras += bisagrasDe(cuerpo, mueble.alto)
       correderas += cuerpo.cajones
-      const frentes =
-        cuerpo.cajones +
-        (cuerpo.tipo === 'esquinero' && cuerpo.anchoPuertaEsquinero ? 1 : cuerpo.puertas)
+      const frentes = cuerpo.cajones + puertasDe(cuerpo)
       if (mueble.llevaManijas) manijas += frentes
     }
   }
