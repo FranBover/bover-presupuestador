@@ -10,10 +10,10 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
-Estado hoy, en el hito 2: **§1 a §13 resueltos**. Queda abierto **§14**, que
-apareció al escribir el puente de acabados en la tarea 2.2 y conviene cerrar
-antes de la calibración del hito 6. Los huecos de documentos del final se van
-cerrando a medida que aparecen. `npm test` da 136 en verde.
+Estado hoy, al cerrar el hito 2: **§1 a §13 resueltos**. Quedan abiertos **§14 y
+§15**, que son el mismo problema visto desde el motor y desde la interfaz, y
+conviene cerrarlos antes de la calibración del hito 6. Los huecos de documentos
+del final se van cerrando a medida que aparecen. `npm test` da 169 en verde.
 
 ---
 
@@ -202,6 +202,28 @@ La forma probable es separar en dos campos —"se cobra como blanca" y "tiene
 veta"— pero eso toca el catálogo de acabados y conviene decidirlo con los
 nombres comerciales reales en la mano, que están pedidos en
 `PREGUNTAS-FERNANDO.md`.
+
+---
+
+### 15 · La pantalla 9 dice "con veta" de un acabado que no la tiene
+
+> **SIN RESOLVER.** Es §14 visto desde la interfaz, no un problema aparte.
+
+Al recorrer la pantalla de precios se ve, en la ficha del acabado **Grafito**:
+
+```
+Grafito
+#3C3C3E · con veta · sin textura
+```
+
+Un grafito liso no tiene veta. La pantalla lo dice porque lee `esBlanco`, que es
+el único campo que hay, y `esBlanco: false` significa a la vez "se cobra como
+revestida" y "tiene veta".
+
+Vale anotarlo aparte de §14 por dos razones. Una: confirma que el problema no es
+teórico, ya se ve escrito en pantalla. Y dos: cuando se separe en dos campos hay
+que acordarse de que **hay una interfaz mostrándolo**, no solo un planificador
+usándolo.
 
 ---
 

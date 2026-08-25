@@ -6,11 +6,14 @@ import { Mueble } from '../pantallas/Mueble'
 import { Cuerpos } from '../pantallas/Cuerpos'
 import { Terminaciones } from '../pantallas/Terminaciones'
 import { Resumen } from '../pantallas/Resumen'
-import { Precios } from '../pantallas/Precios'
+import { Precios } from '../pantallas/precios/Precios'
+import { cargarPrecios } from '../pantallas/precios/cargador'
 import { patrones } from './rutas'
+import { Marco } from '../componentes/Marco'
 
 // React Router 7 en modo datos: createBrowserRouter + RouterProvider.
-// Sin loaders todavia; llegan con Dexie en el hito 2.
+// /precios es la primera ruta con loader: los datos se leen antes de renderizar,
+// no en un useEffect que despues llama a setState.
 const router = createBrowserRouter([
   {
     element: <App />,
@@ -21,11 +24,37 @@ const router = createBrowserRouter([
       { path: patrones.cuerpos, element: <Cuerpos /> },
       { path: patrones.terminaciones, element: <Terminaciones /> },
       { path: patrones.resumen, element: <Resumen /> },
-      { path: patrones.precios, element: <Precios /> },
+      {
+        path: patrones.precios,
+        element: <Precios />,
+        loader: cargarPrecios,
+        // Sin esto, la primera carga de /precios muestra la pantalla vacia
+        // mientras el loader lee IndexedDB. React Router lo avisa por consola.
+        HydrateFallback: CargandoPrecios,
+        errorElement: <FalloDePrecios />,
+      },
       { path: '*', element: <Navigate to={patrones.inicio} replace /> },
     ],
   },
 ])
+
+function CargandoPrecios() {
+  return (
+    <Marco titulo="Precios">
+      <p className="mt-4 text-sm text-tinta-2">Cargando…</p>
+    </Marco>
+  )
+}
+
+function FalloDePrecios() {
+  return (
+    <Marco titulo="Precios">
+      <p className="mt-4 text-sm text-alerta">
+        No se pudieron leer los precios. Cerrá la app y volvé a abrirla.
+      </p>
+    </Marco>
+  )
+}
 
 export function Router() {
   return <RouterProvider router={router} />

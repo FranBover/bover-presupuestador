@@ -10,6 +10,12 @@
   --color-tinta-2: #6b6862;
   --color-tinta-3: #9a968e;
   --color-linea: #e0ddd6;
+
+  /* Rojo de los 30 dias y de los precios sin cargar. Contraste 7,2:1 sobre
+     el papel #f7f6f3, o sea AAA para texto normal: se tiene que leer en un
+     taller, con luz de sol y de reojo. Es de la misma familia que el marron
+     de marca, asi que no pelea con la paleta. */
+  --color-alerta: #a4161a;
 }
 
 /* Ninguna zona tocable mide menos de 44x44 px. */

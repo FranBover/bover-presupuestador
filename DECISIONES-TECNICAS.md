@@ -244,6 +244,15 @@ Los neutros vienen del prototipo 3D, el acento es el verde de marca. El
 | `--color-tinta-2` | `#6B6862` | texto secundario |
 | `--color-tinta-3` | `#9A968E` | texto terciario, etiquetas |
 | `--color-linea` | `#E0DDD6` | separadores |
+| `--color-alerta` | `#A4161A` | precios vencidos y sin cargar, confirmaciones destructivas |
+
+`--color-alerta` se eligió en la tarea 2.3 y **es el rojo del proyecto: no
+inventar otro**. Contraste 7,2:1 sobre el papel `#F7F6F3`, o sea AAA para texto
+normal — esto se lee en un taller, con luz de sol y de reojo. Es de la misma
+familia que el marrón de marca, así que no pelea con la paleta.
+
+**El color solo nunca alcanza.** Todo lo que se marca en rojo lleva además una
+palabra: "Desactualizado", "Sin precio cargado", "A confirmar".
 
 Ninguna zona tocable mide menos de 44 × 44 px.
 
@@ -349,6 +358,30 @@ La regla que queda: **el store importa tipos de la capa de datos, nunca valores.
 Lo que toca la base vive al lado, en su propio archivo, y lo importa la pantalla
 que lo necesita. Medir el bundle al cerrar cada tarea es lo que hizo visible el
 salto.
+
+### Al cerrar la tarea 2.3
+
+```
+dist/assets/index-*.js    408,52 KB   (gzip 130,07 KB)
+dist/assets/index-*.css    12,49 KB   (gzip   3,39 KB)
+precache                   15 entradas, 438,37 KiB
+```
+
+**Dexie entró, y esta vez por la puerta.** La pantalla 9 lee la base de verdad,
+así que la capa de datos es parte del bundle inicial y corresponde que lo sea.
+No confundir con el salto de la 2.2, que era un import de valores colado por el
+store.
+
+Contra los 289,51 KB de la 2.2 son **+119,01 KB**. De esos, unos 100 KB son
+Dexie —lo medido en la 2.1— y el resto, unos 19 KB, es la pantalla: siete
+componentes, el módulo de lógica y `useBlocker` de React Router.
+
+El CSS pasó de 8,42 a 12,49 KB porque Tailwind genera las clases que la pantalla
+usa. Crece con cada pantalla nueva y después se aplana.
+
+**Sigue sin haber carga diferida y todavía está bien.** Las dos bibliotecas
+pesadas que faltan, `three` y `@react-pdf/renderer`, son las que van diferidas.
+Dexie no: la pantalla 1 ya lista presupuestos y eso sale de la base.
 
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
