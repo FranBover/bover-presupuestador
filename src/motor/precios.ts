@@ -5,6 +5,8 @@ export interface ItemPrecio {
   descripcion: string
   unidad: string
   precio: number
+  /** ISO corta, aaaa-mm-dd. La pantalla 9 la marca en rojo a los 30 dias. */
+  actualizadoEn: string
   confianza: Confianza
   origen: string
 }
@@ -15,6 +17,10 @@ export interface ListaPrecios {
   items: Record<string, ItemPrecio>
 }
 
+// Toda la lista del cuaderno es de la misma fecha: no hay item que se haya
+// actualizado por separado.
+const JUNIO_2025 = '2025-06-01'
+
 function item(
   codigo: string,
   descripcion: string,
@@ -22,8 +28,9 @@ function item(
   precio: number,
   confianza: Confianza,
   origen: string,
+  actualizadoEn: string = JUNIO_2025,
 ): ItemPrecio {
-  return { codigo, descripcion, unidad, precio, confianza, origen }
+  return { codigo, descripcion, unidad, precio, actualizadoEn, confianza, origen }
 }
 
 export const LISTA_CUADERNO: ListaPrecios = {
@@ -109,6 +116,14 @@ export const LISTA_CUADERNO: ListaPrecios = {
       40000,
       'inferido',
       'Foto 3: 1 1/2 perfil = 60.000',
+    ),
+    kit: item(
+      'kit',
+      'Kit x 200',
+      'unidad',
+      100000,
+      'pendiente',
+      'Foto 3: 1 kit = 100.000. Aparece una sola vez y no se sabe que incluye. Preguntado a Fernando',
     ),
     zocalo: item(
       'zocalo',
