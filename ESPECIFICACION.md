@@ -67,12 +67,12 @@ Cliente
 ```ts
 interface Cliente {
   id: string
-  nombre: string // único campo obligatorio
-  telefono?: string // clave para enviar por WhatsApp
+  nombre: string              // único campo obligatorio
+  telefono?: string           // clave para enviar por WhatsApp
   direccion?: string
   tipo: 'particular' | 'empresa'
-  razonSocial?: string // solo empresa
-  cuit?: string // solo empresa
+  razonSocial?: string        // solo empresa
+  cuit?: string               // solo empresa
   creadoEn: string
 }
 
@@ -81,12 +81,12 @@ interface Presupuesto {
   clienteId: string
   fecha: string
   estado: 'borrador' | 'enviado' | 'aceptado' | 'rechazado'
-  listaPreciosId: string // congelado al emitir
+  listaPreciosId: string      // congelado al emitir
   muebles: Mueble[]
   diasEntrega: number
   diasValidez: number
   notas?: string
-  snapshot?: SnapshotCalculo // congelado al generar el PDF
+  snapshot?: SnapshotCalculo  // congelado al generar el PDF
   version: number
 }
 
@@ -94,12 +94,12 @@ interface Mueble {
   id: string
   nombre: string
   arquetipo: 'placard' | 'bajo_mesada' | 'alacena' | 'comoda' | 'cajonera' | 'estanteria'
-  alto: number // cm
-  profundidad: number // cm
-  anchoEspacio: number // ancho de la pared disponible
+  alto: number                // cm
+  profundidad: number         // cm
+  anchoEspacio: number        // ancho de la pared disponible
   tramos: Tramo[]
   // terminaciones
-  acabadoInterior: string // código de acabado
+  acabadoInterior: string     // código de acabado
   acabadoExterior: string
   cierreSuavePuertas: boolean
   cierreSuaveCajones: boolean
@@ -107,12 +107,12 @@ interface Mueble {
   tipoManija?: string
   llevaZocalo: boolean
   alturaZocalo?: number
-  multiplicadorManoObra: number // por defecto 2.5, editable
+  multiplicadorManoObra: number   // por defecto 2.5, editable
 }
 
 interface Tramo {
   cuerpos: Cuerpo[]
-  uniones: ('doble' | 'compartida')[] // largo = cuerpos.length - 1
+  uniones: ('doble' | 'compartida')[]   // largo = cuerpos.length - 1
   extremoIzq: 'visible' | 'oculto' | 'sin_lateral'
   extremoDer: 'visible' | 'oculto' | 'sin_lateral'
 }
@@ -120,15 +120,15 @@ interface Tramo {
 interface Cuerpo {
   id: string
   tipo: 'puertas' | 'cajones' | 'estanteria' | 'bajo_pileta' | 'hueco' | 'esquinero'
-  ancho: number // exterior, incluye un panel de cada lado
+  ancho: number               // exterior, incluye un panel de cada lado
   estantes: number
   cajones: number
   puertas: number
   llevaFondo: boolean
   llevaPiso: boolean
   llevaTecho: boolean
-  anchoPuertaEsquinero?: number // solo esquinero, lo escribe Fernando
-  bisagrasPorPuerta?: number // override de la sugerencia
+  anchoPuertaEsquinero?: number   // solo esquinero, lo escribe Fernando
+  bisagrasPorPuerta?: number      // override de la sugerencia
 }
 
 interface Pieza {
@@ -136,7 +136,7 @@ interface Pieza {
   cuerpoId: string
   material: 'blanca' | 'revestida' | 'fondo'
   visible: boolean
-  caja: { x; y; z; w; h; d } // cm, sistema del mueble
+  caja: { x, y, z, w, h, d }  // cm, sistema del mueble
   espesorEje: 'x' | 'y' | 'z'
   vetaVertical: boolean
 }
@@ -166,7 +166,7 @@ interface ItemPrecio {
   precio: number
   actualizadoEn: string
   confianza: 'confirmado' | 'inferido' | 'pendiente'
-  origen: string // de dónde salió el número
+  origen: string              // de dónde salió el número
 }
 ```
 
@@ -177,11 +177,11 @@ Cada edición crea una **versión nueva**. Los presupuestos guardan qué versió
 ```ts
 interface Acabado {
   id: string
-  nombre: string // 'Roble dakar'
-  colorHex: string // para el render 3D
+  nombre: string              // 'Roble dakar'
+  colorHex: string            // para el render 3D
   texturaUrl?: string
-  codigoPrecio: string // apunta a un item de la lista
-  esBlanco: boolean // si es true, la veta no importa
+  codigoPrecio: string        // apunta a un item de la lista
+  esBlanco: boolean           // si es true, la veta no importa
 }
 ```
 

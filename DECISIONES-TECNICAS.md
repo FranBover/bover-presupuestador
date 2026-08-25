@@ -7,57 +7,102 @@ antes de cambiarlo.
 Complementa a `CLAUDE.md`, que tiene las reglas del dominio. Este tiene las
 del stack.
 
-Última revisión: agosto 2026.
+Última revisión: agosto 2026, al cerrar el hito 0.
+
+---
+
+## 0. Cómo se trabaja con Claude Code
+
+**El primer comando de cada tarea es `git status`, y si hay algo sin commitear,
+se commitea antes de tocar nada.** No al final: al principio.
+
+En el hito 0 se perdió el alineado en columna de 21 comentarios de
+`ESPECIFICACION.md` §4.2 porque `npm run format` corrió antes de que existiera
+el `.prettierignore` y antes de que existiera el repositorio. No había con qué
+volver atrás. El archivo se restauró desde otra copia, pero la lección queda.
+
+Un commit por hito, como mínimo. Los hitos largos van commiteados por tarea.
+
+`npm run format` toca **solo `src/`**. El `.prettierignore` excluye los `.md` y
+los archivos del motor. Prettier reformatea el contenido de las cercas de
+código dentro del Markdown, así que un `format` suelto arruina los ejemplos de
+la especificación sin cambiar una sola palabra.
 
 ---
 
 ## 1. Versiones fijadas
 
 Verificadas contra el registro de npm en agosto de 2026. Se instalan con estas
-versiones y no con `latest`.
+versiones exactas, sin `^`.
+
+### Runtime
+
+| Paquete | Versión |
+|---|---|
+| react / react-dom | 19.2.8 |
+| react-router-dom | 7.18.2 |
+| zustand | 5.0.15 |
+
+### Desarrollo
 
 | Paquete | Versión | Nota |
 |---|---|---|
-| node | ≥ 22 | |
-| vite | 8.2.x | |
-| react / react-dom | 19.2.x | |
-| typescript | 5.x | `strict: true`, prohibido `any` |
-| tailwindcss | 4.3.x | **config CSS-first**, no hay `tailwind.config.js` |
-| @tailwindcss/vite | 4.3.x | el plugin de Tailwind 4 para Vite |
-| react-router-dom | 7.18.x | **modo datos**, SPA, sin SSR |
-| zustand | 5.0.x | |
-| vite-plugin-pwa | 1.3.x | |
-| @vite-pwa/assets-generator | 1.x | genera todos los íconos desde una sola fuente |
-| vitest | 4.1.x | instalado en el hito 0, se usa en el hito 1 |
-| eslint | 9.x | flat config |
-| prettier | 3.x | |
+| node | ≥ 22 | probado con 24.11.0 |
+| vite | 8.2.2 | |
+| @vitejs/plugin-react | 6.1.0 | el único que soporta Vite 8 |
+| typescript | 5.9.3 | **no 7.x**, ver abajo |
+| tailwindcss | 4.3.3 | config CSS-first, no hay `tailwind.config.js` |
+| @tailwindcss/vite | 4.3.3 | |
+| vite-plugin-pwa | 1.3.0 | |
+| @vite-pwa/assets-generator | 1.0.2 | |
+| workbox-build | 7.4.1 | peer **no opcional** de vite-plugin-pwa |
+| workbox-window | 7.4.1 | peer **no opcional** de vite-plugin-pwa |
+| vitest | 4.1.11 | `environment: 'node'` |
+| eslint | 9.39.5 | **no 10.x**, ver abajo |
+| typescript-eslint | 8.68.0 | |
+| eslint-plugin-react-hooks | 7.1.1 | |
+| eslint-plugin-react-refresh | 0.5.4 | |
+| eslint-config-prettier | 10.1.8 | |
+| prettier | 3.9.6 | `endOfLine: "lf"` |
+| globals | 17.11.0 | |
+| @types/react | 19.2.18 | |
+| @types/react-dom | 19.2.5 | |
 
-Se agregan más adelante, no ahora: `dexie` (hito 2), `@react-pdf/renderer`
-(hito 4), `three` (hito 5).
+Se agregan más adelante: `dexie` (hito 2), `@react-pdf/renderer` (hito 4),
+`three` (hito 5).
+
+### Por qué no las últimas
+
+Ya existen TypeScript 7 y ESLint 10. No los usamos: `typescript-eslint@8.68.0`
+declara `typescript: ">=4.8.4 <6.1.0"`, así que TypeScript 7 rompe el linteo.
+Cuando typescript-eslint 9 esté estable se revisa.
+
+### El aviso de `npm audit`
+
+`npm audit` marca vulnerabilidades altas en `sharp` (CVE de libvips), que entra
+por `@vite-pwa/assets-generator`. **Se deja como está.** Es dependencia de
+desarrollo, no viaja al bundle, y solo se ejecuta al correr `generar-iconos`,
+que pasa una vez por año. El arreglo automático bajaría `vite-plugin-pwa` a
+0.18.2 y rompería todo lo demás.
+
+**Nunca correr `npm audit fix --force` en este proyecto.**
 
 ### Dos trampas de estas versiones
 
 **Tailwind 4 no tiene `tailwind.config.js`.** La configuración va en CSS con
-`@theme`. Cualquier tutorial de Tailwind 3 que diga `content: [...]` está
-desactualizado.
-
-**Tailwind 4 pide Safari 16.4 o superior.** Si el iPhone de Fernando es
-anterior, la app se ve rota y hay que bajar a Tailwind 3.4.x, que sí lleva
-`tailwind.config.js`. Confirmar el modelo y la versión de iOS antes de
-darlo por cerrado.
+`@theme`. Cualquier tutorial que diga `content: [...]` es de Tailwind 3.
 
 **React Router 7 tiene tres modos.** Usamos el *modo datos*:
 `createBrowserRouter` + `RouterProvider`. Prohibido `@react-router/dev`,
-prohibido `react-router.config.ts`, prohibido cualquier cosa con SSR. La
-especificación §7.1 descarta el servidor de forma explícita.
+prohibido `react-router.config.ts`, prohibido cualquier cosa con SSR.
 
 ---
 
 ## 2. Rutas
 
-Nueve pantallas en la especificación, **siete rutas**. Contenido y Vista 3D
-no son pasos del flujo: §6.4 dice que Contenido se abre desde Cuerpos y §6.7
-dice que la 3D es un botón disponible desde Cuerpos en adelante.
+Nueve pantallas en la especificación, **siete rutas**. Contenido y Vista 3D no
+son pasos del flujo: §6.4 dice que Contenido se abre desde Cuerpos y §6.7 dice
+que la 3D es un botón disponible desde Cuerpos en adelante.
 
 | Ruta | Pantalla |
 |---|---|
@@ -69,7 +114,7 @@ dice que la 3D es un botón disponible desde Cuerpos en adelante.
 | `/presupuesto/:idPresupuesto/resumen` | 6.8 Resumen |
 | `/precios` | 6.9 Precios |
 
-Cualquier otra ruta redirige a `/`.
+Cualquier otra ruta redirige a `/` con `<Navigate replace>`.
 
 ### Las dos superpuestas van por parámetro de búsqueda
 
@@ -79,53 +124,61 @@ Cualquier otra ruta redirige a `/`.
 | `?vista=3d` | 6.7 Vista previa 3D, a pantalla completa |
 
 **Por qué así y no como modal de estado.** El gesto de volver de iOS cierra la
-hoja en vez de sacar a Fernando de la pantalla. Es la diferencia entre tocar
-un cuerpo por error y perder el paso. Además la URL queda compartible y se
-puede recargar sin quedar en un estado imposible.
+hoja en vez de sacar a Fernando de la pantalla. Es la diferencia entre tocar un
+cuerpo por error y perder el paso. Verificado en el hito 0: `history.back()`
+cierra la hoja y deja la pantalla de cuerpos abajo.
 
-Las URL no se escriben a mano en ningún componente: salen de las funciones de
-`src/rutas/rutas.ts`.
+Las URL no se escriben a mano en ningún componente: salen de las funciones y
+los patrones de `src/rutas/rutas.ts`.
 
 ---
 
 ## 3. PWA e iOS
 
-- `registerType: 'autoUpdate'`. Fernando nunca ve un cartel de "hay una
-  versión nueva" parado en la cocina de un cliente.
-- `display: 'standalone'`, `orientation: 'any'`. No se bloquea la rotación:
-  la vista 3D puede querer apaisado.
+- `registerType: 'autoUpdate'`. Fernando nunca ve un cartel de "hay una versión
+  nueva" parado en la cocina de un cliente.
+- `display: 'standalone'`, `orientation: 'any'`.
 - `theme_color: '#0C6C3C'`, `background_color: '#FFFFFF'`.
-- `navigateFallback: '/index.html'` en Workbox, más el *rewrite* del hosting,
-  porque la primera carga de una URL profunda ocurre antes de que exista el
-  service worker.
-- iOS ignora los íconos del manifest para la pantalla de inicio: hace falta
-  `<link rel="apple-touch-icon">` de 180×180 en el `index.html`.
-- `viewport-fit=cover` más `env(safe-area-inset-*)`. Sin esto, la barra de
-  total en vivo del hito 3 queda tapada por el indicador de inicio.
+- `navigateFallback: '/index.html'` en Workbox, más el rewrite del hosting
+  (`vercel.json` y `public/_redirects`), porque la primera carga de una URL
+  profunda ocurre antes de que exista el service worker.
+- `apple-touch-icon` declarado en el `index.html`: iOS ignora los íconos del
+  manifest para la pantalla de inicio.
+- `viewport-fit=cover` más `env(safe-area-inset-*)`, aplicado en `Marco.tsx`.
+- `globIgnores: ['**/icono-fuente*.png']`: la fuente de los íconos no se
+  precachea.
 - La instalación en iOS solo funciona desde Safari, no desde Chrome.
 
-### Ícono
+### El teléfono de Fernando
 
-El archivo original `logobovermaderastransparente.png` es un **JPEG con
-extensión .png, sin transparencia**, de 1008×392. No sirve como fuente de
-íconos: el manifest los quiere cuadrados.
+**iPhone 16, iOS 26.** Muy por encima del Safari 16.4 que pide Tailwind 4, así
+que la elección queda confirmada y no hay plan B que preparar.
 
-La fuente es `icono-fuente.png`, 1024×1024: la marca de la hoja sobre verde
-`#0C6C3C` a sangre. Se eligió la marca sola y no el logotipo completo porque
-a 60×60 px en la pantalla de inicio "BOVER MADERAS" en dos renglones es
-ilegible, y porque el verde pleno se encuentra rápido entre el resto de los
-íconos. `icono-fuente-blanco.png` es la alternativa sobre blanco.
+### Íconos
 
-`logo-bover-maderas.png` es el logotipo completo, recortado y guardado como
-PNG real. Ese es el que va en el encabezado del PDF, no el del ícono.
+El archivo original `logobovermaderastransparente.png` es un JPEG con extensión
+`.png`, sin transparencia y apaisado. No sirve como fuente de íconos.
+
+La fuente es `public/icono-fuente.png`, 1024 × 1024: la marca de la hoja sobre
+`#0C6C3C` a sangre. Se eligió la marca sola y no el logotipo completo porque a
+60 × 60 px "BOVER MADERAS" en dos renglones no se lee, y porque el verde pleno
+se encuentra de un vistazo entre los otros íconos.
+
+Se generan con `@vite-pwa/assets-generator` desde `pwa-assets.config.ts`, con
+el preset `minimal-2023` **pisado**: `padding: 0` y `background: '#0C6C3C'` en
+todos los tamaños. El preset por defecto le mete `padding: 0.3` y fondo blanco
+al maskable y al apple-touch, lo que dejaría un rectángulo verde flotando
+dentro de un cuadrado blanco, encima recortado en squircle por iOS.
+
+`src/recursos/logo-bover-maderas.png` es el logotipo completo, en PNG real. Ese
+es el que va en el encabezado del PDF del hito 4, no el del ícono.
 
 ---
 
 ## 4. Paleta
 
-Hay dos paletas dando vueltas en el material: la de marca y la del prototipo
-3D. Se resuelve así: **los neutros del prototipo se quedan, el acento pasa a
-ser el verde de marca.** El `#2d6a4f` del prototipo se descarta.
+Los neutros vienen del prototipo 3D, el acento es el verde de marca. El
+`#2d6a4f` del prototipo queda descartado.
 
 | Token | Valor | Uso |
 |---|---|---|
@@ -137,29 +190,63 @@ ser el verde de marca.** El `#2d6a4f` del prototipo se descarta.
 | `--color-tinta-3` | `#9A968E` | texto terciario, etiquetas |
 | `--color-linea` | `#E0DDD6` | separadores |
 
-Ninguna zona tocable mide menos de 44×44 px.
+Ninguna zona tocable mide menos de 44 × 44 px.
 
 ---
 
 ## 5. Dónde vive cada tipo
 
 El motor y la aplicación tienen modelos parecidos pero no iguales. En el hito 0
-**no se definen los tipos del dominio**: el store guarda identificadores y
-nada más.
+no se definieron los tipos del dominio: el store guarda identificadores y nada
+más.
 
 En el hito 1 llega `dominio.ts` y ahí se unifican, con los dos modelos a la
 vista. La única incompatibilidad real es que el motor usa
 `exteriorRevestido: boolean` y la especificación §4.2 usa `acabadoInterior` y
-`acabadoExterior` con códigos del catálogo. Todo lo demás es compatible.
+`acabadoExterior` con códigos del catálogo.
 
 La regla de `CLAUDE.md` sigue mandando: el motor es puro. Si la unificación
 obliga a meterle algo de la aplicación al motor, está mal resuelta.
 
 ---
 
-## 6. Todavía sin decidir
+## 6. Peso del bundle
 
-- Qué iPhone y qué iOS tiene Fernando. Bloquea confirmar Tailwind 4.
+Línea de base al cerrar el hito 0, con las siete pantallas vacías:
+
+```
+dist/assets/index-*.js    289 KB
+precache                   15 entradas, 315 KB
+```
+
+Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
+las dos con carga diferida**, no solo Three.js:
+
+- `three` (hito 5), como ya dice `CLAUDE.md`
+- `@react-pdf/renderer` (hito 4), que pesa parecido y solo se usa al final del
+  flujo
+
+Si alguna de las dos entra en el bundle inicial, Fernando espera de más cada
+vez que abre la app para cargar un mueble. Medir el bundle al cerrar cada hito
+y anotarlo acá.
+
+---
+
+## 7. Decisiones menores que ya se tomaron
+
+- **Un solo `tsconfig.json`**, no los tres con referencias de la plantilla de
+  Vite. Con referencias, `tsc --noEmit` a secas no chequea nada.
+- **ESLint acotado por `files`** a `src/`, `vite.config.ts` y
+  `pwa-assets.config.ts`, en vez de ignorar el motor por nombre. Cuando el
+  motor se mueva a `src/motor/` en el hito 1 entra a lintearse solo, y va a dar
+  rojo: eso está previsto en `DEUDA-MOTOR.md` §2.
+- **Navegación de andamiaje** en `componentes/NavegacionDeAndamiaje.tsx`,
+  renderizada desde `Marco.tsx`. Se borra en el hito 3.
+
+---
+
+## 8. Todavía sin decidir
+
 - Vercel o Netlify. Da igual técnicamente; se elige por comodidad de cuenta.
-- Si el gesto de volver dentro del flujo de carga vuelve a la pantalla
-  anterior o al resumen. Se decide con la pantalla de cuerpos en la mano.
+- Si el gesto de volver dentro del flujo de carga vuelve a la pantalla anterior
+  o al resumen. Se decide con la pantalla de cuerpos en la mano.
