@@ -10,11 +10,18 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
+Estado hoy, al cerrar la tarea 1.2: **§1, §2, §3, §4, §5, §6, §8 y §9
+resueltos**. Quedan §7 y §10 para la tarea 1.3, y los huecos de documentos
+del final, que se van cerrando a medida que aparecen. `npm test` da 38 en
+verde.
+
 ---
 
 ## Bloquean el port
 
 ### 1 · `motor.test.ts` no compila en modo estricto
+
+> **RESUELTO** en `84c9626` (tarea 1.1).
 
 En el mueble de la prueba "el mueble dibujado" hay `cierreSuave: false`, que
 no existe en `Mueble`, y faltan `cierreSuavePuertas` y `cierreSuaveCajones`,
@@ -24,6 +31,8 @@ Pasa en verde porque Node hace *type stripping* sin chequear tipos. En Vitest
 con TypeScript estricto se rompe. Corregir el literal al portar.
 
 ### 2 · Código muerto que hace fallar el lint
+
+> **RESUELTO** en `84c9626` (tarea 1.1).
 
 `tsc --strict` con `noUnusedLocals` marca tres:
 
@@ -38,6 +47,12 @@ con TypeScript estricto se rompe. Corregir el literal al portar.
 ## Errores de cálculo
 
 ### 3 · El cuerpo esquinero se sale de sus laterales
+
+> **RESUELTO** en `623e7d2` (tarea 1.2). Gana la regla general: el piso, el
+> techo y los estantes del esquinero miden `profundidad − 3,6`. Se corrigió
+> `ESPECIFICACION.md` §5.2, que era el documento perdedor. El ancho cargado de
+> un esquinero se sigue descartando, pero ya no en silencio: `validarMueble`
+> levanta el aviso `ancho_de_esquinero_ignorado`.
 
 Verificado con profundidad 56: los laterales dejan un interior de **52,4 cm**,
 pero el piso, el techo y el estante se generan con ancho **56**. Sobresalen
@@ -57,6 +72,10 @@ profundidad. Si eso es lo correcto, la interfaz no tiene que pedir ese ancho.
 
 ### 4 · Un esquinero con bisagras corregidas a mano se queda sin bisagras
 
+> **RESUELTO** en `9a17791` (tarea 1.2). La cantidad de puertas sale de
+> `puertasDe(cuerpo)`, que se calcula antes de bifurcar y la usan los dos
+> caminos. Con override de 3 ahora da 3.
+
 `bisagrasDe` toma un atajo cuando hay `bisagrasPorPuerta`:
 `cuerpo.puertas * bisagrasPorPuerta`. Un esquinero tiene `puertas: 0` porque
 su frente sale de `anchoPuertaEsquinero`, así que el resultado es **0**.
@@ -65,6 +84,12 @@ Verificado: sin override da 2 bisagras, con override de 3 da 0. El camino sin
 override sí contempla el esquinero; el atajo no.
 
 ### 5 · Los frentes se solapan 1,8 cm en las uniones compartidas
+
+> **RESUELTO** en `b6a6ff1` (tarea 1.2). En una unión compartida el límite del
+> frente cae en el eje del panel compartido, así que cada vecino llega hasta la
+> mitad. La holgura entró como `HOLGURA_FRENTE`, **en cero** hasta que Fernando
+> dé la medida: está anotada en `PREGUNTAS-FERNANDO.md`, prioridad 2. La
+> fórmula ya la aplica, así que es tocar una constante.
 
 En el mueble de ejemplo, la segunda puerta va de 60 a 120 y el primer frente
 de cajón de 118,2 a 178,2. Se pisan.
@@ -81,6 +106,11 @@ documentar cuánta luz lleva.
 ## Falta implementar lo que los documentos ya prometen
 
 ### 6 · No hay ninguna validación
+
+> **RESUELTO** en `cbdfe9a` (tarea 1.2). `validarMueble(mueble): Problema[]`,
+> pura, informa y no bloquea. Cubre los siete casos pedidos más cuatro que
+> aparecieron trabajando: mueble sin tramos, identificadores de cuerpo
+> duplicados, cantidades negativas y ancho de esquinero ignorado.
 
 Probado: un cuerpo con puertas **y** cajones genera los cinco frentes sin
 protestar, aunque *"si un cuerpo tiene cajones, no tiene puertas"* es regla no
@@ -106,6 +136,9 @@ Fernando, pero el campo tiene que existir con valor por defecto configurable.
 
 ### 8 · Constantes y funciones repartidas
 
+> **RESUELTO** en `84c9626` (tarea 1.1), salvo `HOLGURA_FRENTE`, que se agregó
+> en `b6a6ff1`.
+
 - `redondearMediaPlaca` está duplicada, idéntica, en `motor.ts` y en `corte.ts`
 - `KERF` vive en `corte.ts` aunque figura en la tabla de constantes de
   `CLAUDE.md` y de la especificación §5.1, donde el resto está en `dominio.ts`
@@ -114,6 +147,8 @@ Fernando, pero el campo tiene que existir con valor por defecto configurable.
   define y agregarlo a la tabla de constantes
 
 ### 9 · Trampas heredadas del cálculo por área
+
+> **RESUELTO** en `84c9626` (tarea 1.1).
 
 `PLACA_AREA` en `dominio.ts` y `factorAprovechamiento?` en `Mueble` no se usan
 en ningún lado. Son restos de la versión anterior, la que `CLAUDE.md` prohíbe

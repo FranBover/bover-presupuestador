@@ -9,6 +9,7 @@ import {
   redondearMediaPlaca,
   sugerenciasRedondeo,
   validarMueble,
+  consumoPlacas,
   type LineaMateriales,
 } from './motor.ts'
 import {
@@ -18,6 +19,7 @@ import {
   type Mueble,
   type Tramo,
   type Union,
+  type Extremo,
 } from './dominio.ts'
 
 function linea(codigo: string, subtotal: number): LineaMateriales {
@@ -442,5 +444,74 @@ describe('validarMueble', () => {
     expect(validarMueble(m).length).toBeGreaterThan(0)
     expect(() => piezasDeMueble(m)).not.toThrow()
     expect(piezasDeMueble(m).length).toBeGreaterThan(0)
+  })
+})
+
+describe('casos borde del despiece', () => {
+  const mueble = (tramo: Tramo, extra: Partial<Cuerpo> = {}): Mueble => ({
+    nombre: 'Prueba',
+    alto: 200,
+    profundidad: 56,
+    exteriorRevestido: false,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: false,
+    tramos: [{ ...tramo, cuerpos: tramo.cuerpos.map((c) => ({ ...c, ...extra })) }],
+  })
+
+  const soloUno = (extremoIzq: Extremo = 'visible'): Tramo => ({
+    cuerpos: [{ ...cuerpoVacio('a', 'puertas', 90), puertas: 2, estantes: 1 }],
+    uniones: [],
+    extremoIzq,
+    extremoDer: 'visible',
+  })
+
+  test('tramo de un solo cuerpo: dos laterales, sin uniones, y el frente entero', () => {
+    const t = soloUno()
+    expect(contarLaterales(t)).toBe(2)
+    expect(anchoOcupado(t)).toBe(90)
+
+    const piezas = piezasDeMueble(mueble(t))
+    expect(piezas.filter((p) => p.tipo === 'lateral').length).toBe(2)
+
+    // Sin vecinos a ningun lado, el frente va de borde exterior a borde
+    // exterior: las dos hojas suman el ancho completo del cuerpo.
+    const hojas = piezas.filter((p) => p.tipo === 'frente_puerta')
+    expect(hojas.length).toBe(2)
+    expect(hojas.reduce((a, p) => a + p.caja.w, 0)).toBeCloseTo(90, 10)
+    expect(hojas[0].caja.x).toBe(0)
+  })
+
+  test('extremo sin lateral: no se genera la pieza, no solo baja el contador', () => {
+    const conLateral = piezasDeMueble(mueble(soloUno('visible')))
+    const sinLateral = piezasDeMueble(mueble(soloUno('sin_lateral')))
+
+    const lat = (ps: typeof conLateral) => ps.filter((p) => p.tipo === 'lateral')
+    expect(lat(conLateral).length).toBe(2)
+    expect(lat(sinLateral).length).toBe(1)
+    expect(contarLaterales(soloUno('sin_lateral'))).toBe(1)
+
+    // El que falta es el de la izquierda, el que iba pegado a la pared.
+    expect(lat(conLateral).some((p) => p.caja.x === 0)).toBe(true)
+    expect(lat(sinLateral).some((p) => p.caja.x === 0)).toBe(false)
+
+    // El resto del cuerpo no se mueve: el interior sigue arrancando en 1,8.
+    const piso = sinLateral.find((p) => p.tipo === 'piso')
+    expect(piso?.caja.x).toBe(1.8)
+    expect(piso?.caja.w).toBe(86.4)
+  })
+
+  test('mueble sin fondo: ni piezas de fondo ni material fondo en el corte', () => {
+    const con = piezasDeMueble(mueble(soloUno(), { llevaFondo: true }))
+    const sin = piezasDeMueble(mueble(soloUno(), { llevaFondo: false }))
+
+    expect(con.filter((p) => p.tipo === 'fondo').length).toBe(1)
+    expect(sin.filter((p) => p.tipo === 'fondo').length).toBe(0)
+
+    expect(consumoPlacas(con).map((c) => c.material)).toContain('fondo')
+    expect(consumoPlacas(sin).map((c) => c.material)).not.toContain('fondo')
+
+    // Lo demas queda igual: sacar el fondo no toca ninguna otra pieza.
+    expect(sin.length).toBe(con.length - 1)
   })
 })

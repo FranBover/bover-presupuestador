@@ -51,6 +51,8 @@ Alcanza con fotos de las páginas.
 
 **¿La lista de tarjetas se mantiene?** Confiable 12 cuotas, Master BPN 6, Visa BPN 6. Si cambia seguido va a configuración.
 
+**¿Cuántos milímetros de luz dejás entre dos frentes vecinos?** Entre dos puertas del mismo mueble, y entre una puerta y el cajón de al lado. El sistema lo tiene en cero hasta que lo digas.
+
 ---
 
 ## Prioridad 3 · Se puede asumir y corregir después
@@ -58,6 +60,8 @@ Alcanza con fotos de las páginas.
 **Altos y profundidades por arquetipo.** Confirmados desde los PDF: bajo mesada 74 × 56, placard 236 × 60. Faltan alacena, cómoda, cajonera y estantería.
 
 **¿Alguna vez pone las puertas embutidas en vez de superpuestas?** Asumimos superpuestas siempre, que es lo que se ve en las fotos.
+
+**El estante de un cuerpo esquinero, ¿lo cortás rectangular o en L siguiendo el rincón?** Para contar placas da casi igual, porque sale del rectángulo que lo contiene, pero cambia el dibujo.
 
 ---
 

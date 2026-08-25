@@ -218,7 +218,7 @@ anchoOcupado = Σ ancho_cuerpo − 1,8 × uniones_compartidas
 
 **La profundidad es constante dentro de un tramo.** Si cambia, es otro tramo o directamente otro mueble. Por eso un bajo mesada de 56 y una alacena de 35 en la misma pared son dos muebles.
 
-**Cuerpo esquinero.** Piso, techo y estantes son cuadrados de `profundidad × profundidad`. Los dos brazos de la L se miden **desde el vértice**, y se solapan en la esquina: el frente útil real es `brazoA + brazoB − profundidad`. El ancho de la puerta del esquinero lo escribe Fernando a mano, porque parte del frente queda tapado por el retorno del cuerpo vecino.
+**Cuerpo esquinero.** Piso, techo y estantes ocupan un cuadrado de lado `profundidad`, pero como cualquier otro cuerpo van **entre los laterales**: miden `profundidad − 3,6`. No son cuadrados de `profundidad × profundidad` — esa redacción decía solamente que no es un rectángulo alargado, y el motor la tomó al pie de la letra, con lo cual el piso sobresalía 3,6 cm de sus propios laterales. Manda la regla general de §5.2. Los dos brazos de la L se miden **desde el vértice**, y se solapan en la esquina: el frente útil real es `brazoA + brazoB − profundidad`. El ancho de la puerta del esquinero lo escribe Fernando a mano, porque parte del frente queda tapado por el retorno del cuerpo vecino.
 
 **Regla de contenido.** Si un cuerpo tiene cajones, no tiene puertas. Si tiene estantes, puede tener puertas.
 
@@ -253,7 +253,7 @@ redondearMediaPlaca(x) = Math.ceil(x * 2) / 2
 
 Las placas completamente usadas se cobran enteras. La última se redondea a la media placa, porque el sobrante vuelve al taller y se reutiliza. De ahí salen los "2½ placa" que Fernando escribe en el cuaderno.
 
-El aprovechamiento típico queda entre 43% y 68%, que es el rango normal para melamina con veta obligada.
+El aprovechamiento típico queda entre 43% y 68%. **Ese rango es solo para la placa revestida**, que es la que tiene la veta obligada. La melamina blanca lisa rota libre y rinde bastante más — pasar del 68% en la blanca es lo esperable, no una señal de que el planificador esté mal. Ya se levantó una vez como si fuera una discrepancia.
 
 ### 5.5 Herrajes
 

@@ -25,9 +25,16 @@ BANCARIZADO     = + 21 %          (es el IVA)
 TARJETA         = + 20 %          (se aplica sobre el bancarizado)
 
 ALTO_PUERTA_TRES_BISAGRAS = 100 cm   (PROVISIONAL, no sale del cuaderno)
+HOLGURA_FRENTE            = 0 cm     (PROVISIONAL, luz entre frentes vecinos)
 ```
 
-`ALTO_PUERTA_TRES_BISAGRAS` es la única que no está verificada: por encima de
+`HOLGURA_FRENTE` es la luz entre dos frentes vecinos, y va en **cero a propósito**
+hasta que Fernando dé la medida. La fórmula ya la contempla, así que el día que
+la diga es tocar la constante. No ponerle 3 mm por intuición: el hito 6 calibra
+el consumo de placas contra el cuaderno, y un número inventado ahora queda
+cocido adentro de esa calibración.
+
+`ALTO_PUERTA_TRES_BISAGRAS` tampoco está verificada: por encima de
 ese alto el motor sugiere tres bisagras en vez de dos. La especificación §9 lo
 lista como pendiente de confirmar con Fernando, que dice que "generalmente"
 pone tres cuando la puerta es grande, sin dar el número. Es una sugerencia que
