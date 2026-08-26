@@ -46,7 +46,10 @@ export default defineConfig({
     }),
   ],
   test: {
+    // El entorno por defecto sigue siendo node. Doscientos y pico de tests
+    // puros no tienen por que pagar el costo de montar un DOM: los de
+    // componente llevan // @vitest-environment jsdom arriba del archivo.
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

@@ -47,6 +47,12 @@ export function useAltoDeBarra(referencia: RefObject<HTMLElement | null>, hayBar
       ponerVariable(VAR_ALTO_BARRA, `${elemento.getBoundingClientRect().height}px`)
     medir()
 
+    // Sin ResizeObserver se mide una vez y listo. Safari lo tiene desde 13.1,
+    // asi que en el telefono de Fernando no falta, pero quedarse sin medir es
+    // un espaciador desactualizado y tirar es la pantalla en blanco. Ademas es
+    // lo que permite montar el componente en jsdom, que no lo trae.
+    if (typeof ResizeObserver === 'undefined') return
+
     const observador = new ResizeObserver(medir)
     observador.observe(elemento)
     return () => {

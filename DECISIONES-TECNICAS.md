@@ -103,6 +103,10 @@ versiones exactas, sin `^`.
 | @types/react | 19.2.18 | |
 | @types/react-dom | 19.2.5 | |
 | fake-indexeddb | 6.2.5 | solo para los tests de `src/datos/` |
+| @testing-library/react | 16.3.2 | |
+| @testing-library/user-event | 14.6.6 | |
+| @testing-library/jest-dom | 7.0.1 | |
+| jsdom | 30.0.1 | **no happy-dom**, ver abajo |
 
 Se agregan más adelante: `@react-pdf/renderer` (hito 4), `three` (hito 5).
 
@@ -113,6 +117,34 @@ existe, en la tarea 2.2, antes de sumar una segunda vía de acceso a los datos.
 Para los tests alcanza con importar `fake-indexeddb/auto`: instala los globales
 que Dexie necesita y funciona con `environment: 'node'`. **No hay que pasar
 Vitest a jsdom.**
+
+### Por qué la librería de componentes entra recién en el hito 3
+
+Se la negó a propósito en las tareas 2.3 y 2.4. El motivo de que entre ahora es
+la lección de la 2.3: **los tres defectos que aparecieron recorriendo la pantalla
+no eran de lógica sino de cableado.** Extraer la frase entera a una función pura
+—§0— resolvió la mitad. La otra mitad —un `inputMode` mal puesto, un campo que no
+se ve, un botón que no navega— necesita montar el componente.
+
+Entra en la **pantalla 1, que es tranquila**, para que esté probada antes de que
+la necesite la pantalla 4, que es la de mayor riesgo del proyecto.
+
+`jsdom` y no `happy-dom`: es más lento pero más compatible, y acá se montan React
+Router y Dexie juntos.
+
+**El entorno por defecto sigue siendo `node`.** Los tests de componente llevan
+`// @vitest-environment jsdom` arriba del archivo. Doscientos y pico de tests
+puros no tienen por qué pagar el costo de montar un DOM.
+
+Los ayudantes están en `src/pruebas/montar.tsx`: `montarRuta` arma un
+`createMemoryRouter` y espera al loader, y `limpiarBase` vacía las cuatro tablas
+entre test y test, porque los componentes importan el `db` singleton.
+
+**Un hallazgo del primer test:** jsdom no trae `ResizeObserver`, y la barra
+medida de la 2.4 lo usaba sin guarda, así que la pantalla entera se caía. Ahora
+mide una vez y sigue si no está. Safari lo tiene desde 13.1 y en el teléfono de
+Fernando no falta, pero quedarse sin medir es un espaciador desactualizado y
+tirar es la pantalla en blanco.
 
 ### Por qué no las últimas
 
