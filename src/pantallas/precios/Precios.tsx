@@ -7,7 +7,7 @@ import { ajustarPorcentaje, guardarVersion } from '../../datos/listasPrecios.ts'
 import type { DatosDePrecios } from './cargador.ts'
 import { Acabados } from './Acabados.tsx'
 import { BarraDePrecios, type Confirmando } from './BarraDePrecios.tsx'
-import { Historial } from './Historial.tsx'
+import { EnlaceAHistorial, HojaDeHistorial } from './Historial.tsx'
 import { ItemDePrecio } from './ItemDePrecio.tsx'
 import { Respaldo } from './Respaldo.tsx'
 import { agruparPorCategoria, cambiosEntre, diasEntre, hoyISO } from './logica.ts'
@@ -163,9 +163,11 @@ export function Precios() {
         </Seccion>
       ))}
 
-      <Historial versiones={versiones} />
+      <EnlaceAHistorial versiones={versiones.length} />
       <Acabados acabados={acabados} items={borrador} />
       <Respaldo alPedirConfirmacion={setConfirmando} alRestaurar={() => revalidador.revalidate()} />
+
+      <HojaDeHistorial versiones={versiones} />
     </Marco>
   )
 }

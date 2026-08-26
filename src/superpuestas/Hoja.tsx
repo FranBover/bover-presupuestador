@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
+
+/**
+ * Hoja sobre la pantalla actual, montada cuando aparece su parametro de
+ * busqueda y cerrada al quitarlo.
+ *
+ * Ese es el mecanismo del hito 0: las superpuestas viajan en el parametro y no
+ * en la ruta, asi que el gesto de volver de iOS las cierra en vez de sacar a
+ * Fernando de la pantalla en la que estaba. La decision esta en
+ * DECISIONES-TECNICAS 2.
+ *
+ * La hoja no desmonta lo que hay abajo: la pantalla sigue viva y con su estado,
+ * asi que cerrar deja todo como estaba, incluidos los cambios sin guardar.
+ */
+export function Hoja({
+  parametro,
+  valor = '1',
+  titulo,
+  children,
+}: {
+  parametro: string
+  valor?: string
+  titulo: string
+  children: ReactNode | ((cerrar: () => void) => ReactNode)
+}) {
+  const [parametros, ponerParametros] = useSearchParams()
+  if (parametros.get(parametro) !== valor) return null
+
+  const cerrar = () => {
+    const siguiente = new URLSearchParams(parametros)
+    siguiente.delete(parametro)
+    ponerParametros(siguiente)
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-tinta/40">
+      {/* Tocar afuera cierra, igual que el gesto de volver. */}
+      <button
+        type="button"
+        aria-label="Cerrar"
+        onClick={cerrar}
+        className="min-h-16 flex-1 cursor-default"
+      />
+
+      <section
+        className="flex max-h-[85dvh] flex-col rounded-t-2xl border-t border-linea bg-papel
+                   pb-[env(safe-area-inset-bottom)]"
+      >
+        <header className="flex items-center gap-3 border-b border-linea px-4 py-3">
+          <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-tinta">{titulo}</h2>
+          <button
+            type="button"
+            onClick={cerrar}
+            className="tocable rounded-lg border border-linea bg-white px-3 text-sm text-tinta"
+          >
+            Cerrar
+          </button>
+        </header>
+
+        {/* Lo unico que scrollea es el contenido de la hoja: la pantalla de
+            abajo se queda donde estaba. */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+          {typeof children === 'function' ? children(cerrar) : children}
+        </div>
+      </section>
+    </div>
+  )
+}

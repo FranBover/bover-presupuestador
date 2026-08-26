@@ -37,3 +37,13 @@ export const patrones = {
 export const PARAM_CUERPO = 'cuerpo'
 export const PARAM_VISTA = 'vista'
 export const VISTA_3D = '3d'
+
+/**
+ * Historial de la lista de precios, sobre la pantalla 9.
+ *
+ * Va a secas, sin numero de version: si hace falta abrir una version concreta
+ * se expande adentro de la hoja y no en la URL. Una hoja con estado propio en
+ * la URL obliga a decidir que pasa al volver, y no hace falta.
+ */
+export const PARAM_HISTORIAL = 'historial'
+export const ABIERTO = '1'
