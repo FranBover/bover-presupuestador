@@ -3,7 +3,12 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { crearBase, nuevoId, type BaseBover } from './db.ts'
-import { estaCongelado, type EstadoPresupuesto, type Presupuesto } from './tipos.ts'
+import {
+  estaCongelado,
+  faltaParaEmitir,
+  type EstadoPresupuesto,
+  type Presupuesto,
+} from './tipos.ts'
 import {
   ajustarPorcentaje,
   borradoresDesactualizados,
@@ -1167,5 +1172,73 @@ describe('la confianza de un precio', () => {
     })
     // Y deja de contar como pendiente y como sin cargar.
     expect(pendientes({ id: 'x', vigenteDesde: 'x', items: vigente?.items ?? {} }).length).toBe(10)
+  })
+})
+
+describe('un presupuesto puede no tener cliente todavia', () => {
+  beforeEach(async () => {
+    await sembrar(db)
+  })
+
+  test('se crea sin cliente y queda en borrador', async () => {
+    const p = await crearPresupuesto(db)
+    expect(p.clienteId).toBe(null)
+    expect(p.estado).toBe('borrador')
+    expect((await obtenerPresupuesto(db, p.id))?.clienteId).toBe(null)
+  })
+
+  test('se puede guardar sin cliente mientras sea borrador', async () => {
+    const p = await crearPresupuesto(db)
+    const { presupuesto } = await guardarPresupuesto(db, { ...p, diasEntrega: 40 })
+    expect(presupuesto.clienteId).toBe(null)
+    expect(presupuesto.diasEntrega).toBe(40)
+  })
+
+  test('no se puede dejar de ser borrador sin cliente', async () => {
+    const p = await crearPresupuesto(db)
+    for (const estado of ['enviado', 'aceptado', 'rechazado'] as const) {
+      await expect(guardarPresupuesto(db, { ...p, estado })).rejects.toThrow(/sin el cliente/)
+    }
+    // Y no quedo escrito a medias.
+    expect((await obtenerPresupuesto(db, p.id))?.estado).toBe('borrador')
+  })
+
+  test('con cliente si se puede emitir', async () => {
+    const cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+    const p = await crearPresupuesto(db, cliente.id)
+    const { presupuesto } = await guardarPresupuesto(db, { ...p, estado: 'enviado' })
+    expect(presupuesto.estado).toBe('enviado')
+  })
+
+  test('faltaParaEmitir dice que falta, y nada cuando no falta', async () => {
+    const p = await crearPresupuesto(db)
+    expect(faltaParaEmitir(p)).toStrictEqual(['el cliente'])
+    expect(faltaParaEmitir({ ...p, clienteId: 'c1' })).toStrictEqual([])
+  })
+
+  test('en la lista se muestra, no se esconde, y el nombre viene en null', async () => {
+    const cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+    await crearPresupuesto(db, cliente.id, { fecha: '2026-08-20' })
+    await crearPresupuesto(db, null, { fecha: '2026-08-21' })
+
+    const lista = await listarPresupuestos(db)
+    expect(lista.length).toBe(2)
+    // El sin cliente es el mas nuevo, asi que va primero.
+    expect(lista[0].clienteNombre).toBe(null)
+    expect(lista[0].clienteId).toBe(null)
+    expect(lista[1].clienteNombre).toBe('Milla Norma')
+  })
+
+  test('el buscador por nombre no puede encontrarlos: no tienen con que matchear', async () => {
+    const cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+    await crearPresupuesto(db, cliente.id)
+    await crearPresupuesto(db, null)
+
+    // Sin texto salen los dos.
+    expect((await buscarPresupuestosPorCliente(db, '')).length).toBe(2)
+    // Con texto, solo el que tiene nombre.
+    const r = await buscarPresupuestosPorCliente(db, 'milla')
+    expect(r.length).toBe(1)
+    expect(r[0].clienteNombre).toBe('Milla Norma')
   })
 })

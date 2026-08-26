@@ -56,6 +56,18 @@ export function estaCongelado(estado: EstadoPresupuesto): boolean {
   return ESTADOS_CONGELADOS.includes(estado)
 }
 
+/**
+ * Que le falta al presupuesto para poder dejar de ser borrador.
+ *
+ * Pura y en plural: si manana aparece otro requisito, entra aca y la interfaz
+ * no cambia. Vacio significa que puede emitirse.
+ */
+export function faltaParaEmitir(presupuesto: Presupuesto): string[] {
+  const falta: string[] = []
+  if (!presupuesto.clienteId) falta.push('el cliente')
+  return falta
+}
+
 // Lo que hay que congelar al emitir para poder reproducir el presupuesto meses
 // despues sin recalcular nada. Es el hueco que DEUDA-MOTOR tenia fichado:
 // Presupuesto lo referenciaba y no estaba definido en ningun lado.
@@ -106,7 +118,15 @@ export interface SnapshotCalculo {
 
 export interface Presupuesto {
   id: string
-  clienteId: string
+  /**
+   * Nulo mientras es borrador, obligatorio para dejar de serlo.
+   *
+   * Es el mismo patron que listaPreciosId y sale de ESPECIFICACION 6.2: solo el
+   * nombre del cliente es obligatorio, y no tener sus datos en ese momento no
+   * puede frenar a Fernando. Un presupuesto sin cliente es trabajo empezado, no
+   * un error: se muestra en la lista diciendo que le falta el cliente.
+   */
+  clienteId: string | null
   fecha: string
   estado: EstadoPresupuesto
   /** Con que version de la lista se calculo por ultima vez. Se congela cuando

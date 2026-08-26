@@ -10,6 +10,7 @@ import { listaVigente } from './listasPrecios.ts'
 import { contiene } from './texto.ts'
 import {
   estaCongelado,
+  faltaParaEmitir,
   type Acabado,
   type Cliente,
   type EstadoPresupuesto,
@@ -110,7 +111,7 @@ async function listaAUsar(
 
 export async function crearPresupuesto(
   db: BaseBover,
-  clienteId: string,
+  clienteId: string | null = null,
   extra: Partial<Presupuesto> = {},
 ): Promise<Presupuesto> {
   const vigente = await listaVigente(db)
@@ -148,6 +149,13 @@ export async function guardarPresupuesto(
   db: BaseBover,
   presupuesto: Presupuesto,
 ): Promise<{ presupuesto: Presupuesto; avisos: AvisoConversion[] }> {
+  // Un borrador puede no tener cliente. Dejar de ser borrador, no: sin cliente
+  // no hay a quien emitirle. La regla vive en tipos.ts y no se escribe de nuevo.
+  const falta = faltaParaEmitir(presupuesto)
+  if (presupuesto.estado !== 'borrador' && falta.length > 0) {
+    throw new Error(`No se puede pasar de borrador sin ${falta.join(' ni ')}.`)
+  }
+
   const [lista, acabados] = await Promise.all([listaAUsar(db, presupuesto), db.acabados.toArray()])
 
   let guardado = presupuesto
@@ -182,8 +190,8 @@ export async function borrarPresupuesto(db: BaseBover, id: string): Promise<void
 /** Lo que la pantalla 1 lista: nombre, fecha, total y estado. */
 export interface ResumenPresupuesto {
   id: string
-  clienteId: string
-  clienteNombre: string
+  clienteId: string | null
+  clienteNombre: string | null
   fecha: string
   estado: EstadoPresupuesto
   totalEfectivo: number
@@ -191,7 +199,7 @@ export interface ResumenPresupuesto {
 
 async function aResumenes(db: BaseBover, presupuestos: Presupuesto[]) {
   // Solo los clientes que aparecen, no la tabla entera.
-  const ids = [...new Set(presupuestos.map((p) => p.clienteId))]
+  const ids = [...new Set(presupuestos.map((p) => p.clienteId).filter((id) => id !== null))]
   const clientes = await db.clientes.bulkGet(ids)
   const nombres = new Map(clientes.filter((c) => !!c).map((c) => [c.id, c.nombre]))
 
@@ -201,7 +209,9 @@ async function aResumenes(db: BaseBover, presupuestos: Presupuesto[]) {
     .map((p): ResumenPresupuesto => ({
       id: p.id,
       clienteId: p.clienteId,
-      clienteNombre: nombres.get(p.clienteId) ?? 'Sin cliente',
+      // null cuando todavia no tiene cliente. Que se muestra lo decide la
+      // pantalla, no el repositorio.
+      clienteNombre: p.clienteId ? (nombres.get(p.clienteId) ?? null) : null,
       fecha: p.fecha,
       estado: p.estado,
       totalEfectivo: p.totalEfectivo,
@@ -240,6 +250,9 @@ export async function buscarPresupuestosPorCliente(
   const idsCliente = clientes.filter((c) => contiene(c.nombre, busqueda)).map((c) => c.id)
   if (idsCliente.length === 0) return []
 
+  // Un presupuesto sin cliente no tiene con que matchear, asi que no entra en
+  // una busqueda por nombre. Que no queden invisibles lo resuelve la pantalla,
+  // que dice cuantos quedaron afuera.
   const presupuestos = await db.presupuestos.where('clienteId').anyOf(idsCliente).toArray()
   return aResumenes(db, presupuestos)
 }
