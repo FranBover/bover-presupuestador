@@ -2,7 +2,14 @@
 <html lang="es-AR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- interactive-widget=resizes-content: donde el navegador lo soporta, el
+         viewport de layout se achica al abrir el teclado y una barra fija abajo
+         queda arriba de el sola. Safari de iOS lo ignora, asi que ademas hay un
+         escucha de visualViewport en src/componentes/barra.ts. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <title>Presupuestador Bover Maderas</title>
     <meta name="description" content="Presupuestos de muebles de MDF a medida" />
     <meta name="theme-color" content="#0C6C3C" />
