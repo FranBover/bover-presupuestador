@@ -37,7 +37,7 @@ import {
   obtenerPresupuesto,
   abrirPresupuesto,
 } from './repositorios.ts'
-import { usarPresupuestoEnCurso } from '../estado/presupuestoEnCurso.ts'
+import { usePresupuestoEnCurso } from '../estado/presupuestoEnCurso.ts'
 import { abrirPresupuestoDesdeLaBase } from '../estado/abrirPresupuesto.ts'
 import { contiene, normalizar } from './texto.ts'
 import { cotizarMueble, cuerpoVacio, piezasDeMueble, validarMueble } from '../motor/motor.ts'
@@ -876,7 +876,7 @@ describe('abrir un presupuesto y la lista de precios', () => {
     await sembrar(db)
     catalogo = await db.acabados.toArray()
     cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
-    usarPresupuestoEnCurso.getState().cerrarPresupuesto()
+    usePresupuestoEnCurso.getState().cerrarPresupuesto()
   })
 
   const buscar = (nombre: string) => {
@@ -986,15 +986,15 @@ describe('abrir un presupuesto y la lista de precios', () => {
 
     await abrirPresupuestoDesdeLaBase(db, p.id)
 
-    const estado = usarPresupuestoEnCurso.getState()
+    const estado = usePresupuestoEnCurso.getState()
     expect(estado.presupuestoId).toBe(p.id)
     expect(estado.avisoRecalculo?.presupuestoId).toBe(p.id)
     expect(estado.avisoRecalculo?.totalNuevo).toBeGreaterThan(
       estado.avisoRecalculo?.totalAnterior ?? 0,
     )
 
-    usarPresupuestoEnCurso.getState().descartarAvisoRecalculo()
-    expect(usarPresupuestoEnCurso.getState().avisoRecalculo).toBe(null)
+    usePresupuestoEnCurso.getState().descartarAvisoRecalculo()
+    expect(usePresupuestoEnCurso.getState().avisoRecalculo).toBe(null)
   })
 
   test('el store expone los avisos de conversion del presupuesto abierto', async () => {
@@ -1005,7 +1005,7 @@ describe('abrir un presupuesto y la lista de precios', () => {
 
     await abrirPresupuestoDesdeLaBase(db, p.id)
 
-    const estado = usarPresupuestoEnCurso.getState()
+    const estado = usePresupuestoEnCurso.getState()
     expect(estado.avisosConversion.map((a) => a.codigo)).toStrictEqual([
       'acabado_interior_no_se_cobra',
     ])
@@ -1015,12 +1015,12 @@ describe('abrir un presupuesto y la lista de precios', () => {
     const p = await borradorConMueble()
     await ajustarPorcentaje(db, 15)
     await abrirPresupuestoDesdeLaBase(db, p.id)
-    expect(usarPresupuestoEnCurso.getState().avisoRecalculo).not.toBe(null)
+    expect(usePresupuestoEnCurso.getState().avisoRecalculo).not.toBe(null)
 
     const otro = await borradorConMueble()
     await abrirPresupuestoDesdeLaBase(db, otro.id)
-    expect(usarPresupuestoEnCurso.getState().avisoRecalculo).toBe(null)
-    expect(usarPresupuestoEnCurso.getState().presupuestoId).toBe(otro.id)
+    expect(usePresupuestoEnCurso.getState().avisoRecalculo).toBe(null)
+    expect(usePresupuestoEnCurso.getState().presupuestoId).toBe(otro.id)
   })
 })
 

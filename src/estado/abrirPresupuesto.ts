@@ -1,6 +1,6 @@
 import type { BaseBover } from '../datos/db.ts'
 import { abrirPresupuesto as abrirEnLaBase } from '../datos/repositorios.ts'
-import { usarPresupuestoEnCurso } from './presupuestoEnCurso.ts'
+import { usePresupuestoEnCurso } from './presupuestoEnCurso.ts'
 
 /**
  * Abre un presupuesto de la base y deja el store listo, con los avisos.
@@ -14,7 +14,7 @@ export async function abrirPresupuestoDesdeLaBase(db: BaseBover, id: string) {
   const abierto = await abrirEnLaBase(db, id)
   if (!abierto) return undefined
 
-  const store = usarPresupuestoEnCurso.getState()
+  const store = usePresupuestoEnCurso.getState()
   store.abrirPresupuesto(id)
   store.registrarAvisos(abierto.aviso ?? null, abierto.avisos)
 

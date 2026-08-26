@@ -53,7 +53,10 @@ const inicial = {
   | 'descartarAvisoRecalculo'
 >
 
-export const usarPresupuestoEnCurso = create<PresupuestoEnCurso>((set) => ({
+// use y no usar: eslint-plugin-react-hooks reconoce los hooks propios por ese
+// prefijo. Mientras se llamo usarPresupuestoEnCurso, rules-of-hooks no lo estaba
+// chequeando en ningun componente. Ver DECISIONES-TECNICAS 7.
+export const usePresupuestoEnCurso = create<PresupuestoEnCurso>((set) => ({
   ...inicial,
 
   abrirPresupuesto: (presupuestoId) =>

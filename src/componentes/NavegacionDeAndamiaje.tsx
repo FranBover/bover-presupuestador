@@ -7,7 +7,7 @@
 
 import { Link, useSearchParams } from 'react-router-dom'
 import { PARAM_CUERPO, PARAM_VISTA, VISTA_3D, rutas } from '../rutas/rutas'
-import { usarPresupuestoEnCurso } from '../estado/presupuestoEnCurso'
+import { usePresupuestoEnCurso } from '../estado/presupuestoEnCurso'
 
 const P = 'demo'
 const M = 'm1'
@@ -25,8 +25,8 @@ const destinos = [
 
 export function NavegacionDeAndamiaje() {
   const [parametros, ponerParametros] = useSearchParams()
-  const modoCliente = usarPresupuestoEnCurso((e) => e.modoCliente)
-  const alternarModoCliente = usarPresupuestoEnCurso((e) => e.alternarModoCliente)
+  const modoCliente = usePresupuestoEnCurso((e) => e.modoCliente)
+  const alternarModoCliente = usePresupuestoEnCurso((e) => e.alternarModoCliente)
 
   const abrir = (clave: string, valor: string) => {
     const siguiente = new URLSearchParams(parametros)

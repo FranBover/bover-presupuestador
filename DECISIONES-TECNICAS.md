@@ -480,6 +480,78 @@ y anotarlo acá.
 - **Navegación de andamiaje** en `componentes/NavegacionDeAndamiaje.tsx`,
   renderizada desde `Marco.tsx`. Se borra en el hito 3.
 
+### Los hooks llevan el prefijo `use`
+
+**Todo hook propio se llama `useAlgo`, y lo que sigue al prefijo queda en
+español**: `useAltoDeBarra`, `useTeclado`, `usePresupuestoEnCurso`.
+
+No es cosmético. `eslint-plugin-react-hooks` reconoce los hooks propios **por el
+prefijo `use`**, y en castellano no los ve. Mientras el store se llamó
+`usarPresupuestoEnCurso`, `rules-of-hooks` **no lo estaba chequeando en ningún
+componente**: una llamada condicional o dentro de un `if` habría pasado el lint
+sin decir nada, y eso se rompe en tiempo de ejecución con un error de orden de
+hooks que no se parece en nada a su causa.
+
+Comprobado al renombrarlo en la tarea 2.4: con el nombre nuevo, una llamada
+condicional de prueba dio dos errores de `rules-of-hooks` que con el nombre viejo
+no aparecían.
+
+El prefijo es una marca del protocolo de React, como el `on` de los manejadores,
+no vocabulario del dominio. `CLAUDE.md` pide español para `presupuesto`,
+`mueble`, `tramo` — no para las convenciones del framework.
+
+### La barra de la pantalla 4 se parte en dos
+
+La barra contextual que salió de la tarea 2.4 —la que lleva el ajuste general
+mientras no hay nada que guardar y pasa a guardar/descartar en cuanto se toca un
+precio— **no se aplica tal cual a la pantalla de cuerpos.**
+
+**Por qué no.** En la pantalla 9 la barra tiene dos estados y son *excluyentes*:
+o hay cambios sin guardar o no. En la pantalla 4, `ESPECIFICACION.md` §6.4 pide
+que la barra lleve el total en efectivo **siempre visible y actualizándose con
+cada toque** — "ese es el motivo de toda la pantalla" — más agregar cuerpo, el
+paso al resumen, y el contador de cuánto se ocupó de la pared.
+
+Eso no son estados excluyentes: son cosas **simultáneas** que compiten por el
+mismo ancho, y una de ellas no puede desaparecer nunca. Aplicar el patrón tal cual
+haría que el total se vaya cuando aparezca otra acción, y eso rompe el motivo de
+la pantalla.
+
+**La forma.** La barra se parte en dos:
+
+| | |
+|---|---|
+| **Franja fija de información** | el total en efectivo y el contador de pared. No cambia de altura, no rota, no se va nunca |
+| **Fila de acciones** | agregar cuerpo, ir al resumen, lo que corresponda según dónde esté parado. Esta sí rota |
+
+**El total no es una acción**, y por eso no entra en la parte que rota. Que la
+franja de información tenga altura fija además evita que la barra salte de tamaño
+al cambiar de contexto, que es el tirón que se ve hoy en la pantalla 9.
+
+Lo que **sí** se lleva tal cual de la 2.4 es el patrón del punto 1: la barra
+medida con `ResizeObserver` y el manejo del teclado de §3. Eso es independiente
+de qué lleve la barra adentro.
+
+### Si el campo del porcentaje queda tapado por el teclado, se muda a una hoja
+
+Está decidido de antemano para no improvisar sobre el resultado de la prueba en
+el teléfono.
+
+Hoy el campo de porcentaje del ajuste general vive **dentro** de la barra fija, o
+sea dentro del elemento que además tiene que reposicionarse para esquivar el
+teclado. Si el punto 5 de la lista de `informes/2.4.md` falla —el campo tapado
+por el teclado—, **no se corrige el cálculo de `--teclado`**.
+
+El campo se muda a una hoja con `?ajuste=1`, usando el `Hoja.tsx` que ya existe.
+El botón de la barra abre la hoja; el campo y la confirmación viven adentro.
+
+**Por qué no ajustar el cálculo.** Un `input` adentro de una barra `fixed` que
+además esquiva el teclado es frágil por construcción: depende de que la cuenta de
+`visualViewport` dé exacta en todas las combinaciones de Safari, standalone,
+barra de direcciones y rotación. Cada una que falle deja a Fernando escribiendo a
+ciegas. La hoja no depende de ninguna: es contenido que scrollea, que es el caso
+que el navegador ya resuelve solo.
+
 ---
 
 ## 8. Todavía sin decidir
