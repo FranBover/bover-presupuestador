@@ -1,10 +1,17 @@
 import '@testing-library/jest-dom/vitest'
-import { render, type RenderResult } from '@testing-library/react'
+import { afterEach } from 'vitest'
+import { cleanup, render, type RenderResult } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router-dom'
 import { db } from '../datos/db.ts'
 
 // Ayudantes de los tests de componente. Este archivo no lleva
 // @vitest-environment: lo lleva cada test que lo importa.
+
+// Testing Library desmonta sola despues de cada test, pero solo si encuentra el
+// afterEach global, y este proyecto no usa globals: true a proposito. Sin esto,
+// cada test se monta encima del anterior y todas las consultas encuentran dos
+// de todo. Se registra aca para que ningun archivo de test tenga que acordarse.
+afterEach(cleanup)
 
 /**
  * jsdom no trae ResizeObserver. La barra lo usa para medirse, y aunque el

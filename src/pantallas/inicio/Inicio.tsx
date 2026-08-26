@@ -102,7 +102,10 @@ export function Inicio() {
           {filtrados.length === 0 ? (
             <p className="mt-6 text-sm text-tinta-2">{resultadoVacio(busqueda.trim())}</p>
           ) : (
-            <ul className="mt-3 overflow-hidden rounded-xl border border-linea bg-white">
+            <ul
+              aria-label="Presupuestos"
+              className="mt-3 overflow-hidden rounded-xl border border-linea bg-white"
+            >
               {filtrados.map((p) => (
                 <Fila key={p.id} presupuesto={p} preciosMovidos={desactualizados.includes(p.id)} />
               ))}
