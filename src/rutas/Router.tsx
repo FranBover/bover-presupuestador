@@ -1,6 +1,7 @@
 import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
 import { App } from '../App'
-import { Inicio } from '../pantallas/Inicio'
+import { Inicio } from '../pantallas/inicio/Inicio'
+import { cargarInicio } from '../pantallas/inicio/cargador'
 import { Cliente } from '../pantallas/Cliente'
 import { Mueble } from '../pantallas/Mueble'
 import { Cuerpos } from '../pantallas/Cuerpos'
@@ -18,7 +19,13 @@ const router = createBrowserRouter([
   {
     element: <App />,
     children: [
-      { path: patrones.inicio, element: <Inicio /> },
+      {
+        path: patrones.inicio,
+        element: <Inicio />,
+        loader: cargarInicio,
+        HydrateFallback: Cargando,
+        errorElement: <FalloDeInicio />,
+      },
       { path: patrones.cliente, element: <Cliente /> },
       { path: patrones.mueble, element: <Mueble /> },
       { path: patrones.cuerpos, element: <Cuerpos /> },
@@ -37,6 +44,24 @@ const router = createBrowserRouter([
     ],
   },
 ])
+
+function Cargando() {
+  return (
+    <Marco titulo="Presupuestos">
+      <p className="mt-4 text-sm text-tinta-2">Cargando…</p>
+    </Marco>
+  )
+}
+
+function FalloDeInicio() {
+  return (
+    <Marco titulo="Presupuestos">
+      <p className="mt-4 text-sm text-alerta">
+        No se pudieron leer los presupuestos. Cerrá la app y volvé a abrirla.
+      </p>
+    </Marco>
+  )
+}
 
 function CargandoPrecios() {
   return (

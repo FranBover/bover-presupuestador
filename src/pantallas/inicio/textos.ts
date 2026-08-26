@@ -1,0 +1,108 @@
+import type { EstadoPresupuesto } from '../../datos/tipos.ts'
+import { contar } from '../precios/textos.ts'
+import { DIAS_PARA_VENCER, formatearPesos } from '../precios/logica.ts'
+
+// Los textos de la pantalla 1, armados enteros. La regla es la de
+// DECISIONES-TECNICAS 0: si un texto lleva una cantidad adentro, se arma en una
+// funcion pura y se testea completo.
+//
+// `contar`, `formatearPesos` y `DIAS_PARA_VENCER` se importan de la pantalla de
+// precios en vez de reescribirse. Cuando una tercera pantalla los pida conviene
+// mudarlos a un lugar comun; con dos todavia no paga.
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El aviso de precios viejos
+//
+// ESPECIFICACION 6.1: es el UNICO recordatorio que Fernando va a tener para
+// actualizar los precios. Si no funciona, la app entera cotiza con numeros de
+// junio de 2025 y nadie se entera.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Devuelve null si la lista todavia esta al dia.
+ *
+ * Dice cuantos dias, no "hace mas de 30": hoy son mas de 450, y ese numero
+ * dicho en la cara es mas eficaz que cualquier redaccion.
+ */
+export function avisoDeListaVieja(dias: number): { titulo: string; accion: string } | null {
+  if (dias <= DIAS_PARA_VENCER) return null
+  return {
+    titulo: `Los precios tienen ${contar(dias, 'día', 'días')}.`,
+    accion: 'Actualizalos antes de cotizar',
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La lista
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Lo que se lee en la fila. El color nunca va solo. */
+export const NOMBRE_DE_ESTADO: Record<EstadoPresupuesto, string> = {
+  borrador: 'Borrador',
+  enviado: 'Enviado',
+  aceptado: 'Aceptado',
+  rechazado: 'Rechazado',
+}
+
+/** Lo que va donde iria el nombre del cliente cuando todavia no hay. */
+export const SIN_CLIENTE = 'Falta el cliente'
+
+export function nombreEnLaFila(clienteNombre: string | null): string {
+  return clienteNombre ?? SIN_CLIENTE
+}
+
+export function totalEnLaFila(totalEfectivo: number): string {
+  // Un presupuesto recien creado no tiene muebles, asi que no tiene total.
+  return totalEfectivo > 0 ? `$${formatearPesos(totalEfectivo)}` : 'Sin muebles'
+}
+
+/**
+ * Lo que se dice en la fila de un borrador cuyos precios se movieron.
+ *
+ * Los dos totales, el de antes y el de ahora, solo existen despues de abrirlo:
+ * calcularlos por fila seria correr el motor N veces por scroll, que es
+ * justamente lo que evita el totalEfectivo cacheado. Asi que la fila avisa y el
+ * numero nuevo aparece al abrirlo, con el aviso que el store expone desde la 2.2.
+ */
+export const PRECIOS_MOVIDOS = 'Los precios cambiaron · se recalcula al abrirlo'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El buscador
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Un presupuesto sin cliente no tiene con que matchear una busqueda por nombre.
+ * Se los deja fuera del resultado, pero se dice cuantos quedaron afuera: son
+ * trabajo empezado y no pueden desaparecer en silencio.
+ */
+export function avisoDeSinClienteEnLaBusqueda(cuantos: number): string | null {
+  if (cuantos === 0) return null
+  return cuantos === 1
+    ? '1 presupuesto sin cliente no entra en la búsqueda.'
+    : `${cuantos} presupuestos sin cliente no entran en la búsqueda.`
+}
+
+export function resultadoVacio(texto: string): string {
+  return `Ningún cliente se llama "${texto}".`
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El estado vacio
+//
+// ESPECIFICACION 10 fija la estrategia de adopcion: los primeros meses Fernando
+// sigue dibujando en el cuaderno y ADEMAS carga en la app. Esta pantalla es el
+// unico lugar donde eso se puede decir sin que moleste despues, porque
+// desaparece en cuanto haya un presupuesto.
+//
+// El texto no dice "no hay presupuestos", que no sirve para nada. Dice que
+// hacer y que no hay nada que perder.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const PANTALLA_VACIA = {
+  titulo: 'Empezá tu primer presupuesto',
+  cuerpo:
+    'Seguí dibujando en el cuaderno como siempre. Cargá acá lo mismo y compará: si no te cierra, el cuaderno sigue estando.',
+  boton: 'Nuevo presupuesto',
+} as const
+
+export const NUEVO_PRESUPUESTO = 'Nuevo presupuesto'
