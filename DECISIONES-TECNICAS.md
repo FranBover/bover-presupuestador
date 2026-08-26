@@ -510,7 +510,14 @@ y anotarlo acá.
   motor se mueva a `src/motor/` en el hito 1 entra a lintearse solo, y va a dar
   rojo: eso está previsto en `DEUDA-MOTOR.md` §2.
 - **Navegación de andamiaje** en `componentes/NavegacionDeAndamiaje.tsx`,
-  renderizada desde `Marco.tsx`. Se borra en el hito 3.
+  renderizada desde `Marco.tsx`. Se borra en **la última tarea del hito 3**, no
+  en la primera: mientras las otras cinco pantallas sigan vacías, sin ella no se
+  llega a ninguna. Se borra cuando el flujo esté conectado de punta a punta.
+
+  Mientras tanto tiene un costo que conviene saber: **renderiza `<li>` y
+  `<button>` propios**, así que los tests de componente tienen que acotar sus
+  consultas con `within` en vez de preguntar por rol suelto. Cuando se borre,
+  esas consultas se simplifican.
 
 ### Los hooks llevan el prefijo `use`
 
