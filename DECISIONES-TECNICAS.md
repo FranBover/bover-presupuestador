@@ -488,6 +488,21 @@ medida con `ResizeObserver`, el manejo del teclado, la hoja superpuesta común y
 el módulo de textos. Es barato porque casi todo reemplaza código que ya estaba,
 y porque `textos.ts` deja de duplicar frases armadas a mano en cada componente.
 
+### Al cerrar la tarea 3.1
+
+```
+dist/assets/index-*.js    417,97 KB   (gzip 133,04 KB)
+dist/assets/index-*.css    17,46 KB   (gzip   4,16 KB)
+precache                   15 entradas, 452,81 KiB
+```
+
+**+5,66 KB** contra el cierre del hito 2, y es la pantalla 1 entera: el loader,
+la lista, el buscador, los dos estados del botón y el aviso de precios. Ninguna
+dependencia nueva entra al bundle — las cuatro de test son de desarrollo.
+
+El CSS sigue creciendo, +3,73 KB, porque Tailwind genera las clases que cada
+pantalla nueva usa por primera vez. Se va a aplanar.
+
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
 
