@@ -1,11 +1,7 @@
 import { useState } from 'react'
 import type { ItemPrecio } from '../../motor/motor.ts'
-import {
-  formatearPesos,
-  formatearPorcentaje,
-  interpretarPorcentaje,
-  resumirAjuste,
-} from './logica.ts'
+import { interpretarPorcentaje, resumirAjuste } from './logica.ts'
+import { mensajeDeAjuste } from './textos.ts'
 import { Boton, Confirmacion } from './piezas.tsx'
 
 interface Props {
@@ -63,39 +59,17 @@ export function AjusteGeneral({ items, hayCambiosSinGuardar, alAjustar }: Props)
       )}
 
       {confirmando && resumen && (
-        <Confirmacion
-          pregunta={`¿Ajustar ${resumen.seAjustan} precios ${formatearPorcentaje(resumen.porcentaje)}?`}
-          textoConfirmar="Sí, ajustar"
-          alConfirmar={() => {
-            setConfirmando(false)
-            setTexto('')
-            alAjustar(resumen.porcentaje)
-          }}
-          alCancelar={() => setConfirmando(false)}
-          detalle={
-            <>
-              {/* Un ejemplo concreto es lo que hace visible un 150 tipeado por
-                  error: el numero de llegada se lee y salta a la vista. */}
-              {resumen.ejemplo && (
-                <p>
-                  {resumen.ejemplo.descripcion}: de{' '}
-                  <strong className="tabular-nums">${formatearPesos(resumen.ejemplo.antes)}</strong>{' '}
-                  a{' '}
-                  <strong className="tabular-nums text-tinta">
-                    ${formatearPesos(resumen.ejemplo.despues)}
-                  </strong>
-                  .
-                </p>
-              )}
-              {resumen.enCero > 0 && (
-                <p className="mt-1">
-                  {resumen.enCero} ítems sin precio cargado quedan como están, en cero.
-                </p>
-              )}
-              <p className="mt-1">Se crea una versión nueva de la lista.</p>
-            </>
-          }
-        />
+        <div className="mt-2 rounded-xl border-2 border-verde bg-white p-3">
+          <Confirmacion
+            mensaje={mensajeDeAjuste(resumen)}
+            alConfirmar={() => {
+              setConfirmando(false)
+              setTexto('')
+              alAjustar(resumen.porcentaje)
+            }}
+            alCancelar={() => setConfirmando(false)}
+          />
+        </div>
       )}
     </section>
   )

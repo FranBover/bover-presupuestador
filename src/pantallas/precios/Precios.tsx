@@ -10,7 +10,8 @@ import { AjusteGeneral } from './AjusteGeneral.tsx'
 import { Historial } from './Historial.tsx'
 import { ItemDePrecio } from './ItemDePrecio.tsx'
 import { Respaldo } from './Respaldo.tsx'
-import { agruparPorCategoria, cambiosEntre, diasEntre, formatearPesos, hoyISO } from './logica.ts'
+import { agruparPorCategoria, cambiosEntre, diasEntre, hoyISO } from './logica.ts'
+import { mensajeDeDescarte, mensajeDeSalida, notaDeEdicion, resumenDeCambios } from './textos.ts'
 import { Boton, Confirmacion, Seccion, Tarjeta } from './piezas.tsx'
 
 /**
@@ -62,11 +63,7 @@ export function Precios() {
   async function guardar() {
     if (!hayCambios) return
     const cuantos = cambios.length
-    await guardarVersion(
-      db,
-      borrador,
-      `Edición a mano · ${cuantos} ${cuantos === 1 ? 'precio' : 'precios'}`,
-    )
+    await guardarVersion(db, borrador, notaDeEdicion(cuantos))
     revalidador.revalidate()
   }
 
@@ -133,10 +130,10 @@ export function Precios() {
         >
           <div className="flex items-center gap-3">
             <p className="flex-1 text-sm text-tinta">
-              <strong>
-                {cambios.length} {cambios.length === 1 ? 'precio cambiado' : 'precios cambiados'}
-              </strong>
-              <span className="block text-xs text-tinta-2">Todavía no se guardaron</span>
+              <strong>{resumenDeCambios(cambios).titulo}</strong>
+              <span className="block text-xs text-tinta-2">
+                {resumenDeCambios(cambios).aclaracion}
+              </span>
             </p>
             <Boton onClick={() => setDescartando(true)}>Descartar</Boton>
             <Boton tono="principal" onClick={() => void guardar()}>
@@ -145,44 +142,28 @@ export function Precios() {
           </div>
 
           {descartando && (
-            <Confirmacion
-              pregunta={`¿Descartar ${cambios.length} ${cambios.length === 1 ? 'cambio' : 'cambios'}?`}
-              tono="peligro"
-              textoConfirmar="Descartar"
-              alConfirmar={() => {
-                setBorrador(structuredClone(vigente.items))
-                setDescartando(false)
-              }}
-              alCancelar={() => setDescartando(false)}
-              detalle={
-                <ul>
-                  {cambios.map((c) => (
-                    <li key={c.codigo} className="text-xs">
-                      {c.descripcion}: vuelve a{' '}
-                      <span className="tabular-nums">${formatearPesos(c.antes ?? 0)}</span>
-                    </li>
-                  ))}
-                </ul>
-              }
-            />
+            <div className="mt-2 rounded-xl border-2 border-alerta bg-white p-3">
+              <Confirmacion
+                mensaje={mensajeDeDescarte(cambios)}
+                tono="peligro"
+                alConfirmar={() => {
+                  setBorrador(structuredClone(vigente.items))
+                  setDescartando(false)
+                }}
+                alCancelar={() => setDescartando(false)}
+              />
+            </div>
           )}
         </div>
       )}
 
       {bloqueo.state === 'blocked' && (
-        <div className="fixed inset-x-0 bottom-0 bg-white px-4 pb-[env(safe-area-inset-bottom)]">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-alerta bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <Confirmacion
-            pregunta="Tenés precios sin guardar"
+            mensaje={mensajeDeSalida(cambios)}
             tono="peligro"
-            textoConfirmar="Salir sin guardar"
             alConfirmar={() => bloqueo.proceed()}
             alCancelar={() => bloqueo.reset()}
-            detalle={
-              <p>
-                Si salís ahora se {cambios.length === 1 ? 'pierde' : 'pierden'} {cambios.length}{' '}
-                {cambios.length === 1 ? 'cambio' : 'cambios'}.
-              </p>
-            }
           />
         </div>
       )}

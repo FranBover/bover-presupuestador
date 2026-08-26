@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Confianza } from '../../motor/motor.ts'
+import type { Mensaje } from './textos.ts'
 
 // Piezas chicas que se repiten en la pantalla 9.
 
@@ -74,34 +75,45 @@ export function Boton({
 }
 
 /**
- * Confirmacion en linea, no un modal.
+ * La UNICA confirmacion de la aplicacion.
  *
- * `detalle` es obligatorio a proposito: una confirmacion que solo pregunta
- * "estas seguro" no informa nada y se contesta que si sin leerla.
+ * En la tarea 2.3 habia tres, y se leian como tres cosas distintas porque cada
+ * una caia en un contenedor distinto. Son la misma cosa: una pregunta, lo que
+ * va a pasar, y dos salidas.
+ *
+ * Toma un Mensaje ya armado, no pedazos. Eso obliga a que el texto pase por una
+ * funcion pura de textos.ts y se testee entero: es lo que impide que vuelva a
+ * aparecer un "$38500" sin formatear o un "se pierden 1 cambio".
+ *
+ * `detalle` viene dentro del Mensaje y nunca esta vacio a proposito: una
+ * confirmacion que solo pregunta "estas seguro" no informa nada y se contesta
+ * que si sin leerla.
  */
 export function Confirmacion({
-  pregunta,
-  detalle,
-  textoConfirmar,
+  mensaje,
   tono = 'principal',
   alConfirmar,
   alCancelar,
 }: {
-  pregunta: string
-  detalle: ReactNode
-  textoConfirmar: string
+  mensaje: Mensaje
   tono?: 'principal' | 'peligro'
   alConfirmar: () => void
   alCancelar: () => void
 }) {
-  const borde = tono === 'peligro' ? 'border-alerta' : 'border-verde'
+  const color = tono === 'peligro' ? 'text-alerta' : 'text-tinta'
   return (
-    <div className={`mt-2 rounded-xl border-2 ${borde} bg-white p-3`}>
-      <p className="text-sm font-semibold text-tinta">{pregunta}</p>
-      <div className="mt-1 text-sm text-tinta-2">{detalle}</div>
+    <div>
+      <p className={`text-sm font-semibold ${color}`}>{mensaje.pregunta}</p>
+      <div className="mt-1 space-y-0.5">
+        {mensaje.detalle.map((parrafo) => (
+          <p key={parrafo} className="text-sm text-tinta-2">
+            {parrafo}
+          </p>
+        ))}
+      </div>
       <div className="mt-3 flex gap-2">
         <Boton tono={tono} onClick={alConfirmar}>
-          {textoConfirmar}
+          {mensaje.confirmar}
         </Boton>
         <Boton onClick={alCancelar}>Cancelar</Boton>
       </div>

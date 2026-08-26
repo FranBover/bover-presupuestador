@@ -9,6 +9,7 @@ import {
   type Respaldo as ArchivoRespaldo,
 } from '../../datos/respaldo.ts'
 import { Boton, Confirmacion, Seccion, Tarjeta } from './piezas.tsx'
+import { mensajeDeRestauracion } from './textos.ts'
 
 /**
  * ESPECIFICACION 7.2 lo pide desde el dia uno: iOS puede purgar el
@@ -105,33 +106,14 @@ export function Respaldo({ alRestaurar }: { alRestaurar: () => void }) {
           {error && <p className="mt-2 text-sm text-alerta">{error}</p>}
 
           {aRestaurar && (
-            <Confirmacion
-              pregunta="Restaurar reemplaza todo lo que hay ahora"
-              tono="peligro"
-              textoConfirmar="Reemplazar todo"
-              alConfirmar={() => void restaurar(aRestaurar)}
-              alCancelar={() => setARestaurar(null)}
-              detalle={
-                <>
-                  {/* No es una fusion: se borra lo que hay y se escribe lo del
-                      archivo. Decir que se pierde es lo unico que hace que la
-                      confirmacion sirva de algo. */}
-                  <p>
-                    Se borran los presupuestos, los clientes, las listas de precios y los acabados
-                    que tenés hoy, y quedan los del archivo. No se mezclan.
-                  </p>
-                  <p className="mt-1">
-                    El archivo es del <strong>{aRestaurar.exportadoEn.slice(0, 10)}</strong> y trae{' '}
-                    {aRestaurar.presupuestos.length} presupuestos, {aRestaurar.clientes.length}{' '}
-                    clientes, {aRestaurar.listasPrecios.length} versiones de precios y{' '}
-                    {aRestaurar.acabados.length} acabados.
-                  </p>
-                  <p className="mt-1">
-                    Todo lo posterior a esa fecha se pierde. Si no estás seguro, exportá primero.
-                  </p>
-                </>
-              }
-            />
+            <div className="mt-2 rounded-xl border-2 border-alerta bg-white p-3">
+              <Confirmacion
+                mensaje={mensajeDeRestauracion(aRestaurar)}
+                tono="peligro"
+                alConfirmar={() => void restaurar(aRestaurar)}
+                alCancelar={() => setARestaurar(null)}
+              />
+            </div>
           )}
         </div>
       </Tarjeta>
