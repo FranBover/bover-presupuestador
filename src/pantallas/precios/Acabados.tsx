@@ -1,6 +1,13 @@
 import type { ItemPrecio } from '../../motor/motor.ts'
 import type { Acabado } from '../../datos/tipos.ts'
 import { formatearPesos } from './logica.ts'
+import { explicacionDeGama } from './textos.ts'
+
+const SELLO_GAMA = {
+  confirmado: 'Gama confirmada',
+  inferido: 'Gama supuesta',
+  pendiente: 'Gama a confirmar',
+} as const
 import { Seccion, SelloConfianza, Tarjeta } from './piezas.tsx'
 
 /**
@@ -42,10 +49,13 @@ export function Acabados({
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-tinta">{acabado.nombre}</p>
+                  {/* La etiqueta de veta salio de aca en la tarea 2.4. Decia
+                      "con veta" de un grafito liso, que no la tiene: el modelo
+                      no puede responder esa pregunta, porque esBlanco contesta
+                      otra. Ver DEUDA-MOTOR 14 y 15. Las texturas llegan en el
+                      hito 5. */}
                   <p className="text-xs text-tinta-3">
                     {acabado.colorHex}
-                    {acabado.esBlanco ? ' · sin veta' : ' · con veta'}
-                    {/* Las texturas llegan en el hito 5. */}
                     {acabado.texturaUrl ? ' · con textura' : ' · sin textura'}
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
@@ -55,7 +65,15 @@ export function Acabados({
                         <span className="tabular-nums"> · ${formatearPesos(item.precio)}</span>
                       )}
                     </span>
-                    <SelloConfianza confianza={acabado.confianzaPrecio} />
+                    <SelloConfianza
+                      confianza={acabado.confianzaPrecio}
+                      texto={SELLO_GAMA[acabado.confianzaPrecio]}
+                      explicacion={explicacionDeGama(
+                        acabado.confianzaPrecio,
+                        item ? item.descripcion : 'ningún ítem de la lista',
+                      )}
+                      detalle={acabado.origen}
+                    />
                   </p>
                 </div>
               </li>

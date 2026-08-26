@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ItemPrecio } from '../../motor/motor.ts'
-import { diasEntre, estadoDelItem, formatearPesos, interpretarPesos } from './logica.ts'
+import { formatearPesos, interpretarPesos } from './logica.ts'
+import { textoDeEstado, textoDeOrigen } from './textos.ts'
 import { SelloConfianza } from './piezas.tsx'
 
 interface Props {
@@ -16,15 +17,8 @@ export function ItemDePrecio({ item, original, hoy, alCambiar }: Props) {
   const [enFoco, setEnFoco] = useState(false)
   const [texto, setTexto] = useState('')
 
-  const estado = estadoDelItem(item, hoy)
-  const dias = diasEntre(item.actualizadoEn, hoy)
+  const estado = textoDeEstado(item, hoy)
   const sinGuardar = item.precio !== original.precio
-
-  const antiguedad = {
-    sin_cargar: <span className="font-semibold text-alerta">Sin precio cargado</span>,
-    vencido: <span className="font-semibold text-alerta">Desactualizado · {dias} días</span>,
-    al_dia: <span className="text-tinta-3">Actualizado hace {dias} días</span>,
-  }[estado]
 
   return (
     <li
@@ -58,14 +52,23 @@ export function ItemDePrecio({ item, original, hoy, alCambiar }: Props) {
             }}
             onBlur={() => setEnFoco(false)}
             className={`h-11 w-28 rounded-lg border px-2 text-right text-base tabular-nums
-                        ${estado === 'sin_cargar' ? 'border-alerta text-alerta' : 'border-linea text-tinta'}`}
+                        ${estado.esAlerta && item.precio === 0 ? 'border-alerta text-alerta' : 'border-linea text-tinta'}`}
           />
         </div>
       </div>
 
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        {antiguedad}
-        <SelloConfianza confianza={item.confianza} />
+        <span className={estado.esAlerta ? 'font-semibold text-alerta' : 'text-tinta-3'}>
+          {estado.antiguedad}
+        </span>
+        <SelloConfianza
+          confianza={item.confianza}
+          texto={estado.confianza}
+          explicacion={estado.explicacionConfianza}
+          // De donde salio el numero. Es lo que permite decidir si estaba bien
+          // o mal, en vez de solo desconfiar.
+          detalle={textoDeOrigen(item)}
+        />
         {sinGuardar && (
           <span className="text-verde">Sin guardar · antes {formatearPesos(original.precio)}</span>
         )}
