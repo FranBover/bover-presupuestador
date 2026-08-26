@@ -46,6 +46,22 @@ La fuente de íconos nueva se copió a la raíz en vez de a `public/`, y la viej
 de 166 KB siguió ahí. Se detectó recién al regenerar. Un `ls` con el tamaño
 esperado, en la ruta esperada, lo habría cortado en el momento.
 
+### La unidad pura es la frase, no el número
+
+Los tres defectos que aparecieron recorriendo la pantalla 9 en la tarea 2.3 no
+eran errores de lógica: `$38500` sin formatear y *"se pierden 1 cambio"* eran
+**errores de cableado**. La función de formato existía y no se llamó; la
+concordancia de plural nunca se había extraído.
+
+Con `formatearPesos()` suelto siempre queda algún lugar donde alguien no la
+llamó. Con `mensajeDeDescarte()` que devuelve la oración completa, el error no
+puede existir.
+
+**Si un texto tiene un número adentro, o cambia de forma según una cantidad, se
+arma en una función pura y se testea entero** — el texto completo esperado, no
+los pedazos. Va en un `textos.ts` al lado de la pantalla y corre en
+`environment: 'node'`, sin librería de componentes.
+
 ---
 
 ## 1. Versiones fijadas
@@ -154,9 +170,19 @@ Cualquier otra ruta redirige a `/` con `<Navigate replace>`.
 hoja en vez de sacar a Fernando de la pantalla. Es la diferencia entre tocar un
 cuerpo por error y perder el paso.
 
-Verificado en el hito 0 con `history.back()` en Chrome de escritorio. **Falta
-verificarlo con el deslizamiento desde el borde en el iPhone**, que es el gesto
-real. Si ahí no cierra la hoja, esta decisión se revisa antes del hito 3.
+Verificado en el hito 0 con `history.back()` en Chrome de escritorio, y otra vez
+en la tarea 2.4 **con contenido de verdad**: el historial de precios en
+`?historial=1`. Volver cierra la hoja y deja la pantalla de precios exactamente
+donde estaba, con su scroll y sus cambios sin guardar.
+
+**Falta verificarlo con el deslizamiento desde el borde en el iPhone**, que es el
+gesto real. Si ahí no cierra la hoja, esta decisión se revisa antes del hito 3.
+
+La hoja en sí es `src/superpuestas/Hoja.tsx`, y resuelve una sola vez lo que
+toda superpuesta necesita: montar según el parámetro, cerrar quitándolo, no
+desmontar la pantalla de abajo, `max-h-[85dvh]`, que scrollee solo el contenido
+con `overscroll-contain`, y el área segura. La pantalla de cuerpos abre dos
+hojas y no tiene que resolver nada de esto.
 
 Las URL no se escriben a mano en ningún componente: salen de las funciones y
 los patrones de `src/rutas/rutas.ts`.
@@ -178,6 +204,40 @@ los patrones de `src/rutas/rutas.ts`.
 - `globIgnores: ['**/icono-fuente*.png']`: la fuente de los íconos, 62 KB, no
   se precachea.
 - La instalación en iOS solo funciona desde Safari, no desde Chrome.
+
+### La barra fija contra el teclado
+
+El patrón vive en `src/componentes/barra.ts` y lo usa cualquier pantalla pidiendo
+`<Marco barra={…}>`. **La pantalla 4 lleva la barra de total en vivo, que es la
+misma estructura**, así que conviene tenerlo resuelto en un solo lugar.
+
+Tres mecanismos:
+
+- **El espacio del contenido sale de medir la barra.** Un `ResizeObserver`
+  escribe el alto real en `--alto-barra` y el contenido reserva eso. El
+  espaciador fijo de 96 px de la 2.3 se rompía en cuanto la barra crecía.
+- **`interactive-widget=resizes-content` en el meta de viewport.** Donde el
+  navegador lo soporta, el viewport de layout se achica al abrir el teclado y una
+  barra en `fixed; bottom: 0` queda arriba de él sola. **Safari de iOS no lo
+  soporta**: se comporta como `resizes-visual`, achica el viewport visual y deja
+  el de layout igual, con lo cual la barra queda detrás del teclado.
+- **`visualViewport` es el mecanismo real.** La barra se apoya en
+  `bottom: var(--teclado)`, y ese número sale de
+  `window.innerHeight − vv.height − vv.offsetTop`. `offsetTop` entra en la cuenta
+  porque Safari desplaza la página por su cuenta al abrir el teclado. Donde el
+  meta funciona, la cuenta da 0 y esto no hace nada: los dos caminos conviven.
+
+Hay un `UMBRAL_TECLADO = 100` px para no confundir el teclado con la barra de
+Safari apareciendo, que también mueve el `visualViewport` unos 50. **Es un número
+sin verificar en el teléfono.**
+
+Al enfocar un campo se lo centra con `scrollIntoView({ block: 'center' })` y
+300 ms de espera, porque el scroll propio de Safari lo deja justo donde está la
+barra.
+
+**Nada de esto está probado en un iPhone.** Todo se escribió desde Chrome de
+escritorio, y el punto entero del patrón es un dispositivo que no tenemos acá.
+La lista de qué mirar está en `informes/2.4.md`.
 
 ### El teléfono de Fernando
 
@@ -382,6 +442,19 @@ usa. Crece con cada pantalla nueva y después se aplana.
 **Sigue sin haber carga diferida y todavía está bien.** Las dos bibliotecas
 pesadas que faltan, `three` y `@react-pdf/renderer`, son las que van diferidas.
 Dexie no: la pantalla 1 ya lista presupuestos y eso sale de la base.
+
+### Al cerrar la tarea 2.4
+
+```
+dist/assets/index-*.js    411,87 KB   (gzip 131,46 KB)
+dist/assets/index-*.css    13,73 KB   (gzip   3,62 KB)
+precache                   15 entradas, 443,21 KiB
+```
+
+**+3,35 KB** contra la 2.3, y eso incluye cuatro patrones nuevos: la barra
+medida con `ResizeObserver`, el manejo del teclado, la hoja superpuesta común y
+el módulo de textos. Es barato porque casi todo reemplaza código que ya estaba,
+y porque `textos.ts` deja de duplicar frases armadas a mano en cada componente.
 
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
