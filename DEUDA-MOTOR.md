@@ -10,10 +10,10 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
-Estado hoy, al cerrar el hito 2: **§1 a §13 resueltos**. Quedan abiertos **§14 y
-§15**, que son el mismo problema visto desde el motor y desde la interfaz, y
-conviene cerrarlos antes de la calibración del hito 6. Los huecos de documentos
-del final se van cerrando a medida que aparecen. `npm test` da 169 en verde.
+Estado hoy, al cerrar el hito 2: **§1 a §13 y §15 resueltos**. Queda abierto
+**§14**, que es la causa de fondo de §15 y **tiene que cerrarse antes de la
+calibración del hito 6**. Los huecos de documentos del final se van cerrando a
+medida que aparecen. `npm test` da 196 en verde.
 
 ---
 
@@ -207,7 +207,15 @@ nombres comerciales reales en la mano, que están pedidos en
 
 ### 15 · La pantalla 9 dice "con veta" de un acabado que no la tiene
 
-> **SIN RESOLVER.** Es §14 visto desde la interfaz, no un problema aparte.
+> **RESUELTO** en la tarea 2.4, sacando la etiqueta. **§14 sigue abierto**: esto
+> era el sintoma, no la causa.
+>
+> El modelo no puede responder si un acabado tiene veta —`esBlanco` contesta otra
+> pregunta— así que la pantalla no puede afirmarlo. Borrar una etiqueta que
+> miente cuesta cero y es honesto. Lo que el planificador de corte sigue haciendo
+> mal está en §14, y tiene que estar arreglado **antes del hito 6**: ahí se
+> calibra el consumo de placas contra el cuaderno, y una restricción de veta de
+> más corrompe la calibración.
 
 Al recorrer la pantalla de precios se ve, en la ficha del acabado **Grafito**:
 
