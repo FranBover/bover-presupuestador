@@ -8,7 +8,8 @@ import {
   restaurarReemplazando,
   type Respaldo as ArchivoRespaldo,
 } from '../../datos/respaldo.ts'
-import { Boton, Confirmacion, Seccion, Tarjeta } from './piezas.tsx'
+import { Boton, Seccion, Tarjeta } from './piezas.tsx'
+import type { Confirmando } from './BarraDePrecios.tsx'
 import { mensajeDeRestauracion } from './textos.ts'
 
 /**
@@ -16,10 +17,15 @@ import { mensajeDeRestauracion } from './textos.ts'
  * almacenamiento de sitios poco usados. Las funciones son de la tarea 2.1; aca
  * van los botones.
  */
-export function Respaldo({ alRestaurar }: { alRestaurar: () => void }) {
+export function Respaldo({
+  alRestaurar,
+  alPedirConfirmacion,
+}: {
+  alRestaurar: () => void
+  alPedirConfirmacion: (c: Confirmando) => void
+}) {
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [aRestaurar, setARestaurar] = useState<ArchivoRespaldo | null>(null)
   const entrada = useRef<HTMLInputElement>(null)
 
   async function exportar() {
@@ -58,7 +64,14 @@ export function Respaldo({ alRestaurar }: { alRestaurar: () => void }) {
     setError(null)
     setMensaje(null)
     try {
-      setARestaurar(leerRespaldo(await archivo.text()))
+      const respaldo = leerRespaldo(await archivo.text())
+      // La confirmacion se muestra en la barra, como todas las demas, en vez de
+      // aparecer al pie de esta seccion.
+      alPedirConfirmacion({
+        mensaje: mensajeDeRestauracion(respaldo),
+        tono: 'peligro',
+        alConfirmar: () => void restaurar(respaldo),
+      })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo leer el archivo.')
     }
@@ -67,7 +80,6 @@ export function Respaldo({ alRestaurar }: { alRestaurar: () => void }) {
   async function restaurar(respaldo: ArchivoRespaldo) {
     try {
       await restaurarReemplazando(db, respaldo)
-      setARestaurar(null)
       setMensaje('Se restauró el respaldo.')
       alRestaurar()
     } catch (e) {
@@ -104,17 +116,6 @@ export function Respaldo({ alRestaurar }: { alRestaurar: () => void }) {
 
           {mensaje && <p className="mt-2 text-sm text-verde">{mensaje}</p>}
           {error && <p className="mt-2 text-sm text-alerta">{error}</p>}
-
-          {aRestaurar && (
-            <div className="mt-2 rounded-xl border-2 border-alerta bg-white p-3">
-              <Confirmacion
-                mensaje={mensajeDeRestauracion(aRestaurar)}
-                tono="peligro"
-                alConfirmar={() => void restaurar(aRestaurar)}
-                alCancelar={() => setARestaurar(null)}
-              />
-            </div>
-          )}
         </div>
       </Tarjeta>
     </Seccion>

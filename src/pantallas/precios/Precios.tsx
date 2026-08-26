@@ -6,21 +6,31 @@ import { db } from '../../datos/db.ts'
 import { ajustarPorcentaje, guardarVersion } from '../../datos/listasPrecios.ts'
 import type { DatosDePrecios } from './cargador.ts'
 import { Acabados } from './Acabados.tsx'
-import { AjusteGeneral } from './AjusteGeneral.tsx'
+import { BarraDePrecios, type Confirmando } from './BarraDePrecios.tsx'
 import { Historial } from './Historial.tsx'
 import { ItemDePrecio } from './ItemDePrecio.tsx'
 import { Respaldo } from './Respaldo.tsx'
 import { agruparPorCategoria, cambiosEntre, diasEntre, hoyISO } from './logica.ts'
-import { mensajeDeDescarte, mensajeDeSalida, notaDeEdicion, resumenDeCambios } from './textos.ts'
-import { Boton, Confirmacion, Seccion, Tarjeta } from './piezas.tsx'
+import { mensajeDeDescarte, mensajeDeSalida, notaDeEdicion } from './textos.ts'
+import { Seccion, Tarjeta } from './piezas.tsx'
+
+/**
+ * El fondo de la barra según lo que esté llevando. La transición de color es lo
+ * que hace que el cambio de estado se vea en vez de ser un cambio silencioso de
+ * botones.
+ */
+function tonoDeBarra(hayCambios: boolean, confirmando: Confirmando | null): string {
+  if (confirmando) return confirmando.tono === 'peligro' ? 'bg-alerta/5' : 'bg-verde/5'
+  return hayCambios ? 'bg-verde/10' : 'bg-white'
+}
 
 /**
  * Pantalla 9 · Precios.
  *
  * Existe para que Fernando actualice los precios en dos minutos. Si le lleva
  * mas, deja de hacerlo, y una app que cotiza con precios de hace seis meses es
- * peor que el cuaderno. Todo lo demas se subordina a eso: por eso el ajuste
- * general esta arriba de todo y la edicion item por item viene despues.
+ * peor que el cuaderno. Por eso la barra lleva el ajuste general mientras no
+ * haya nada que guardar: la accion principal esta siempre bajo el pulgar.
  *
  * Es la unica pantalla con guardado EXPLICITO. El guardado automatico de
  * ESPECIFICACION 6.10 es para los presupuestos; aca la decision ya tomada es
@@ -44,7 +54,8 @@ export function Precios() {
     setBorrador(structuredClone(vigente.items))
   }
 
-  const [descartando, setDescartando] = useState(false)
+  // Una sola confirmacion a la vez, y siempre en la barra.
+  const [confirmando, setConfirmando] = useState<Confirmando | null>(null)
   const hoy = useMemo(() => hoyISO(), [])
 
   const cambios = useMemo(() => cambiosEntre(vigente.items, borrador), [vigente, borrador])
@@ -62,21 +73,63 @@ export function Precios() {
 
   async function guardar() {
     if (!hayCambios) return
-    const cuantos = cambios.length
-    await guardarVersion(db, borrador, notaDeEdicion(cuantos))
+    await guardarVersion(db, borrador, notaDeEdicion(cambios.length))
     revalidador.revalidate()
   }
 
   async function ajustar(porcentaje: number) {
+    setConfirmando(null)
     await ajustarPorcentaje(db, porcentaje)
     revalidador.revalidate()
+  }
+
+  // El bloqueo de navegacion se muestra por el mismo camino que las demas
+  // confirmaciones: la barra. Gana sobre cualquier otra que hubiera abierta.
+  const enLaBarra: Confirmando | null =
+    bloqueo.state === 'blocked'
+      ? { mensaje: mensajeDeSalida(cambios), tono: 'peligro', alConfirmar: () => bloqueo.proceed() }
+      : confirmando
+
+  const cancelar = () => {
+    if (bloqueo.state === 'blocked') bloqueo.reset()
+    else setConfirmando(null)
   }
 
   const diasDeLaLista = diasEntre(vigente.vigenteDesde, hoy)
   const sinCargar = Object.values(borrador).filter((i) => i.precio === 0)
 
   return (
-    <Marco titulo="Precios">
+    <Marco
+      titulo="Precios"
+      barra={
+        <div
+          className={`-mx-4 -mt-3 px-4 pt-3 transition-colors duration-200 ${tonoDeBarra(
+            hayCambios,
+            enLaBarra,
+          )}`}
+        >
+          <BarraDePrecios
+            items={vigente.items}
+            cambios={cambios}
+            confirmando={enLaBarra}
+            alPedirConfirmacion={setConfirmando}
+            alCancelarConfirmacion={cancelar}
+            alGuardar={() => void guardar()}
+            alDescartar={() =>
+              setConfirmando({
+                mensaje: mensajeDeDescarte(cambios),
+                tono: 'peligro',
+                alConfirmar: () => {
+                  setBorrador(structuredClone(vigente.items))
+                  setConfirmando(null)
+                },
+              })
+            }
+            alAjustar={(p) => void ajustar(p)}
+          />
+        </div>
+      }
+    >
       <p className="mt-1 text-sm text-tinta-2">
         Versión {vigente.version} · {vigente.vigenteDesde}
         {diasDeLaLista > 30 && (
@@ -91,12 +144,6 @@ export function Precios() {
           que nadie avise.
         </p>
       )}
-
-      <AjusteGeneral
-        items={vigente.items}
-        hayCambiosSinGuardar={hayCambios}
-        alAjustar={(p) => void ajustar(p)}
-      />
 
       {agruparPorCategoria(borrador).map((grupo) => (
         <Seccion key={grupo.clave} titulo={grupo.titulo}>
@@ -118,55 +165,7 @@ export function Precios() {
 
       <Historial versiones={versiones} />
       <Acabados acabados={acabados} items={borrador} />
-      <Respaldo alRestaurar={() => revalidador.revalidate()} />
-
-      {/* Espacio para que la barra fija no tape el final. */}
-      {hayCambios && <div className="h-24" />}
-
-      {hayCambios && (
-        <div
-          className="fixed inset-x-0 bottom-0 border-t border-linea bg-white px-4 py-3
-                     pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
-        >
-          <div className="flex items-center gap-3">
-            <p className="flex-1 text-sm text-tinta">
-              <strong>{resumenDeCambios(cambios).titulo}</strong>
-              <span className="block text-xs text-tinta-2">
-                {resumenDeCambios(cambios).aclaracion}
-              </span>
-            </p>
-            <Boton onClick={() => setDescartando(true)}>Descartar</Boton>
-            <Boton tono="principal" onClick={() => void guardar()}>
-              Guardar
-            </Boton>
-          </div>
-
-          {descartando && (
-            <div className="mt-2 rounded-xl border-2 border-alerta bg-white p-3">
-              <Confirmacion
-                mensaje={mensajeDeDescarte(cambios)}
-                tono="peligro"
-                alConfirmar={() => {
-                  setBorrador(structuredClone(vigente.items))
-                  setDescartando(false)
-                }}
-                alCancelar={() => setDescartando(false)}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {bloqueo.state === 'blocked' && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-alerta bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <Confirmacion
-            mensaje={mensajeDeSalida(cambios)}
-            tono="peligro"
-            alConfirmar={() => bloqueo.proceed()}
-            alCancelar={() => bloqueo.reset()}
-          />
-        </div>
-      )}
+      <Respaldo alPedirConfirmacion={setConfirmando} alRestaurar={() => revalidador.revalidate()} />
     </Marco>
   )
 }
