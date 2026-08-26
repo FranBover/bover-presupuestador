@@ -4,7 +4,7 @@ import { ABIERTO, PARAM_HISTORIAL } from '../../rutas/rutas'
 import { Hoja } from '../../superpuestas/Hoja'
 import type { ListaPreciosGuardada } from '../../datos/tipos.ts'
 import { agruparPorCategoria, cambiosEntre, formatearPesos } from './logica.ts'
-import { contar, resumenDeVersion } from './textos.ts'
+import { resumenDeVersion, textoDeEnlaceAHistorial } from './textos.ts'
 import { Seccion, Tarjeta } from './piezas.tsx'
 
 /**
@@ -38,7 +38,7 @@ export function EnlaceAHistorial({ versiones }: { versiones: number }) {
           className="flex w-full items-center gap-3 px-3 py-3 text-left"
         >
           <span className="min-w-0 flex-1 text-sm text-tinta">
-            Ver las {contar(versiones, 'versión', 'versiones')} de la lista
+            {textoDeEnlaceAHistorial(versiones)}
           </span>
           <span aria-hidden className="text-tinta-3">
             ›

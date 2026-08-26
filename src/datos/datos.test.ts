@@ -40,9 +40,10 @@ import {
 import { usePresupuestoEnCurso } from '../estado/presupuestoEnCurso.ts'
 import { abrirPresupuestoDesdeLaBase } from '../estado/abrirPresupuesto.ts'
 import { contiene, normalizar } from './texto.ts'
+import { origenAMano } from '../pantallas/precios/textos.ts'
 import { cotizarMueble, cuerpoVacio, piezasDeMueble, validarMueble } from '../motor/motor.ts'
 import { sembrar } from './semillas.ts'
-import { LISTA_CUADERNO } from '../motor/motor.ts'
+import { LISTA_CUADERNO, pendientes } from '../motor/motor.ts'
 
 let db: BaseBover
 let n = 0
@@ -1114,5 +1115,57 @@ describe('buscador por nombre de cliente', () => {
     expect(contiene('Milla Norma', 'NORMA')).toBe(true)
     expect(contiene('José Peña', 'pena')).toBe(true)
     expect(contiene('Milla Norma', 'zzz')).toBe(false)
+  })
+})
+
+describe('la confianza de un precio', () => {
+  beforeEach(async () => {
+    await sembrar(db)
+  })
+
+  test('el ajuste general NO toca la confianza: subir un inferido lo deja inferido', async () => {
+    const antes = await listaVigente(db)
+    await ajustarPorcentaje(db, 15)
+    const despues = await listaVigente(db)
+
+    for (const [codigo, item] of Object.entries(antes?.items ?? {})) {
+      expect(despues?.items[codigo].confianza).toBe(item.confianza)
+    }
+    // Los que importan, uno por uno.
+    expect(despues?.items.placa_blanca.confianza).toBe('inferido')
+    expect(despues?.items.manija.confianza).toBe('confirmado')
+    expect(despues?.items.zocalo.confianza).toBe('pendiente')
+  })
+
+  test('el ajuste tampoco toca el origen', async () => {
+    const antes = await listaVigente(db)
+    await ajustarPorcentaje(db, 15)
+    const despues = await listaVigente(db)
+    expect(despues?.items.placa_blanca.origen).toBe(antes?.items.placa_blanca.origen)
+  })
+
+  test('un precio escrito a mano se guarda como confirmado, con su origen nuevo', async () => {
+    const v1 = await listaVigente(db)
+    if (!v1) throw new Error('sin lista')
+
+    // Lo que hace la pantalla al editar: precio, fecha, confianza y origen.
+    const editados = structuredClone(v1.items)
+    editados.zocalo = {
+      ...editados.zocalo,
+      precio: 8000,
+      actualizadoEn: '2026-08-26',
+      confianza: 'confirmado',
+      origen: origenAMano('2026-08-26'),
+    }
+    await guardarVersion(db, editados, 'Edicion a mano · 1 precio')
+
+    const vigente = await listaVigente(db)
+    expect(vigente?.items.zocalo).toMatchObject({
+      precio: 8000,
+      confianza: 'confirmado',
+      origen: 'Cargado a mano el 2026-08-26',
+    })
+    // Y deja de contar como pendiente y como sin cargar.
+    expect(pendientes({ id: 'x', vigenteDesde: 'x', items: vigente?.items ?? {} }).length).toBe(10)
   })
 })

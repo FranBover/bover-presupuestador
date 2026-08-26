@@ -2,6 +2,7 @@ import type { Confianza, ItemPrecio } from '../../motor/motor.ts'
 import type { Respaldo } from '../../datos/respaldo.ts'
 import {
   diasEntre,
+  DIAS_PARA_VENCER,
   estadoDelItem,
   formatearPesos,
   formatearPorcentaje,
@@ -57,7 +58,10 @@ const SELLO: Record<Confianza, string> = {
 }
 
 const EXPLICACION: Record<Confianza, string> = {
-  confirmado: 'Este precio aparece repetido en dos bloques del cuaderno, así que es firme.',
+  // No nombra una fuente concreta a proposito: un item confirmado puede venir
+  // del cuaderno o de que Fernando lo escribio a mano, y el origen que se
+  // muestra justo abajo ya dice cual de las dos.
+  confirmado: 'Este precio está confirmado y el cálculo lo usa con confianza.',
   inferido: 'Este precio se dedujo de una sola cuenta del cuaderno. Puede estar mal.',
   pendiente: 'Este precio todavía no está confirmado, pero el cálculo lo usa igual.',
 }
@@ -81,6 +85,16 @@ export function textoDeEstado(item: ItemPrecio, hoy: string): TextoDeEstado {
     confianza: SELLO[item.confianza],
     explicacionConfianza: EXPLICACION[item.confianza],
   }
+}
+
+/**
+ * El origen que queda cuando Fernando escribe un precio a mano.
+ *
+ * Reemplaza al del cuaderno, que dejaria de ser cierto: el numero ya no sale de
+ * esa cuenta.
+ */
+export function origenAMano(fecha: string): string {
+  return `Cargado a mano el ${fecha}`
 }
 
 /** De dónde salió el número. Es lo que permite decidir si estaba bien o mal. */
@@ -172,6 +186,45 @@ export function mensajeDeRestauracion(respaldo: Respaldo): Mensaje {
 export function enumerar(partes: string[]): string {
   if (partes.length <= 1) return partes[0] ?? ''
   return `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Avisos de la pantalla
+//
+// Estos cuatro estaban armados dentro de los componentes y los cuatro fallaban
+// en singular: "1 items sin precio cargado", "hace 1 dias", "1 de 4 apuntan",
+// "Ver las 1 version". La regla de DECISIONES-TECNICAS 0 estaba escrita y no
+// aplicada en toda la pantalla.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function avisoDeSinCargar(cuantos: number): { titulo: string; explicacion: string } | null {
+  if (cuantos === 0) return null
+  return {
+    titulo: `${contar(cuantos, 'ítem', 'ítems')} sin precio cargado.`,
+    explicacion:
+      cuantos === 1
+        ? 'No es que esté desactualizado: nunca tuvo precio. Un mueble que lo use se va a cotizar de menos sin que nadie avise.'
+        : 'No es que estén desactualizados: nunca tuvieron precio. Un mueble que los use se va a cotizar de menos sin que nadie avise.',
+  }
+}
+
+/** La antigüedad de la lista entera. Devuelve null si todavía no está vieja. */
+export function antiguedadDeLaLista(dias: number): string | null {
+  if (dias <= DIAS_PARA_VENCER) return null
+  return `hace ${contar(dias, 'día', 'días')}`
+}
+
+/** El renglón que abre la hoja del historial. */
+export function textoDeEnlaceAHistorial(versiones: number): string {
+  return versiones === 1
+    ? 'Ver la única versión de la lista'
+    : `Ver las ${versiones} versiones de la lista`
+}
+
+/** Cuántos acabados apuntan a una gama que es suposición nuestra. */
+export function avisoDeGamasSupuestas(supuestos: number, total: number): string | null {
+  if (supuestos === 0) return null
+  return `${supuestos} de ${total} ${supuestos === 1 ? 'apunta' : 'apuntan'} a una gama de precio que es una suposición nuestra. Falta que digas a qué gama pertenece cada acabado.`
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

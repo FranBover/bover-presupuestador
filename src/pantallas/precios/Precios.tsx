@@ -11,7 +11,14 @@ import { EnlaceAHistorial, HojaDeHistorial } from './Historial.tsx'
 import { ItemDePrecio } from './ItemDePrecio.tsx'
 import { Respaldo } from './Respaldo.tsx'
 import { agruparPorCategoria, cambiosEntre, diasEntre, hoyISO } from './logica.ts'
-import { mensajeDeDescarte, mensajeDeSalida, notaDeEdicion } from './textos.ts'
+import {
+  antiguedadDeLaLista,
+  avisoDeSinCargar,
+  mensajeDeDescarte,
+  mensajeDeSalida,
+  notaDeEdicion,
+  origenAMano,
+} from './textos.ts'
 import { Seccion, Tarjeta } from './piezas.tsx'
 
 /**
@@ -67,7 +74,19 @@ export function Precios() {
   const ponerPrecio = (codigo: string, precio: number) => {
     setBorrador((antes) => ({
       ...antes,
-      [codigo]: { ...antes[codigo], precio, actualizadoEn: hoy },
+      [codigo]: {
+        ...antes[codigo],
+        precio,
+        actualizadoEn: hoy,
+        // Un precio escrito a mano pasa a confirmado: no hay fuente mas
+        // confiable que Fernando. Si no cambiara, despues de actualizar los
+        // trece precios la pantalla le seguiria mostrando la mitad como dudosos
+        // y los sellos se volverian ruido. Ver DECISIONES-TECNICAS 7.
+        confianza: 'confirmado',
+        // El origen del cuaderno dejaria de ser cierto: el numero ya no sale de
+        // esa cuenta.
+        origen: origenAMano(hoy),
+      },
     }))
   }
 
@@ -95,8 +114,8 @@ export function Precios() {
     else setConfirmando(null)
   }
 
-  const diasDeLaLista = diasEntre(vigente.vigenteDesde, hoy)
-  const sinCargar = Object.values(borrador).filter((i) => i.precio === 0)
+  const antiguedad = antiguedadDeLaLista(diasEntre(vigente.vigenteDesde, hoy))
+  const aviso = avisoDeSinCargar(Object.values(borrador).filter((i) => i.precio === 0).length)
 
   return (
     <Marco
@@ -132,16 +151,12 @@ export function Precios() {
     >
       <p className="mt-1 text-sm text-tinta-2">
         Versión {vigente.version} · {vigente.vigenteDesde}
-        {diasDeLaLista > 30 && (
-          <span className="font-semibold text-alerta"> · hace {diasDeLaLista} días</span>
-        )}
+        {antiguedad && <span className="font-semibold text-alerta"> · {antiguedad}</span>}
       </p>
 
-      {sinCargar.length > 0 && (
+      {aviso && (
         <p className="mt-2 rounded-lg border border-alerta bg-alerta/5 px-3 py-2 text-sm text-alerta">
-          <strong>{sinCargar.length} ítems sin precio cargado.</strong> No es que estén
-          desactualizados: nunca tuvieron precio. Un mueble que los use se va a cotizar de menos sin
-          que nadie avise.
+          <strong>{aviso.titulo}</strong> {aviso.explicacion}
         </p>
       )}
 

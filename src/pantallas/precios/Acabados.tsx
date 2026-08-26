@@ -1,7 +1,7 @@
 import type { ItemPrecio } from '../../motor/motor.ts'
 import type { Acabado } from '../../datos/tipos.ts'
 import { formatearPesos } from './logica.ts'
-import { explicacionDeGama } from './textos.ts'
+import { avisoDeGamasSupuestas, explicacionDeGama } from './textos.ts'
 
 const SELLO_GAMA = {
   confirmado: 'Gama confirmada',
@@ -22,16 +22,14 @@ export function Acabados({
   acabados: Acabado[]
   items: Record<string, ItemPrecio>
 }) {
-  const conSuposicion = acabados.filter((a) => a.confianzaPrecio !== 'confirmado').length
+  const avisoDeGamas = avisoDeGamasSupuestas(
+    acabados.filter((a) => a.confianzaPrecio !== 'confirmado').length,
+    acabados.length,
+  )
 
   return (
     <Seccion titulo="Acabados">
-      {conSuposicion > 0 && (
-        <p className="mb-2 text-xs text-alerta">
-          {conSuposicion} de {acabados.length} apuntan a una gama de precio que es una suposición
-          nuestra. Falta que Fernando diga a qué gama pertenece cada acabado.
-        </p>
-      )}
+      {avisoDeGamas && <p className="mb-2 text-xs text-alerta">{avisoDeGamas}</p>}
 
       <Tarjeta>
         <ul>

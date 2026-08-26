@@ -79,6 +79,10 @@ export async function ajustarPorcentaje(
             // Precios en pesos y sin decimales, como pide CLAUDE.md. Entero y
             // nada mas: no se redondea a la centena, que seria un criterio
             // inventado. Si Fernando los quiere mas redondos, los edita.
+            //
+            // La confianza NO se toca, y es a proposito: subirle 15 % a un
+            // numero inferido lo deja inferido. Solo escribir un precio a mano
+            // lo vuelve confirmado, que es la regla de DECISIONES-TECNICAS 7.
             precio: Math.round(item.precio * (1 + porcentaje / 100)),
             actualizadoEn: fecha,
           }

@@ -3,7 +3,12 @@ import { LISTA_CUADERNO, type ItemPrecio } from '../../motor/motor.ts'
 import type { Respaldo } from '../../datos/respaldo.ts'
 import { cambiosEntre, resumirAjuste, type CambioDePrecio } from './logica.ts'
 import {
+  antiguedadDeLaLista,
+  avisoDeGamasSupuestas,
+  avisoDeSinCargar,
   contar,
+  origenAMano,
+  textoDeEnlaceAHistorial,
   explicacionDeGama,
   mensajeDeAjuste,
   mensajeDeDescarte,
@@ -78,8 +83,7 @@ describe('estado de un ítem, texto entero', () => {
   test('el sello y su explicación', () => {
     expect(textoDeEstado(item(1, HOY, { confianza: 'confirmado' }), HOY)).toMatchObject({
       confianza: 'Confirmado',
-      explicacionConfianza:
-        'Este precio aparece repetido en dos bloques del cuaderno, así que es firme.',
+      explicacionConfianza: 'Este precio está confirmado y el cálculo lo usa con confianza.',
     })
     expect(textoDeEstado(item(1, HOY, { confianza: 'inferido' }), HOY).confianza).toBe('Inferido')
     expect(textoDeEstado(item(1, HOY, { confianza: 'pendiente' }), HOY).confianza).toBe(
@@ -256,5 +260,99 @@ describe('la gama de precio de un acabado', () => {
     expect(explicacionDeGama('confirmado', 'Placa MDF blanca 18mm 183x275')).toBe(
       'Este acabado se cobra como Placa MDF blanca 18mm 183x275, y eso está confirmado.',
     )
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El caso borde de la cantidad 1, en TODA frase que lleve una cantidad.
+//
+// El defecto que quedaba era justo este: la funcion pura existia para la
+// antiguedad, pero cuatro frases mas seguian armadas dentro de los componentes
+// y las cuatro fallaban en singular.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('cantidad 1, una por una', () => {
+  test('aviso de items sin precio cargado', () => {
+    expect(avisoDeSinCargar(1)).toStrictEqual({
+      titulo: '1 ítem sin precio cargado.',
+      explicacion:
+        'No es que esté desactualizado: nunca tuvo precio. Un mueble que lo use se va a cotizar de menos sin que nadie avise.',
+    })
+    expect(avisoDeSinCargar(2)).toStrictEqual({
+      titulo: '2 ítems sin precio cargado.',
+      explicacion:
+        'No es que estén desactualizados: nunca tuvieron precio. Un mueble que los use se va a cotizar de menos sin que nadie avise.',
+    })
+    // Sin ninguno, no hay aviso.
+    expect(avisoDeSinCargar(0)).toBe(null)
+  })
+
+  test('antigüedad de la lista entera', () => {
+    // Hasta los 30 días no se avisa.
+    expect(antiguedadDeLaLista(30)).toBe(null)
+    expect(antiguedadDeLaLista(31)).toBe('hace 31 días')
+    // El singular no puede darse hoy porque el corte son 30 días, pero la
+    // función tiene que estar bien igual: mañana el corte puede ser otro.
+    expect(antiguedadDeLaLista(1)).toBe(null)
+  })
+
+  test('el renglón que abre el historial', () => {
+    // "Ver las 1 versión" era lo que salía.
+    expect(textoDeEnlaceAHistorial(1)).toBe('Ver la única versión de la lista')
+    expect(textoDeEnlaceAHistorial(2)).toBe('Ver las 2 versiones de la lista')
+    expect(textoDeEnlaceAHistorial(13)).toBe('Ver las 13 versiones de la lista')
+  })
+
+  test('aviso de gamas supuestas', () => {
+    // "1 de 4 apuntan" era lo que salía.
+    expect(avisoDeGamasSupuestas(1, 4)).toBe(
+      '1 de 4 apunta a una gama de precio que es una suposición nuestra. Falta que digas a qué gama pertenece cada acabado.',
+    )
+    expect(avisoDeGamasSupuestas(3, 4)).toBe(
+      '3 de 4 apuntan a una gama de precio que es una suposición nuestra. Falta que digas a qué gama pertenece cada acabado.',
+    )
+    // Sin ninguna suposición, no hay aviso.
+    expect(avisoDeGamasSupuestas(0, 4)).toBe(null)
+  })
+
+  test('la antigüedad de un ítem, con 0, 1 y 2 días', () => {
+    expect(textoDeEstado(item(93000, HOY), HOY).antiguedad).toBe('Actualizado hoy')
+    expect(textoDeEstado(item(93000, '2026-08-25'), HOY).antiguedad).toBe('Actualizado hace 1 día')
+    expect(textoDeEstado(item(93000, '2026-08-24'), HOY).antiguedad).toBe('Actualizado hace 2 días')
+    // Y del otro lado del corte.
+    expect(textoDeEstado(item(93000, '2025-06-01'), HOY).antiguedad).toBe(
+      'Desactualizado · 451 días',
+    )
+  })
+
+  test('las demás frases con cantidad, en 1', () => {
+    expect(mensajeDeDescarte([cambio('a', 1, 2)]).pregunta).toBe('¿Descartar 1 cambio?')
+    expect(mensajeDeSalida([cambio('a', 1, 2)]).detalle[0]).toBe(
+      'Si salís ahora se pierde 1 cambio.',
+    )
+    expect(resumenDeCambios([cambio('a', 1, 2)]).titulo).toBe('1 precio cambiado')
+    expect(resumenDeCambios([cambio('a', 1, 2)]).aclaracion).toBe('Todavía no se guardó')
+    expect(notaDeEdicion(1)).toBe('Edición a mano · 1 precio')
+    expect(resumenDeVersion('2026-08-26', false, 1)).toBe('2026-08-26 · 1 ítem cambió')
+    expect(mensajeDeAjuste(resumirAjuste({ a: item(100), b: item(0) }, 10)).pregunta).toBe(
+      '¿Ajustar 1 precio +10 %?',
+    )
+  })
+})
+
+describe('un precio escrito a mano', () => {
+  test('el origen dice que lo cargó él, con la fecha', () => {
+    expect(origenAMano('2026-08-26')).toBe('Cargado a mano el 2026-08-26')
+  })
+
+  test('la explicación de confirmado no afirma una fuente concreta', () => {
+    // Un item confirmado puede venir del cuaderno o de la mano de Fernando: la
+    // explicacion no puede decir "aparece repetido en dos bloques del cuaderno"
+    // de algo que el acaba de escribir. El origen de abajo dice cual es.
+    const t = textoDeEstado(item(1, HOY, { confianza: 'confirmado' }), HOY)
+    expect(t.explicacionConfianza).toBe(
+      'Este precio está confirmado y el cálculo lo usa con confianza.',
+    )
+    expect(t.explicacionConfianza).not.toContain('cuaderno')
   })
 })

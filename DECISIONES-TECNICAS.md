@@ -532,6 +532,28 @@ Lo que **sí** se lleva tal cual de la 2.4 es el patrón del punto 1: la barra
 medida con `ResizeObserver` y el manejo del teclado de §3. Eso es independiente
 de qué lleve la barra adentro.
 
+### Un precio escrito a mano pasa a `confirmado`
+
+**Fernando es la fuente más confiable que hay.** Si escribe un precio, ese precio
+queda `confirmado` y su `origen` pasa a ser `Cargado a mano el <fecha>` — el del
+cuaderno dejaría de ser cierto, porque el número ya no sale de esa cuenta.
+
+**El ajuste +X % conserva la confianza que tenía.** Subirle 15 % a un número
+inferido lo deja inferido: el ajuste no aporta información sobre el dato, solo lo
+escala. Tampoco toca el `origen`.
+
+**Por qué importa.** Sin esta regla, después de que actualice los trece precios
+la pantalla le seguiría mostrando ocho como "Inferido" y tres como "A confirmar",
+sobre datos que acaba de escribir él. Los sellos se vuelven ruido, y un sello que
+siempre está encendido no avisa de nada. Es el mismo problema que el zócalo con
+precio cargado diciendo "A confirmar".
+
+Consecuencia en el texto: la explicación de `confirmado` **no puede nombrar una
+fuente concreta**. Antes decía *"aparece repetido en dos bloques del cuaderno"*,
+que es falso de algo que Fernando acaba de tipear. Ahora dice *"Este precio está
+confirmado y el cálculo lo usa con confianza"*, y el `origen` que se muestra justo
+abajo dice cuál de las dos fuentes es.
+
 ### Si el campo del porcentaje queda tapado por el teclado, se muda a una hoja
 
 Está decidido de antemano para no improvisar sobre el resultado de la prueba en
