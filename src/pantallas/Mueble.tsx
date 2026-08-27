@@ -6,7 +6,7 @@ export function Mueble() {
   return (
     <Marco titulo="Mueble">
       <p className="mt-1 text-sm text-tinta-2">
-        presupuesto: {idPresupuesto} · mueble: {idMueble}
+        presupuesto: {idPresupuesto} · mueble: {idMueble ?? 'nuevo'}
       </p>
     </Marco>
   )

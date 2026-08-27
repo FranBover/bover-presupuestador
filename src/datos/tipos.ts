@@ -56,15 +56,33 @@ export function estaCongelado(estado: EstadoPresupuesto): boolean {
   return ESTADOS_CONGELADOS.includes(estado)
 }
 
+/** Un requisito que el presupuesto todavia no cumple. */
+export type Requisito = 'cliente' | 'muebles'
+
+export interface Falta {
+  requisito: Requisito
+  /** Como se lo nombra adentro de una frase: "no se puede sin el cliente". */
+  texto: string
+}
+
 /**
  * Que le falta al presupuesto para poder dejar de ser borrador.
  *
  * Pura y en plural: si manana aparece otro requisito, entra aca y la interfaz
  * no cambia. Vacio significa que puede emitirse.
+ *
+ * El ORDEN importa y no es alfabetico: es el del flujo de ESPECIFICACION 6,
+ * cliente y despues muebles. Lo primero que falta es adonde hay que llevarlo,
+ * y de eso vive `dondeQuedo` en rutas.ts. La misma funcion dice que falta y
+ * adonde seguir; si se ordenara distinto, tocar una fila llevaria a una
+ * pantalla que todavia no puede completarse.
  */
-export function faltaParaEmitir(presupuesto: Presupuesto): string[] {
-  const falta: string[] = []
-  if (!presupuesto.clienteId) falta.push('el cliente')
+export function faltaParaEmitir(presupuesto: Presupuesto): Falta[] {
+  const falta: Falta[] = []
+  if (!presupuesto.clienteId) falta.push({ requisito: 'cliente', texto: 'el cliente' })
+  // Un presupuesto sin muebles no es un presupuesto: no tiene que cotizar. El
+  // total sale en cero y emitirlo seria mandarle al cliente una hoja vacia.
+  if (presupuesto.muebles.length === 0) falta.push({ requisito: 'muebles', texto: 'los muebles' })
   return falta
 }
 
@@ -147,6 +165,18 @@ export interface Presupuesto {
    *  Es un campo sin indexar, asi que entro sin migracion: stores() de Dexie
    *  declara indices y no la forma de los objetos. Ver el comentario de db.ts. */
   totalEfectivo: number
+  /** El total que Fernando vio la ultima vez, cuando los precios se movieron
+   *  abajo del presupuesto.
+   *
+   *  Lo escribe `guardarVersion` al recalcular los borradores, y se limpia al
+   *  abrir el presupuesto: para entonces ya lo vio. Mientras esta, la fila de
+   *  la pantalla 1 puede decir de cuanto a cuanto, que es la unica forma de que
+   *  el aviso informe algo.
+   *
+   *  Si los precios se mueven dos veces seguidas sin que lo abra, se conserva
+   *  el PRIMERO: lo que importa es el numero que el vio, no el intermedio que
+   *  nunca existio para el. */
+  totalAnterior?: number
 }
 
 // ESPECIFICACION 4.4. La fila es la lista entera, no un diff contra la

@@ -5,6 +5,7 @@ import {
   NOMBRE_DE_ESTADO,
   nombreEnLaFila,
   PANTALLA_VACIA,
+  preciosMovidos,
   resultadoVacio,
   SIN_CLIENTE,
   totalEnLaFila,
@@ -95,5 +96,26 @@ describe('la pantalla vacía', () => {
     expect(PANTALLA_VACIA.cuerpo).toBe(
       'Seguí dibujando en el cuaderno como siempre. Cargá acá lo mismo y compará: si no te cierra, el cuaderno sigue estando.',
     )
+  })
+})
+
+describe('el aviso de que los precios se movieron', () => {
+  test('dice de cuánto a cuánto, con los dos números formateados', () => {
+    expect(preciosMovidos(208300, 239545)).toBe('Los precios cambiaron · de $208.300 a $239.545')
+  })
+
+  test('también sirve para cuando bajaron', () => {
+    expect(preciosMovidos(239545, 208300)).toBe('Los precios cambiaron · de $239.545 a $208.300')
+  })
+
+  test('sin total anterior no hay nada que decir', () => {
+    expect(preciosMovidos(undefined, 208300)).toBe(null)
+  })
+
+  test('un cambio que no movió el número tampoco es una noticia', () => {
+    // Es el caso del borrador sin muebles: cero antes y cero ahora. Un aviso
+    // que dice "de $0 a $0" es ruido.
+    expect(preciosMovidos(208300, 208300)).toBe(null)
+    expect(preciosMovidos(0, 0)).toBe(null)
   })
 })

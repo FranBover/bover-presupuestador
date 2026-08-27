@@ -27,6 +27,10 @@ const router = createBrowserRouter([
         errorElement: <FalloDeInicio />,
       },
       { path: patrones.cliente, element: <Cliente /> },
+      // La misma pantalla con y sin id: sin id esta creando el mueble, con id
+      // lo esta editando. Un presupuesto sin muebles no tiene ningun id que
+      // poner en la URL y es justo el caso al que hay que poder llegar.
+      { path: patrones.muebleNuevo, element: <Mueble /> },
       { path: patrones.mueble, element: <Mueble /> },
       { path: patrones.cuerpos, element: <Cuerpos /> },
       { path: patrones.terminaciones, element: <Terminaciones /> },

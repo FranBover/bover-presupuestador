@@ -3,11 +3,16 @@
  * si manana cambia el esquema, cambia solamente este archivo.
  */
 
+import { estaCongelado, type EstadoPresupuesto, type Falta } from '../datos/tipos.ts'
+
 const id = (valor: string) => encodeURIComponent(valor)
 
 export const rutas = {
   inicio: () => '/',
   cliente: (idPresupuesto: string) => `/presupuesto/${id(idPresupuesto)}/cliente`,
+  /** El mueble que todavia no existe: la pantalla 3 entrando a crear el
+   *  primero, o el siguiente. Es la misma pantalla, sin id todavia. */
+  muebleNuevo: (idPresupuesto: string) => `/presupuesto/${id(idPresupuesto)}/mueble`,
   mueble: (idPresupuesto: string, idMueble: string) =>
     `/presupuesto/${id(idPresupuesto)}/mueble/${id(idMueble)}`,
   cuerpos: (idPresupuesto: string, idMueble: string) =>
@@ -22,12 +27,45 @@ export const rutas = {
 export const patrones = {
   inicio: '/',
   cliente: '/presupuesto/:idPresupuesto/cliente',
+  muebleNuevo: '/presupuesto/:idPresupuesto/mueble',
   mueble: '/presupuesto/:idPresupuesto/mueble/:idMueble',
   cuerpos: '/presupuesto/:idPresupuesto/mueble/:idMueble/cuerpos',
   terminaciones: '/presupuesto/:idPresupuesto/mueble/:idMueble/terminaciones',
   resumen: '/presupuesto/:idPresupuesto/resumen',
   precios: '/precios',
 } as const
+
+/**
+ * Donde quedo el presupuesto: la primera pantalla que puede completar lo que le
+ * falta.
+ *
+ * Tocar una fila de la pantalla 1 lleva ACA y no al resumen. Un borrador sin
+ * cliente abierto en el resumen es una pantalla vacia y dos toques mas para
+ * volver a donde estaba; lo que Fernando quiere al tocarlo es seguir cargando.
+ *
+ * La regla no se escribe de nuevo: sale de `faltaParaEmitir`, en el orden en
+ * que esa funcion devuelve lo que falta. La misma funcion dice que falta y
+ * adonde llevarlo, asi que no pueden desincronizarse.
+ *
+ * Uno que ya no es borrador va siempre al resumen: no hay nada que completar,
+ * y el resumen es de donde salen el PDF y el modo cliente.
+ */
+export function dondeQuedo(presupuesto: {
+  id: string
+  estado: EstadoPresupuesto
+  falta: Falta[]
+}): string {
+  if (estaCongelado(presupuesto.estado)) return rutas.resumen(presupuesto.id)
+
+  switch (presupuesto.falta[0]?.requisito) {
+    case 'cliente':
+      return rutas.cliente(presupuesto.id)
+    case 'muebles':
+      return rutas.muebleNuevo(presupuesto.id)
+    default:
+      return rutas.resumen(presupuesto.id)
+  }
+}
 
 /**
  * Las dos pantallas superpuestas viajan en el parametro de busqueda y no en

@@ -1,22 +1,19 @@
-import { cotizarMueble, type ListaPrecios } from '../motor/motor.ts'
-import {
-  aMuebleDelMotor,
-  aMueblesDelMotor,
-  codigoRevestidaDe,
-  type AvisoConversion,
-} from './conversion.ts'
+import { aMueblesDelMotor, type AvisoConversion } from './conversion.ts'
 import { nuevoId, type BaseBover } from './db.ts'
 import { listaVigente } from './listasPrecios.ts'
 import { contiene } from './texto.ts'
+import { calcularTotalEfectivo, comoListaDelMotor } from './totales.ts'
 import {
   estaCongelado,
   faltaParaEmitir,
-  type Acabado,
   type Cliente,
   type EstadoPresupuesto,
+  type Falta,
   type ListaPreciosGuardada,
   type Presupuesto,
 } from './tipos.ts'
+
+export { calcularTotalEfectivo } from './totales.ts'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Clientes
@@ -65,37 +62,6 @@ export async function borrarCliente(db: BaseBover, id: string): Promise<void> {
 // ─────────────────────────────────────────────────────────────────────────────
 // Presupuestos
 // ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * El total en efectivo del presupuesto entero.
- *
- * Se cotiza mueble por mueble y se suma, no se juntan todos los materiales en
- * una sola cadena. Tiene que ser asi porque el multiplicador de mano de obra es
- * editable POR MUEBLE (ESPECIFICACION 5.6): con una sola cadena no habria donde
- * aplicar dos multiplicadores distintos.
- */
-export function calcularTotalEfectivo(
-  presupuesto: Presupuesto,
-  lista: ListaPrecios,
-  acabados: Acabado[],
-): { total: number; avisos: AvisoConversion[] } {
-  let total = 0
-  const avisos: AvisoConversion[] = []
-
-  for (const guardado of presupuesto.muebles) {
-    const { mueble, avisos: suyos } = aMuebleDelMotor(guardado, acabados)
-    avisos.push(...suyos)
-    total += cotizarMueble(mueble, lista, {
-      codigoRevestida: codigoRevestidaDe(guardado, acabados),
-    }).efectivo
-  }
-
-  return { total: Math.round(total), avisos }
-}
-
-function comoListaDelMotor(fila: ListaPreciosGuardada): ListaPrecios {
-  return { id: fila.id, vigenteDesde: fila.vigenteDesde, items: fila.items }
-}
 
 /** La lista con la que corresponde calcular este presupuesto. */
 async function listaAUsar(
@@ -153,7 +119,7 @@ export async function guardarPresupuesto(
   // no hay a quien emitirle. La regla vive en tipos.ts y no se escribe de nuevo.
   const falta = faltaParaEmitir(presupuesto)
   if (presupuesto.estado !== 'borrador' && falta.length > 0) {
-    throw new Error(`No se puede pasar de borrador sin ${falta.join(' ni ')}.`)
+    throw new Error(`No se puede pasar de borrador sin ${falta.map((f) => f.texto).join(' ni ')}.`)
   }
 
   const [lista, acabados] = await Promise.all([listaAUsar(db, presupuesto), db.acabados.toArray()])
@@ -183,6 +149,31 @@ export async function borrarPresupuesto(db: BaseBover, id: string): Promise<void
   await db.presupuestos.delete(id)
 }
 
+/**
+ * Tira los borradores que no tienen nada adentro: sin cliente Y sin muebles.
+ *
+ * Aparecen solos. El boton de la pantalla 1 crea el presupuesto de verdad antes
+ * de navegar a la pantalla de cliente, asi que cada vez que Fernando lo toca y
+ * se vuelve —o lo interrumpe el cliente, que es el caso normal— queda una fila
+ * "Falta el cliente · Sin muebles" que no contiene ni un dato. Con tres o cuatro
+ * la lista deja de ser la lista de sus presupuestos.
+ *
+ * Borrarlos no pierde nada, y por eso este es el UNICO borrado automatico del
+ * proyecto: no hay ningun estado del mundo que reconstruir. Un presupuesto de
+ * verdad que no prospero no se borra, se marca `rechazado`; para eso existe el
+ * estado. Mientras eso alcance, no hace falta un borrado explicito en la
+ * interfaz, que en un telefono y al lado de un cliente es un gesto peligroso.
+ *
+ * Devuelve cuantos tiro, que es lo que hace testeable la regla.
+ */
+export async function descartarBorradoresVacios(db: BaseBover): Promise<number> {
+  const borradores = await db.presupuestos.where('estado').equals('borrador').toArray()
+  const vacios = borradores.filter((p) => !p.clienteId && p.muebles.length === 0)
+  if (vacios.length === 0) return 0
+  await db.presupuestos.bulkDelete(vacios.map((p) => p.id))
+  return vacios.length
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // La pantalla 1
 // ─────────────────────────────────────────────────────────────────────────────
@@ -195,6 +186,12 @@ export interface ResumenPresupuesto {
   fecha: string
   estado: EstadoPresupuesto
   totalEfectivo: number
+  /** Que le falta para poder emitirse. Se calcula aca, donde el presupuesto
+   *  entero esta en la mano, porque la fila lo necesita para dos cosas: saber
+   *  adonde llevarlo al tocarla y saber que decir. */
+  falta: Falta[]
+  /** El total de antes, cuando los precios se movieron y todavia no lo abrio. */
+  totalAnterior?: number
 }
 
 async function aResumenes(db: BaseBover, presupuestos: Presupuesto[]) {
@@ -215,6 +212,8 @@ async function aResumenes(db: BaseBover, presupuestos: Presupuesto[]) {
       fecha: p.fecha,
       estado: p.estado,
       totalEfectivo: p.totalEfectivo,
+      falta: faltaParaEmitir(p),
+      totalAnterior: p.totalAnterior,
     }))
 }
 
@@ -264,25 +263,28 @@ export async function buscarPresupuestosPorCliente(
 /**
  * Lo que pasó al abrir un borrador cuyos precios se habían movido.
  *
- * La interfaz lo muestra en el hito 3. Acá solo tiene que quedar disponible.
+ * Son los dos números y nada más: de cuánto a cuánto. Los identificadores de
+ * las dos listas estaban acá y se sacaron, porque nadie los mostraba y desde
+ * que el recálculo pasa al guardar la versión —y no al abrir— la lista anterior
+ * ya no se puede nombrar sin guardar un campo más para eso solo.
  */
 export interface AvisoRecalculo {
   presupuestoId: string
-  listaAnterior: string
-  listaNueva: string
   totalAnterior: number
   totalNuevo: number
 }
 
 /**
- * Abre un presupuesto, recalculándolo si hace falta.
+ * Abre un presupuesto y avisa si los precios se movieron abajo de él.
  *
- * Un borrador se recalcula con la lista vigente y se queda con ella. La
- * decisión está tomada: un borrador no es una promesa, y cotizar por debajo del
- * costo es peor que un número que se mueve.
+ * El recálculo en sí ya pasó: lo hace `guardarVersion` sobre todos los
+ * borradores en el momento en que se guarda la versión nueva, y deja escrito el
+ * total de antes en `totalAnterior`. Acá se lo lee, se avisa, y se lo limpia:
+ * Fernando ya lo vio, y si vuelve a la lista el aviso no tiene que seguir ahí.
  *
- * La condición con la que se tomó esa decisión era que se avise, así que cuando
- * el recálculo pasa se devuelve el aviso con el total anterior y el nuevo.
+ * Queda además la red de seguridad: si por lo que sea el borrador se quedó con
+ * una lista vieja, se recalcula acá. Un borrador no es una promesa, y cotizar
+ * por debajo del costo es peor que un número que se mueve.
  *
  * Un presupuesto que ya no es borrador no se recalcula ni se toca.
  */
@@ -306,25 +308,35 @@ export async function abrirPresupuesto(
   // vive en tipos.ts y no se escribe de nuevo aca.
   if (estaCongelado(presupuesto.estado)) return { presupuesto, avisos }
 
+  let actual = presupuesto
+  let totalAnterior = presupuesto.totalAnterior
+
+  // La red de seguridad. Con guardarVersion recalculando, esto no deberia
+  // dispararse nunca; si se dispara es que un borrador quedo atras, y abrirlo
+  // con precios viejos seria el error que esto existe para evitar.
   const vigente = await listaVigente(db)
-  if (!vigente || presupuesto.listaPreciosId === vigente.id) {
-    return { presupuesto, avisos }
+  if (vigente && presupuesto.listaPreciosId !== vigente.id) {
+    totalAnterior ??= presupuesto.totalEfectivo
+    actual = (await guardarPresupuesto(db, presupuesto)).presupuesto
   }
 
-  const listaAnterior = presupuesto.listaPreciosId
-  const totalAnterior = presupuesto.totalEfectivo
+  if (totalAnterior === undefined) return { presupuesto: actual, avisos }
 
-  const { presupuesto: recalculado } = await guardarPresupuesto(db, presupuesto)
+  // Se limpia al abrirlo: el aviso es para la vez que lo abre, no para siempre.
+  const limpio: Presupuesto = { ...actual }
+  delete limpio.totalAnterior
+  await db.presupuestos.put(limpio)
+
+  // Un recalculo que no movio el numero no es una noticia.
+  if (totalAnterior === limpio.totalEfectivo) return { presupuesto: limpio, avisos }
 
   return {
-    presupuesto: recalculado,
+    presupuesto: limpio,
     avisos,
     aviso: {
-      presupuestoId: recalculado.id,
-      listaAnterior,
-      listaNueva: recalculado.listaPreciosId,
+      presupuestoId: limpio.id,
       totalAnterior,
-      totalNuevo: recalculado.totalEfectivo,
+      totalNuevo: limpio.totalEfectivo,
     },
   }
 }

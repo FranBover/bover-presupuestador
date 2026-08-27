@@ -351,17 +351,34 @@ describe('precios desactualizados', () => {
     expect(await precioDesactualizado(db, p)).toBe(false)
   })
 
-  test('un borrador con una lista vieja si lo esta', async () => {
+  test('un borrador que quedo con una lista vieja si lo esta', async () => {
     const v1 = await listaVigente(db)
     if (!v1) throw new Error('sin lista')
+
+    // La version nueva primero, y recien despues el borrador apuntando a la
+    // vieja: es la unica forma de que uno quede atras, porque guardar la
+    // version recalcula los que ya estaban.
+    await ajustarPorcentaje(db, 15)
     const p = presupuesto(v1.id)
     await db.presupuestos.add(p)
-
-    await ajustarPorcentaje(db, 15)
 
     expect(await precioDesactualizado(db, p)).toBe(true)
     const pendientes = await borradoresDesactualizados(db)
     expect(pendientes.map((x) => x.id)).toStrictEqual([p.id])
+  })
+
+  test('guardar una version nueva no deja ningun borrador atras', async () => {
+    const v1 = await listaVigente(db)
+    if (!v1) throw new Error('sin lista')
+    await db.presupuestos.add(presupuesto(v1.id))
+    await db.presupuestos.add(presupuesto(v1.id))
+
+    await ajustarPorcentaje(db, 15)
+
+    expect(await borradoresDesactualizados(db)).toStrictEqual([])
+    const nueva = await listaVigente(db)
+    const leidos = await db.presupuestos.toArray()
+    expect(leidos.map((p) => p.listaPreciosId)).toStrictEqual([nueva?.id, nueva?.id])
   })
 
   test('un presupuesto emitido conserva su lista aunque haya versiones nuevas', async () => {
@@ -910,34 +927,69 @@ describe('abrir un presupuesto y la lista de precios', () => {
     expect(abierto?.presupuesto.totalEfectivo).toBe(p.totalEfectivo)
   })
 
-  test('un borrador con la lista vieja se recalcula y deja el aviso con los dos totales', async () => {
+  test('el borrador se recalcula al guardar la version, sin que nadie lo abra', async () => {
     const p = await borradorConMueble()
-    const listaVieja = p.listaPreciosId
     const totalViejo = p.totalEfectivo
     expect(totalViejo).toBeGreaterThan(0)
 
     await ajustarPorcentaje(db, 15)
     const nueva = await listaVigente(db)
 
+    // Sin abrirlo: ya esta escrito.
+    const recalculado = await obtenerPresupuesto(db, p.id)
+    expect(recalculado?.listaPreciosId).toBe(nueva?.id)
+    expect(recalculado?.totalEfectivo).toBeGreaterThan(totalViejo)
+    // Y con el numero que Fernando vio la ultima vez al lado, que es lo que
+    // deja a la fila decir de cuanto a cuanto.
+    expect(recalculado?.totalAnterior).toBe(totalViejo)
+  })
+
+  test('dos actualizaciones seguidas conservan el total que Fernando vio', async () => {
+    const p = await borradorConMueble()
+    const totalViejo = p.totalEfectivo
+
+    await ajustarPorcentaje(db, 15)
+    await ajustarPorcentaje(db, 10)
+
+    // El intermedio no existio para el: el anterior sigue siendo el primero.
+    const recalculado = await obtenerPresupuesto(db, p.id)
+    expect(recalculado?.totalAnterior).toBe(totalViejo)
+  })
+
+  test('abrirlo trae el aviso con los dos totales y limpia el anterior', async () => {
+    const p = await borradorConMueble()
+    const totalViejo = p.totalEfectivo
+    await ajustarPorcentaje(db, 15)
+
     const abierto = await abrirPresupuesto(db, p.id)
 
-    // Se recalculo con la vigente y se quedo con ella.
-    expect(abierto?.presupuesto.listaPreciosId).toBe(nueva?.id)
-    expect(abierto?.presupuesto.totalEfectivo).toBeGreaterThan(totalViejo)
-
-    // Y el aviso trae los dos totales.
-    expect(abierto?.aviso).toMatchObject({
-      presupuestoId: p.id,
-      listaAnterior: listaVieja,
-      listaNueva: nueva?.id,
-      totalAnterior: totalViejo,
-    })
+    expect(abierto?.aviso).toMatchObject({ presupuestoId: p.id, totalAnterior: totalViejo })
     expect(abierto?.aviso?.totalNuevo).toBe(abierto?.presupuesto.totalEfectivo)
 
-    // Quedo escrito, no solo devuelto.
-    const releido = await obtenerPresupuesto(db, p.id)
-    expect(releido?.listaPreciosId).toBe(nueva?.id)
-    expect(releido?.totalEfectivo).toBe(abierto?.aviso?.totalNuevo)
+    // Se limpio, y no solo en lo devuelto: abrirlo otra vez ya no avisa nada.
+    expect(abierto?.presupuesto.totalAnterior).toBe(undefined)
+    expect((await obtenerPresupuesto(db, p.id))?.totalAnterior).toBe(undefined)
+    expect((await abrirPresupuesto(db, p.id))?.aviso).toBe(undefined)
+  })
+
+  test('un borrador que quedo atras se recalcula al abrirlo, como red de seguridad', async () => {
+    const p = await borradorConMueble()
+    const totalViejo = p.totalEfectivo
+
+    // Se mueve la lista por abajo, sin pasar por guardarVersion: es el
+    // presupuesto que el recalculo por lo que sea no agarro.
+    await ajustarPorcentaje(db, 15)
+    await db.presupuestos.update(p.id, {
+      listaPreciosId: p.listaPreciosId,
+      totalEfectivo: totalViejo,
+      totalAnterior: undefined,
+    })
+
+    const abierto = await abrirPresupuesto(db, p.id)
+    const nueva = await listaVigente(db)
+    expect(abierto?.presupuesto.listaPreciosId).toBe(nueva?.id)
+    expect(abierto?.aviso?.totalAnterior).toBe(totalViejo)
+    expect(abierto?.aviso?.totalNuevo).toBeGreaterThan(totalViejo)
   })
 
   test('el recalculo sube el total en la misma proporcion que el ajuste', async () => {
@@ -1203,18 +1255,42 @@ describe('un presupuesto puede no tener cliente todavia', () => {
     expect((await obtenerPresupuesto(db, p.id))?.estado).toBe('borrador')
   })
 
-  test('con cliente si se puede emitir', async () => {
+  test('tampoco se puede emitir sin muebles', async () => {
     const cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
     const p = await crearPresupuesto(db, cliente.id)
-    const { presupuesto } = await guardarPresupuesto(db, { ...p, estado: 'enviado' })
+    await expect(guardarPresupuesto(db, { ...p, estado: 'enviado' })).rejects.toThrow(
+      /sin los muebles/,
+    )
+  })
+
+  test('con cliente y con muebles si se puede emitir', async () => {
+    const cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+    const p = await crearPresupuesto(db, cliente.id)
+    const { presupuesto } = await guardarPresupuesto(db, {
+      ...(await conMueble(p)),
+      estado: 'enviado',
+    })
     expect(presupuesto.estado).toBe('enviado')
   })
 
-  test('faltaParaEmitir dice que falta, y nada cuando no falta', async () => {
+  test('faltaParaEmitir dice que falta, en el orden del flujo, y nada cuando no falta', async () => {
     const p = await crearPresupuesto(db)
-    expect(faltaParaEmitir(p)).toStrictEqual(['el cliente'])
-    expect(faltaParaEmitir({ ...p, clienteId: 'c1' })).toStrictEqual([])
+    // Primero el cliente y despues los muebles: ese orden es el que decide
+    // adonde lleva tocar la fila de la pantalla 1.
+    expect(faltaParaEmitir(p).map((f) => f.requisito)).toStrictEqual(['cliente', 'muebles'])
+    expect(faltaParaEmitir(p).map((f) => f.texto)).toStrictEqual(['el cliente', 'los muebles'])
+
+    const conCliente = { ...p, clienteId: 'c1' }
+    expect(faltaParaEmitir(conCliente).map((f) => f.requisito)).toStrictEqual(['muebles'])
+    expect(faltaParaEmitir(await conMueble(conCliente))).toStrictEqual([])
   })
+
+  /** El mismo presupuesto, con un mueble adentro. */
+  async function conMueble(p: Presupuesto): Promise<Presupuesto> {
+    const acabados = await db.acabados.toArray()
+    const blanco = acabados.find((a) => a.esBlanco) ?? acabados[0]
+    return { ...p, muebles: [muebleGuardado(blanco.id, blanco.id)] }
+  }
 
   test('en la lista se muestra, no se esconde, y el nombre viene en null', async () => {
     const cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })

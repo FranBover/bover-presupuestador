@@ -59,12 +59,19 @@ export function totalEnLaFila(totalEfectivo: number): string {
 /**
  * Lo que se dice en la fila de un borrador cuyos precios se movieron.
  *
- * Los dos totales, el de antes y el de ahora, solo existen despues de abrirlo:
- * calcularlos por fila seria correr el motor N veces por scroll, que es
- * justamente lo que evita el totalEfectivo cacheado. Asi que la fila avisa y el
- * numero nuevo aparece al abrirlo, con el aviso que el store expone desde la 2.2.
+ * Dice de cuanto a cuanto. "Los precios cambiaron" a secas es un aviso que no
+ * informa: no distingue mil pesos de cien mil, y repetido en cinco filas se
+ * vuelve ruido que se ignora. Los dos numeros existen porque el recalculo pasa
+ * al guardar la version de precios y deja escrito el total anterior; la fila no
+ * corre el motor.
+ *
+ * Devuelve null cuando no hay nada que decir: sin total anterior, o cuando el
+ * cambio de precios no movio el numero.
  */
-export const PRECIOS_MOVIDOS = 'Los precios cambiaron · se recalcula al abrirlo'
+export function preciosMovidos(anterior: number | undefined, ahora: number): string | null {
+  if (anterior === undefined || anterior === ahora) return null
+  return `Los precios cambiaron · de $${formatearPesos(anterior)} a $${formatearPesos(ahora)}`
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El buscador

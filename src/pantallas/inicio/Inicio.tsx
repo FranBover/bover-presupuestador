@@ -4,7 +4,7 @@ import { Marco } from '../../componentes/Marco'
 import { db } from '../../datos/db.ts'
 import { crearPresupuesto, type ResumenPresupuesto } from '../../datos/repositorios.ts'
 import { contiene } from '../../datos/texto.ts'
-import { rutas } from '../../rutas/rutas'
+import { dondeQuedo, rutas } from '../../rutas/rutas'
 import type { DatosDeInicio } from './cargador.ts'
 import {
   avisoDeListaVieja,
@@ -13,7 +13,7 @@ import {
   nombreEnLaFila,
   NUEVO_PRESUPUESTO,
   PANTALLA_VACIA,
-  PRECIOS_MOVIDOS,
+  preciosMovidos,
   resultadoVacio,
   totalEnLaFila,
 } from './textos.ts'
@@ -24,7 +24,7 @@ import {
  * La puerta de entrada: lo primero que Fernando ve cada vez que abre la app.
  */
 export function Inicio() {
-  const { presupuestos, diasDeLosPrecios, desactualizados } = useLoaderData() as DatosDeInicio
+  const { presupuestos, diasDeLosPrecios } = useLoaderData() as DatosDeInicio
   const navegar = useNavigate()
   const [busqueda, setBusqueda] = useState('')
   const [creando, setCreando] = useState(false)
@@ -107,7 +107,7 @@ export function Inicio() {
               className="mt-3 overflow-hidden rounded-xl border border-linea bg-white"
             >
               {filtrados.map((p) => (
-                <Fila key={p.id} presupuesto={p} preciosMovidos={desactualizados.includes(p.id)} />
+                <Fila key={p.id} presupuesto={p} />
               ))}
             </ul>
           )}
@@ -136,21 +136,15 @@ function PantallaVacia({ boton }: { boton: ReactNode }) {
   )
 }
 
-function Fila({
-  presupuesto,
-  preciosMovidos,
-}: {
-  presupuesto: ResumenPresupuesto
-  preciosMovidos: boolean
-}) {
+function Fila({ presupuesto }: { presupuesto: ResumenPresupuesto }) {
   const sinCliente = presupuesto.clienteNombre === null
+  const movimiento = preciosMovidos(presupuesto.totalAnterior, presupuesto.totalEfectivo)
 
   return (
     <li className="border-b border-linea last:border-b-0">
-      <Link
-        to={rutas.resumen(presupuesto.id)}
-        className="flex items-center gap-3 px-3 py-3 text-left"
-      >
+      {/* Tocarla lleva a donde quedó, no al resumen. La regla vive en rutas.ts
+          y sale de lo que faltaParaEmitir devuelve. */}
+      <Link to={dondeQuedo(presupuesto)} className="flex items-center gap-3 px-3 py-3 text-left">
         <span className="min-w-0 flex-1">
           <span
             className={`block truncate text-base ${sinCliente ? 'text-alerta italic' : 'text-tinta'}`}
@@ -158,10 +152,8 @@ function Fila({
             {nombreEnLaFila(presupuesto.clienteNombre)}
           </span>
           <span className="block text-xs text-tinta-3">{presupuesto.fecha}</span>
-          {preciosMovidos && (
-            <span className="mt-0.5 block text-xs font-semibold text-alerta">
-              {PRECIOS_MOVIDOS}
-            </span>
+          {movimiento && (
+            <span className="mt-0.5 block text-xs font-semibold text-alerta">{movimiento}</span>
           )}
         </span>
 

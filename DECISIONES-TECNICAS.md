@@ -175,19 +175,25 @@ prohibido `react-router.config.ts`, prohibido cualquier cosa con SSR.
 
 ## 2. Rutas
 
-Nueve pantallas en la especificación, **siete rutas**. Contenido y Vista 3D no
-son pasos del flujo: §6.4 dice que Contenido se abre desde Cuerpos y §6.7 dice
+Nueve pantallas en la especificación, **siete rutas** en ocho patrones.
+Contenido y Vista 3D no son pasos del flujo: §6.4 dice que Contenido se abre desde Cuerpos y §6.7 dice
 que la 3D es un botón disponible desde Cuerpos en adelante.
 
 | Ruta | Pantalla |
 |---|---|
 | `/` | 6.1 Inicio |
 | `/presupuesto/:idPresupuesto/cliente` | 6.2 Cliente |
+| `/presupuesto/:idPresupuesto/mueble` | 6.3 Mueble, creando uno nuevo |
 | `/presupuesto/:idPresupuesto/mueble/:idMueble` | 6.3 Mueble |
 | `/presupuesto/:idPresupuesto/mueble/:idMueble/cuerpos` | 6.4 Cuerpos |
 | `/presupuesto/:idPresupuesto/mueble/:idMueble/terminaciones` | 6.6 Terminaciones |
 | `/presupuesto/:idPresupuesto/resumen` | 6.8 Resumen |
 | `/precios` | 6.9 Precios |
+
+La 6.3 aparece dos veces porque es la misma pantalla con y sin `:idMueble`:
+sin id está creando el mueble, con id lo está editando. Un presupuesto sin
+muebles no tiene ningún id que poner en la URL, y es el caso al que la fila de
+la pantalla 1 tiene que poder llevar. Ver §7.
 
 Cualquier otra ruta redirige a `/` con `<Navigate replace>`.
 
@@ -503,6 +509,11 @@ dependencia nueva entra al bundle — las cuatro de test son de desarrollo.
 El CSS sigue creciendo, +3,73 KB, porque Tailwind genera las clases que cada
 pantalla nueva usa por primera vez. Se va a aplanar.
 
+Con las tres reglas de comportamiento que cerraron la tarea —el descarte del
+borrador vacío, la navegación de la fila y el recálculo adelantado— queda en
+**425,53 KB (gzip 135,73 KB)**, o sea **+7,56 KB** más. El CSS no se movió: son
+reglas, no pantalla.
+
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
 
@@ -627,6 +638,108 @@ además esquiva el teclado es frágil por construcción: depende de que la cuent
 barra de direcciones y rotación. Cada una que falle deja a Fernando escribiendo a
 ciegas. La hoja no depende de ninguna: es contenido que scrollea, que es el caso
 que el navegador ya resuelve solo.
+
+### El borrador vacío se descarta solo, y es el único borrado automático
+
+**Un borrador sin cliente Y sin muebles se borra.** Corre en el loader de la
+pantalla 1, antes de leer la lista: `descartarBorradoresVacios()`.
+
+**Por qué existe.** El botón de nuevo presupuesto crea el presupuesto de verdad
+antes de navegar a la pantalla de cliente. Cada vez que Fernando lo toca y
+vuelve —o lo interrumpe el cliente, que es el caso normal— queda una fila
+*"Falta el cliente · Sin muebles"* que no contiene ni un dato. Con tres o cuatro,
+la lista de sus presupuestos deja de ser la lista de sus presupuestos.
+
+**Por qué se puede borrar sin preguntar.** No hay nada adentro. No existe ningún
+estado del mundo que reconstruir, así que el borrado no puede perder trabajo. Es
+la única condición bajo la cual esta app borra algo sola.
+
+**Lo que NO se borra.** Un presupuesto de verdad que no prosperó **se marca
+`rechazado`**; para eso existe el estado. Mientras eso alcance, la interfaz no
+necesita un borrado explícito, y mejor: borrar es un gesto peligroso en un
+teléfono, con el dedo, al lado de un cliente. El día que haga falta, va con
+confirmación y no antes.
+
+Va en el loader y no en otro lado porque la pantalla 1 es a la que se vuelve: el
+que se abandonó a mitad de camino se limpia justo antes de que la lista se
+pinte, y Fernando nunca llega a verlo aparecer.
+
+### Tocar una fila lleva a donde quedó, no al resumen
+
+`dondeQuedo()` en `rutas.ts` decide, y **la decisión sale de `faltaParaEmitir`**:
+
+| Estado del presupuesto | Adónde va |
+|---|---|
+| Borrador sin cliente | `/cliente` |
+| Borrador con cliente y sin muebles | `/mueble` (sin id: todavía no existe) |
+| Borrador con muebles | `/resumen` |
+| Enviado, aceptado o rechazado | `/resumen`, siempre |
+
+**La misma función dice qué falta y adónde llevarlo.** `faltaParaEmitir` devuelve
+los requisitos **en el orden del flujo** —cliente y después muebles— y
+`dondeQuedo` lleva al primero que falta. Ese orden no es cosmético: si se
+ordenara distinto, tocar una fila llevaría a una pantalla que todavía no se puede
+completar. Y como la regla vive en un solo lugar, el día que aparezca un tercer
+requisito entra ahí y la navegación se acomoda sola.
+
+Consecuencia de esto: `faltaParaEmitir` ahora también pide **muebles**. Un
+presupuesto sin muebles no cotiza nada, y emitirlo sería mandarle al cliente una
+hoja vacía. `guardarPresupuesto` lo rechaza igual que rechaza el sin cliente.
+
+Y consecuencia de aquello: hay **una ruta más**, `/presupuesto/:id/mueble` sin
+`:idMueble`, apuntando a la misma pantalla 3. Sin id está creando el mueble; con
+id lo está editando. Un presupuesto sin muebles no tiene ningún id que poner en
+la URL, y es justo el caso al que hay que poder llegar.
+
+### El aviso de precios dice de cuánto a cuánto, y por eso el recálculo se adelanta
+
+**El recálculo de los borradores pasa al guardar la versión de precios**, dentro
+de `guardarVersion()` —y por lo tanto también dentro de `ajustarPorcentaje()`,
+que termina llamándola. Antes pasaba al abrir cada presupuesto.
+
+**Por qué se movió.** *"Los precios cambiaron"* a secas es un aviso que no
+informa: no distingue mil pesos de cien mil, y repetido en cinco filas se vuelve
+ruido que se ignora. Para decir el número hay que correr el motor, y correrlo por
+fila al pintar la lista son N planes de corte por scroll — que es exactamente lo
+que el `totalEfectivo` cacheado existe para evitar. Correrlo **una vez por
+actualización de precios** son unos pocos borradores, con Fernando parado en el
+taller y no adelante de un cliente.
+
+Lo que se guarda es `totalAnterior` al lado de `totalEfectivo`. La fila lee los
+dos y arma *"Los precios cambiaron · de $208.300 a $239.545"*. Es un campo sin
+indexar, así que entró sin migración de esquema.
+
+Cuatro reglas que no se negocian:
+
+- **Solo borradores.** Un congelado se quedó con su lista porque así se decidió;
+  tocarle el total sería cambiarle el precio a algo que ya está en la calle.
+- **`listaPreciosId` queda apuntando a la versión nueva.** Si no, el presupuesto
+  sigue figurando como desactualizado y el aviso vuelve a aparecer al abrirlo,
+  sobre un total que ya está bien.
+- **`totalAnterior` se limpia al abrir el presupuesto.** Ya lo vio. Si volviera a
+  la lista y el aviso siguiera ahí, dejaría de significar algo.
+- **Sin diferencia no se guarda nada.** Un cambio de precios que no movió el
+  número no es una noticia, y *"de $0 a $0"* —el borrador sin muebles— es ruido.
+
+Si los precios se mueven **dos veces** sin que lo abra, se conserva el
+**primer** `totalAnterior`: el número que Fernando vio es ese, no el intermedio
+que para él nunca existió.
+
+Todo esto va en **una sola transacción** con la escritura de la versión: una
+lista nueva vigente y los borradores apuntando a la vieja es exactamente el
+estado que el recálculo existe para que no pase.
+
+Queda además la **red de seguridad**: `abrirPresupuesto` sigue recalculando si el
+borrador quedó con una lista vieja. No debería dispararse nunca; si se dispara,
+es un borrador que el recálculo no agarró, y abrirlo con precios viejos sería el
+error que todo esto evita. Un borrador que le hace tirar al motor —porque le pide
+un precio que no está— se saltea en vez de bloquear la actualización de precios:
+que un presupuesto roto le impida a Fernando actualizar la lista sería mucho
+peor.
+
+Efecto colateral: `AvisoRecalculo` perdió `listaAnterior` y `listaNueva`. Nadie
+los mostraba, y desde que el recálculo pasa al guardar la versión no se puede
+nombrar la lista anterior sin guardar un campo más para eso solo.
 
 ---
 

@@ -4,14 +4,16 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { db } from '../../datos/db.ts'
-import { guardarVersion, listaVigente } from '../../datos/listasPrecios.ts'
+import { ajustarPorcentaje, guardarVersion, listaVigente } from '../../datos/listasPrecios.ts'
 import { crearCliente, crearPresupuesto, guardarPresupuesto } from '../../datos/repositorios.ts'
+import type { MuebleGuardado } from '../../datos/tipos.ts'
+import { cuerpoPorDefecto } from '../../motor/motor.ts'
 import { sembrar } from '../../datos/semillas.ts'
 import { patrones } from '../../rutas/rutas'
 import { limpiarBase, montarRuta } from '../../pruebas/montar.tsx'
 import { Inicio } from './Inicio.tsx'
 import { cargarInicio } from './cargador.ts'
-import { hoyISO } from '../precios/logica.ts'
+import { formatearPesos, hoyISO } from '../precios/logica.ts'
 
 /**
  * La lista de presupuestos, acotada.
@@ -30,8 +32,10 @@ const filas = () =>
 
 const rutas = [
   { path: patrones.inicio, element: <Inicio />, loader: cargarInicio },
-  // Destino del boton. Vacia a proposito: la pantalla 2 es otra tarea.
+  // Destinos. Vacios a proposito: son otras tareas.
   { path: patrones.cliente, element: <p>pantalla de cliente</p> },
+  { path: patrones.muebleNuevo, element: <p>pantalla de mueble</p> },
+  { path: patrones.resumen, element: <p>pantalla de resumen</p> },
   { path: patrones.precios, element: <p>pantalla de precios</p> },
 ]
 
@@ -40,6 +44,39 @@ const montar = () => montarRuta(rutas, '/')
 async function conCliente(nombre: string, fecha: string, extra = {}) {
   const cliente = await crearCliente(db, { nombre, tipo: 'particular' })
   return crearPresupuesto(db, cliente.id, { fecha, ...extra })
+}
+
+/**
+ * Un mueble cualquiera, con el primer acabado de la semilla. Lo que importa acá
+ * no es qué mueble es, sino que el presupuesto tenga uno: sin muebles la fila
+ * lleva a otro lado y el borrador sin cliente se descarta solo.
+ */
+async function unMueble(): Promise<MuebleGuardado> {
+  const acabados = await db.acabados.toArray()
+  const blanco = acabados.find((a) => a.esBlanco) ?? acabados[0]
+  return {
+    id: 'm1',
+    nombre: 'Bajo mesada',
+    arquetipo: 'bajo_mesada',
+    alto: 74,
+    profundidad: 56,
+    anchoEspacio: 200,
+    tramos: [
+      {
+        cuerpos: [{ ...cuerpoPorDefecto('c1', 'puertas', 120) }],
+        uniones: [],
+        extremoIzq: 'visible',
+        extremoDer: 'visible',
+      },
+    ],
+    acabadoInterior: blanco.id,
+    acabadoExterior: blanco.id,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: true,
+    llevaZocalo: false,
+    multiplicadorManoObra: 2.5,
+  }
 }
 
 describe('pantalla 1 · Inicio', () => {
@@ -111,7 +148,7 @@ describe('pantalla 1 · Inicio', () => {
 
   test('un presupuesto sin cliente se muestra y no se esconde', async () => {
     await sembrar(db)
-    await crearPresupuesto(db, null, { fecha: '2026-08-21' })
+    await crearPresupuesto(db, null, { fecha: '2026-08-21', muebles: [await unMueble()] })
     await montar()
 
     expect(await screen.findByText('Falta el cliente')).toBeInTheDocument()
@@ -121,7 +158,7 @@ describe('pantalla 1 · Inicio', () => {
   test('al buscar queda afuera, pero la pantalla dice cuántos', async () => {
     await sembrar(db)
     await conCliente('Milla Norma', '2026-08-20')
-    await crearPresupuesto(db, null, { fecha: '2026-08-21' })
+    await crearPresupuesto(db, null, { fecha: '2026-08-21', muebles: [await unMueble()] })
     await montar()
 
     const buscador = await screen.findByLabelText('Buscar por nombre de cliente')
@@ -183,19 +220,42 @@ describe('pantalla 1 · Inicio', () => {
     expect(await screen.findByText('pantalla de precios')).toBeInTheDocument()
   })
 
-  test('un borrador con precios viejos lo dice en la fila', async () => {
+  test('un borrador cuyos precios se movieron dice de cuánto a cuánto', async () => {
     await sembrar(db)
     const p = await conCliente('Milla Norma', '2026-08-20')
-    await guardarPresupuesto(db, p)
+    const { presupuesto: guardado } = await guardarPresupuesto(db, {
+      ...p,
+      muebles: [await unMueble()],
+    })
+    expect(guardado.totalEfectivo).toBeGreaterThan(0)
 
-    // Aparece una versión nueva de la lista: el borrador queda atrás.
+    // El aumento recalcula el borrador ahí mismo y deja el total de antes.
+    await ajustarPorcentaje(db, 15)
+    const recalculado = await db.presupuestos.get(p.id)
+
+    await montar()
+
+    const antes = `$${formatearPesos(guardado.totalEfectivo)}`
+    const ahora = `$${formatearPesos(recalculado?.totalEfectivo ?? 0)}`
+    expect(
+      await screen.findByText(`Los precios cambiaron · de ${antes} a ${ahora}`),
+    ).toBeInTheDocument()
+  })
+
+  test('sin diferencia no dice nada: una versión que no mueve el número no avisa', async () => {
+    await sembrar(db)
+    const p = await conCliente('Milla Norma', '2026-08-20')
+    await guardarPresupuesto(db, { ...p, muebles: [await unMueble()] })
+
+    // Una versión nueva con los mismos precios.
     const v = await listaVigente(db)
     if (!v) throw new Error('sin lista')
     await guardarVersion(db, v.items, 'Otra versión')
 
     await montar()
 
-    expect(await screen.findByText(/Los precios cambiaron/)).toBeInTheDocument()
+    expect(await screen.findByText('Milla Norma')).toBeInTheDocument()
+    expect(screen.queryByText(/Los precios cambiaron/)).not.toBeInTheDocument()
   })
 
   test('un presupuesto recién creado dice que no tiene muebles', async () => {
@@ -204,5 +264,85 @@ describe('pantalla 1 · Inicio', () => {
     await montar()
 
     expect(await screen.findByText('Sin muebles')).toBeInTheDocument()
+  })
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // El borrador vacío se descarta solo
+  // ───────────────────────────────────────────────────────────────────────────
+
+  test('un borrador sin cliente y sin muebles se descarta al volver a la lista', async () => {
+    await sembrar(db)
+    await crearPresupuesto(db, null, { fecha: '2026-08-21' })
+    expect(await db.presupuestos.count()).toBe(1)
+
+    await montar()
+
+    // No queda en la base ni en la pantalla: no había nada adentro.
+    expect(await screen.findByText('Empezá tu primer presupuesto')).toBeInTheDocument()
+    expect(await db.presupuestos.count()).toBe(0)
+  })
+
+  test('con cliente, o con muebles, no se descarta', async () => {
+    await sembrar(db)
+    await conCliente('Milla Norma', '2026-08-20')
+    await crearPresupuesto(db, null, { fecha: '2026-08-21', muebles: [await unMueble()] })
+
+    await montar()
+
+    expect(await screen.findByText('Milla Norma')).toBeInTheDocument()
+    expect(filas().length).toBe(2)
+    expect(await db.presupuestos.count()).toBe(2)
+  })
+
+  test('uno vacío que ya no es borrador no se toca', async () => {
+    await sembrar(db)
+    const p = await conCliente('Milla Norma', '2026-08-20')
+    await db.presupuestos.update(p.id, { clienteId: null, estado: 'rechazado' })
+
+    await montar()
+
+    expect(await screen.findByText('Rechazado')).toBeInTheDocument()
+    expect(await db.presupuestos.count()).toBe(1)
+  })
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Tocar una fila lleva a donde quedó
+  // ───────────────────────────────────────────────────────────────────────────
+
+  test('sin cliente lleva a la pantalla de cliente', async () => {
+    await sembrar(db)
+    await crearPresupuesto(db, null, { fecha: '2026-08-21', muebles: [await unMueble()] })
+    await montar()
+
+    await userEvent.setup().click(await screen.findByText('Falta el cliente'))
+    expect(await screen.findByText('pantalla de cliente')).toBeInTheDocument()
+  })
+
+  test('con cliente y sin muebles lleva a la pantalla de mueble', async () => {
+    await sembrar(db)
+    await conCliente('Milla Norma', '2026-08-20')
+    await montar()
+
+    await userEvent.setup().click(await screen.findByText('Milla Norma'))
+    expect(await screen.findByText('pantalla de mueble')).toBeInTheDocument()
+  })
+
+  test('con muebles lleva al resumen', async () => {
+    await sembrar(db)
+    await conCliente('Milla Norma', '2026-08-20', { muebles: [await unMueble()] })
+    await montar()
+
+    await userEvent.setup().click(await screen.findByText('Milla Norma'))
+    expect(await screen.findByText('pantalla de resumen')).toBeInTheDocument()
+  })
+
+  test('uno que ya no es borrador va siempre al resumen, aunque le falte algo', async () => {
+    await sembrar(db)
+    const p = await conCliente('Milla Norma', '2026-08-20')
+    await db.presupuestos.update(p.id, { estado: 'aceptado' })
+    await montar()
+
+    await userEvent.setup().click(await screen.findByText('Milla Norma'))
+    expect(await screen.findByText('pantalla de resumen')).toBeInTheDocument()
   })
 })

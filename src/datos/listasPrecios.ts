@@ -1,5 +1,6 @@
 import type { ItemPrecio } from '../motor/motor.ts'
 import { nuevoId, type BaseBover } from './db.ts'
+import { calcularTotalEfectivo, comoListaDelMotor } from './totales.ts'
 import { estaCongelado, type ListaPreciosGuardada, type Presupuesto } from './tipos.ts'
 
 // Versionado de la lista de precios. Dos decisiones que ya estan tomadas y que
@@ -28,8 +29,8 @@ export async function historial(db: BaseBover): Promise<ListaPreciosGuardada[]> 
 }
 
 /**
- * Escribe una version nueva con los items que le pasen. Se llama una vez por
- * sesion de edicion, al confirmar.
+ * Escribe una version nueva con los items que le pasen, y deja los borradores
+ * al dia con ella. Se llama una vez por sesion de edicion, al confirmar.
  */
 export async function guardarVersion(
   db: BaseBover,
@@ -40,7 +41,13 @@ export async function guardarVersion(
   // La transaccion es lo que evita que dos guardados simultaneos calculen el
   // mismo numero de version. El indice unico de version lo atrapa igual, pero
   // mejor no llegar hasta ahi.
-  return db.transaction('rw', db.listasPrecios, async () => {
+  //
+  // Los borradores entran en la MISMA transaccion: una version nueva y los
+  // borradores al dia son una sola escritura o no son ninguna. Si quedaran
+  // afuera, un fallo en el medio dejaria la lista nueva vigente y los
+  // presupuestos apuntando a la vieja, que es exactamente el estado que el
+  // recalculo existe para que no pase.
+  return db.transaction('rw', db.listasPrecios, db.presupuestos, db.acabados, async () => {
     const ultima = await db.listasPrecios.orderBy('version').last()
     const fila: ListaPreciosGuardada = {
       id: nuevoId(),
@@ -50,8 +57,64 @@ export async function guardarVersion(
       items: structuredClone(items),
     }
     await db.listasPrecios.add(fila)
+    await recalcularBorradores(db, fila)
     return fila
   })
+}
+
+/**
+ * Recalcula todos los borradores con la lista recien guardada y les deja
+ * escrito el total que tenian antes.
+ *
+ * Se hace ACA y no al abrir cada presupuesto porque el aviso de la pantalla 1
+ * tiene que decir de cuanto a cuanto, y ese numero no existe hasta que alguien
+ * corre el motor. Correrlo por fila al pintar la lista serian N planes de corte
+ * por scroll; correrlo una vez por actualizacion de precios son unos pocos
+ * borradores, con Fernando parado en el taller y no adelante de un cliente.
+ *
+ * Dos reglas que no se negocian:
+ *
+ * - **Solo borradores.** Un presupuesto congelado se quedo con su lista porque
+ *   asi se decidio, y tocarle el total seria cambiarle el precio a algo que ya
+ *   esta en la calle.
+ * - **`listaPreciosId` queda apuntando a la version nueva.** Si no, el
+ *   presupuesto sigue figurando como desactualizado y el aviso vuelve a
+ *   aparecer al abrirlo, sobre un total que ya esta bien.
+ */
+async function recalcularBorradores(db: BaseBover, nueva: ListaPreciosGuardada): Promise<number> {
+  const borradores = await db.presupuestos.where('estado').equals('borrador').toArray()
+  const pendientes = borradores.filter((p) => p.listaPreciosId !== nueva.id)
+  if (pendientes.length === 0) return 0
+
+  const acabados = await db.acabados.toArray()
+  const lista = comoListaDelMotor(nueva)
+
+  const actualizados: Presupuesto[] = []
+  for (const p of pendientes) {
+    let total: number
+    try {
+      total = calcularTotalEfectivo(p, lista, acabados).total
+    } catch {
+      // Un borrador a medio cargar puede pedirle al motor un precio que no
+      // esta, y eso tira. Que un presupuesto roto le impida a Fernando
+      // actualizar los precios seria mucho peor que dejarlo atras: se lo saltea
+      // y lo agarra la red de seguridad de abrirPresupuesto.
+      continue
+    }
+
+    // Si los precios se movieron dos veces sin que lo abra, se conserva el
+    // primero: el numero que el vio es ese, no el intermedio.
+    const totalAnterior = p.totalAnterior ?? p.totalEfectivo
+    const actualizado: Presupuesto = { ...p, listaPreciosId: nueva.id, totalEfectivo: total }
+    // Un cambio que no movio el numero no es una noticia, y un aviso que dice
+    // "de $0 a $0" es ruido: sin diferencia no se guarda nada.
+    if (totalAnterior === total) delete actualizado.totalAnterior
+    else actualizado.totalAnterior = totalAnterior
+    actualizados.push(actualizado)
+  }
+
+  await db.presupuestos.bulkPut(actualizados)
+  return actualizados.length
 }
 
 /**
