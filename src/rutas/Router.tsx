@@ -2,7 +2,8 @@ import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
 import { App } from '../App'
 import { Inicio } from '../pantallas/inicio/Inicio'
 import { cargarInicio } from '../pantallas/inicio/cargador'
-import { Cliente } from '../pantallas/Cliente'
+import { Cliente } from '../pantallas/cliente/Cliente'
+import { cargarCliente } from '../pantallas/cliente/cargador'
 import { Mueble } from '../pantallas/Mueble'
 import { Cuerpos } from '../pantallas/Cuerpos'
 import { Terminaciones } from '../pantallas/Terminaciones'
@@ -26,7 +27,13 @@ const router = createBrowserRouter([
         HydrateFallback: Cargando,
         errorElement: <FalloDeInicio />,
       },
-      { path: patrones.cliente, element: <Cliente /> },
+      {
+        path: patrones.cliente,
+        element: <Cliente />,
+        loader: cargarCliente,
+        HydrateFallback: CargandoCliente,
+        errorElement: <FalloDeCliente />,
+      },
       // La misma pantalla con y sin id: sin id esta creando el mueble, con id
       // lo esta editando. Un presupuesto sin muebles no tiene ningun id que
       // poner en la URL y es justo el caso al que hay que poder llegar.
@@ -62,6 +69,24 @@ function FalloDeInicio() {
     <Marco titulo="Presupuestos">
       <p className="mt-4 text-sm text-alerta">
         No se pudieron leer los presupuestos. Cerrá la app y volvé a abrirla.
+      </p>
+    </Marco>
+  )
+}
+
+function CargandoCliente() {
+  return (
+    <Marco titulo="Cliente">
+      <p className="mt-4 text-sm text-tinta-2">Cargando…</p>
+    </Marco>
+  )
+}
+
+function FalloDeCliente() {
+  return (
+    <Marco titulo="Cliente">
+      <p className="mt-4 text-sm text-alerta">
+        No se pudo abrir el presupuesto. Volvé a la lista y entrá de nuevo.
       </p>
     </Marco>
   )
