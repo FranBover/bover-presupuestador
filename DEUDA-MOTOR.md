@@ -12,8 +12,9 @@ Estado al momento de la revisión: **14 de 14 tests en verde** con
 
 Estado hoy, en la tarea 3.2: **§1 a §13 y §15 resueltos**. Quedan abiertos
 **§14**, que es la causa de fondo de §15 y **tiene que cerrarse antes de la
-calibración del hito 6**, y **§16** (el zócalo no se cobra). Los huecos de
-documentos del final se van cerrando a medida que aparecen. `npm test` da 315 en verde.
+calibración del hito 6**, **§16** (el zócalo no se cobra) y **§17** (la dirección
+vive en el cliente). Los huecos de documentos del final se van cerrando a medida
+que aparecen. `npm test` da 315 en verde.
 
 ---
 
@@ -275,6 +276,29 @@ escrito para no "arreglar" lo que está bien:
 
 El zócalo es el único de los tres donde el dato **ya existe en el modelo** y el
 cálculo lo ignora. Por eso es el único que lleva aviso.
+
+---
+
+### 17 · `direccion` vive en el cliente, y el trabajo puede estar en otro lado
+
+> **SIN RESOLVER.** Anotado en la tarea 3.2, a propósito sin tocar.
+
+`Cliente.direccion` es un campo del cliente, y `Presupuesto` no tiene dirección
+propia. Para un carpintero la dirección que importa suele ser **la del trabajo**,
+no la del cliente, y el mismo cliente puede tener dos trabajos en dos lugares
+distintos: la casa y el departamento que alquila, o la cocina y el placard de la
+casa de la madre.
+
+Al cargar el segundo presupuesto de ese cliente, la pantalla 2 le llena la
+dirección con la del primero y, si la corrige, **le pisa la del primero**. El
+presupuesto viejo ya emitido no se mueve —su PDF salió— pero la ficha del
+cliente queda con una sola dirección, que es la última.
+
+**No se cambia ahora.** Mover un campo de tabla sin saber si esto pasa seguido es
+adivinar, y es exactamente lo que se ve a la primera visita real: si Fernando
+carga dos trabajos del mismo cliente en la misma tarde, se nota en el acto. La
+salida probable es una `direccion` opcional en `Presupuesto` que, cuando está,
+gana sobre la del cliente; la del cliente se queda como valor por defecto.
 
 ---
 
