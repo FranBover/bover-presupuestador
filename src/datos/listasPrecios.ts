@@ -1,6 +1,6 @@
 import type { ItemPrecio } from '../motor/motor.ts'
 import { nuevoId, type BaseBover } from './db.ts'
-import { calcularTotalEfectivo, comoListaDelMotor } from './totales.ts'
+import { comoListaDelMotor, intentarTotalEfectivo } from './totales.ts'
 import { estaCongelado, type ListaPreciosGuardada, type Presupuesto } from './tipos.ts'
 
 // Versionado de la lista de precios. Dos decisiones que ya estan tomadas y que
@@ -80,6 +80,11 @@ export async function guardarVersion(
  * - **`listaPreciosId` queda apuntando a la version nueva.** Si no, el
  *   presupuesto sigue figurando como desactualizado y el aviso vuelve a
  *   aparecer al abrirlo, sobre un total que ya esta bien.
+ * - **El que no se puede calcular no bloquea, pero tampoco se saltea en
+ *   silencio.** Se guarda el motivo en el presupuesto y la fila lo muestra. Un
+ *   borrador que quedo con el total de antes y apuntando a una lista que ya no
+ *   es la vigente es, si nadie lo dice, un numero que no corresponde a ningun
+ *   precio real.
  */
 async function recalcularBorradores(db: BaseBover, nueva: ListaPreciosGuardada): Promise<number> {
   const borradores = await db.presupuestos.where('estado').equals('borrador').toArray()
@@ -91,24 +96,30 @@ async function recalcularBorradores(db: BaseBover, nueva: ListaPreciosGuardada):
 
   const actualizados: Presupuesto[] = []
   for (const p of pendientes) {
-    let total: number
-    try {
-      total = calcularTotalEfectivo(p, lista, acabados).total
-    } catch {
-      // Un borrador a medio cargar puede pedirle al motor un precio que no
-      // esta, y eso tira. Que un presupuesto roto le impida a Fernando
-      // actualizar los precios seria mucho peor que dejarlo atras: se lo saltea
-      // y lo agarra la red de seguridad de abrirPresupuesto.
+    const intento = intentarTotalEfectivo(p, lista, acabados)
+
+    // Un presupuesto que el motor no puede cotizar no bloquea la actualizacion
+    // de precios, pero tampoco se saltea en silencio: se queda con el total y
+    // la lista que tenia —las dos cosas siguen siendo ciertas— y con el motivo
+    // guardado al lado, que es lo que la fila muestra.
+    if (!intento.ok) {
+      actualizados.push({ ...p, fallaDeCalculo: intento.falla })
       continue
     }
 
     // Si los precios se movieron dos veces sin que lo abra, se conserva el
     // primero: el numero que el vio es ese, no el intermedio.
     const totalAnterior = p.totalAnterior ?? p.totalEfectivo
-    const actualizado: Presupuesto = { ...p, listaPreciosId: nueva.id, totalEfectivo: total }
+    const actualizado: Presupuesto = {
+      ...p,
+      listaPreciosId: nueva.id,
+      totalEfectivo: intento.total,
+    }
+    // El calculo volvio a funcionar: la falla de la vez pasada ya no es cierta.
+    delete actualizado.fallaDeCalculo
     // Un cambio que no movio el numero no es una noticia, y un aviso que dice
     // "de $0 a $0" es ruido: sin diferencia no se guarda nada.
-    if (totalAnterior === total) delete actualizado.totalAnterior
+    if (totalAnterior === intento.total) delete actualizado.totalAnterior
     else actualizado.totalAnterior = totalAnterior
     actualizados.push(actualizado)
   }

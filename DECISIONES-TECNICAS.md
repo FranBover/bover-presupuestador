@@ -509,10 +509,10 @@ dependencia nueva entra al bundle — las cuatro de test son de desarrollo.
 El CSS sigue creciendo, +3,73 KB, porque Tailwind genera las clases que cada
 pantalla nueva usa por primera vez. Se va a aplanar.
 
-Con las tres reglas de comportamiento que cerraron la tarea —el descarte del
-borrador vacío, la navegación de la fila y el recálculo adelantado— queda en
-**425,53 KB (gzip 135,73 KB)**, o sea **+7,56 KB** más. El CSS no se movió: son
-reglas, no pantalla.
+Con las cuatro reglas de comportamiento que cerraron la tarea —el descarte del
+borrador vacío, la navegación de la fila, el recálculo adelantado y el aviso de
+que no se puede calcular— queda en **426,55 KB (gzip 136,03 KB)**, o sea
+**+8,58 KB** más. El CSS no se movió: son reglas, no pantalla.
 
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
@@ -740,6 +740,74 @@ peor.
 Efecto colateral: `AvisoRecalculo` perdió `listaAnterior` y `listaNueva`. Nadie
 los mostraba, y desde que el recálculo pasa al guardar la versión no se puede
 nombrar la lista anterior sin guardar un campo más para eso solo.
+
+### Un presupuesto que no se puede calcular lo dice, y pesa más que el precio movido
+
+El recálculo de arriba **no puede bloquearse** porque un presupuesto no se pueda
+cotizar: que un borrador roto le impida a Fernando actualizar la lista de precios
+sería mucho peor que dejarlo atrás. Pero saltearlo **en silencio** es peor
+todavía: ese borrador se queda con el total de antes, apuntando a una lista que
+ya no es la vigente, y la próxima vez que lo abra ve **un número que no
+corresponde a ningún precio real**.
+
+Así que el motivo se guarda en el presupuesto, en `fallaDeCalculo`:
+
+```ts
+{ motivo: 'falta_precio' | 'otro', codigoItem?: string, detalle: string, ocurrioEn: string }
+```
+
+`motivo` está separado de `detalle` porque **la interfaz decide con el primero** y
+el segundo es para entender lo que no previmos. Es un campo sin indexar, así que
+entró sin migración.
+
+**Cómo se distingue el motivo.** El motor tira `PrecioFaltante`, una clase, y la
+capa de datos la reconoce con `instanceof`. No se le lee el mensaje: un
+`instanceof` no se rompe el día que la frase cambie.
+
+**Las cuatro reglas:**
+
+- **Se guarda, no se tira.** `intentarTotalEfectivo()` en `datos/totales.ts`
+  devuelve el motivo en vez de lanzar, y lo usan los dos caminos que escriben:
+  `guardarVersion` y `guardarPresupuesto`. Guardar tiene que guardar lo que
+  Fernando escribió aunque el motor todavía no pueda cotizarlo — el guardado es
+  automático y en cada cambio, y perder el mueble a medio cargar es peor que no
+  saber el total.
+- **Nada miente.** El presupuesto se queda con `totalEfectivo` y
+  `listaPreciosId` como estaban. Las dos cosas siguen siendo ciertas: ese total
+  salió de esa lista. Lo que cambia es que ahora se dice.
+- **Se limpia sola** en cuanto el cálculo vuelve a funcionar, en cualquiera de
+  los dos caminos. No hay que acordarse de borrarla.
+- **No se puede emitir así.** `guardarPresupuesto` se niega a sacarlo de
+  borrador mientras haya falla: mandarle al cliente un total que no se pudo
+  recalcular es exactamente lo que esto evita. Adentro del borrador se sigue
+  trabajando.
+
+**En la fila** el aviso va con recuadro y fondo, no como una línea más de texto,
+y **tapa a "los precios cambiaron"**: los dos hablan del total, y el que dice que
+el número no sirve gana sobre el que dice que cambió. El total de la derecha se
+muestra apagado. El texto entero sale de `avisoDeFalla()`, función pura, como
+pide §0.
+
+**Y si falta un precio, tocar la fila lleva a `/precios`**, que es donde se
+arregla — antes que a cliente, a mueble o al resumen: seguir cargándolo no sirve
+de nada mientras el total no se pueda sacar. `motivo: 'otro'` sigue el camino
+normal de `dondeQuedo`, porque no hay ninguna pantalla que lo arregle y
+prometerle una sería mentirle.
+
+**Qué lo dispara hoy, y qué no.** No lo dispara un mueble con zócalo, aunque el
+zócalo esté en 0 y sin precio cargado: el ítem **existe** en la lista, así que
+`precio()` devuelve 0 en vez de tirar, y sobre todo **`cotizarMueble` no cotiza
+el zócalo en ningún caso** — no le pide el precio nunca. El zócalo se guarda en
+`MuebleGuardado` y no llega al cálculo, igual que el tapacantos, el kit y el
+perfil de aluminio. Lo que sí lo dispara es un código que la lista **no tiene**,
+y el caso realista es un acabado cuyo `codigoPrecio` no está en la lista con la
+que se cotiza.
+
+Queda entonces un agujero distinto y abierto, que esta regla **no** cubre: el
+día que el zócalo entre al motor, va a cotizar en 0 en silencio, que es
+justamente lo que `CLAUDE.md` dice que no puede pasar — *un ítem en 0 no es un
+ítem gratis*. Eso no es una falla de cálculo, es un cálculo que sale mal sin
+avisar, y se decide cuando el zócalo entre.
 
 ---
 

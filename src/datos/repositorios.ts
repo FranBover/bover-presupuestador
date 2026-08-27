@@ -2,12 +2,13 @@ import { aMueblesDelMotor, type AvisoConversion } from './conversion.ts'
 import { nuevoId, type BaseBover } from './db.ts'
 import { listaVigente } from './listasPrecios.ts'
 import { contiene } from './texto.ts'
-import { calcularTotalEfectivo, comoListaDelMotor } from './totales.ts'
+import { comoListaDelMotor, intentarTotalEfectivo } from './totales.ts'
 import {
   estaCongelado,
   faltaParaEmitir,
   type Cliente,
   type EstadoPresupuesto,
+  type FallaDeCalculo,
   type Falta,
   type ListaPreciosGuardada,
   type Presupuesto,
@@ -128,16 +129,26 @@ export async function guardarPresupuesto(
   let avisos: AvisoConversion[] = []
 
   if (lista) {
-    const { total, avisos: suyos } = calcularTotalEfectivo(
-      presupuesto,
-      comoListaDelMotor(lista),
-      acabados,
-    )
-    avisos = suyos
-    guardado = {
-      ...presupuesto,
-      listaPreciosId: lista.id,
-      totalEfectivo: total,
+    const intento = intentarTotalEfectivo(presupuesto, comoListaDelMotor(lista), acabados)
+
+    if (intento.ok) {
+      avisos = intento.avisos
+      guardado = { ...presupuesto, listaPreciosId: lista.id, totalEfectivo: intento.total }
+      // El calculo funciono: la falla de antes, si habia, ya no es cierta.
+      delete guardado.fallaDeCalculo
+    } else {
+      // Emitir con un total que no se pudo recalcular seria mandarle al cliente
+      // un numero que no corresponde a ningun precio real. Adentro del borrador
+      // se puede seguir trabajando; salir de borrador, no.
+      if (presupuesto.estado !== 'borrador') {
+        throw new Error(`No se puede emitir sin poder calcularlo: ${intento.falla.detalle}`)
+      }
+      // Guardar tiene que guardar lo que Fernando escribio, aunque el motor no
+      // pueda cotizarlo todavia: el guardado es automatico y en cada cambio, y
+      // perder el mueble a medio cargar seria peor que no saber el total. El
+      // total y la lista se quedan como estaban —siguen siendo ciertos— y el
+      // motivo va al lado.
+      guardado = { ...presupuesto, fallaDeCalculo: intento.falla }
     }
   }
 
@@ -192,6 +203,10 @@ export interface ResumenPresupuesto {
   falta: Falta[]
   /** El total de antes, cuando los precios se movieron y todavia no lo abrio. */
   totalAnterior?: number
+  /** Por que no se pudo recalcular. Pesa mas que todo lo demas en la fila: un
+   *  presupuesto que no se puede calcular muestra un total que ya no
+   *  corresponde a ningun precio real. */
+  fallaDeCalculo?: FallaDeCalculo
 }
 
 async function aResumenes(db: BaseBover, presupuestos: Presupuesto[]) {
@@ -214,6 +229,7 @@ async function aResumenes(db: BaseBover, presupuestos: Presupuesto[]) {
       totalEfectivo: p.totalEfectivo,
       falta: faltaParaEmitir(p),
       totalAnterior: p.totalAnterior,
+      fallaDeCalculo: p.fallaDeCalculo,
     }))
 }
 
@@ -319,6 +335,10 @@ export async function abrirPresupuesto(
     totalAnterior ??= presupuesto.totalEfectivo
     actual = (await guardarPresupuesto(db, presupuesto)).presupuesto
   }
+
+  // Si no se pudo calcular, el total sigue siendo el de antes: no hay ningun
+  // movimiento del que avisar, y el motivo ya quedo guardado en el presupuesto.
+  if (actual.fallaDeCalculo) return { presupuesto: actual, avisos }
 
   if (totalAnterior === undefined) return { presupuesto: actual, avisos }
 

@@ -306,6 +306,57 @@ describe('pantalla 1 · Inicio', () => {
   })
 
   // ───────────────────────────────────────────────────────────────────────────
+  // El que no se puede calcular
+  // ───────────────────────────────────────────────────────────────────────────
+
+  /** Un borrador con un acabado que apunta a un precio que la lista no tiene. */
+  async function borradorQueNoSePuedeCalcular() {
+    const roto = {
+      id: 'acabado-roto',
+      nombre: 'Acabado sin precio',
+      colorHex: '#3C1808',
+      codigoPrecio: 'no_esta_en_la_lista',
+      esBlanco: false,
+      confianzaPrecio: 'pendiente',
+      origen: 'test',
+    } as const
+    await db.acabados.add({ ...roto })
+
+    const mueble = await unMueble()
+    const p = await conCliente('Milla Norma', '2026-08-20')
+    await db.presupuestos.put({
+      ...p,
+      muebles: [{ ...mueble, acabadoExterior: roto.id }],
+      totalEfectivo: 999000,
+    })
+    // El aumento intenta recalcularlo, no puede, y deja el motivo escrito.
+    await ajustarPorcentaje(db, 15)
+    return p
+  }
+
+  test('la fila dice que no se puede calcular, y con más peso que el precio movido', async () => {
+    await sembrar(db)
+    await borradorQueNoSePuedeCalcular()
+
+    await montar()
+
+    expect(await screen.findByText('No se puede calcular.')).toBeInTheDocument()
+    expect(screen.getByText('Falta cargar un precio en la lista')).toBeInTheDocument()
+    // El aviso de precios movidos queda tapado: los dos hablan del total y este
+    // dice que el número no sirve.
+    expect(screen.queryByText(/Los precios cambiaron/)).not.toBeInTheDocument()
+  })
+
+  test('tocarla lleva a precios, que es donde se arregla', async () => {
+    await sembrar(db)
+    await borradorQueNoSePuedeCalcular()
+    await montar()
+
+    await userEvent.setup().click(await screen.findByText('No se puede calcular.'))
+    expect(await screen.findByText('pantalla de precios')).toBeInTheDocument()
+  })
+
+  // ───────────────────────────────────────────────────────────────────────────
   // Tocar una fila lleva a donde quedó
   // ───────────────────────────────────────────────────────────────────────────
 

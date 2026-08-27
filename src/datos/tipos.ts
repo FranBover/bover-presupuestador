@@ -46,6 +46,27 @@ export interface MuebleGuardado {
   multiplicadorManoObra: number
 }
 
+/**
+ * Por que el motor no pudo cotizar el presupuesto.
+ *
+ * Se guarda en el presupuesto, no se tira ni se loguea: un presupuesto que no
+ * se puede calcular se queda con el total de antes, que ya no corresponde a
+ * ningun precio real. Si eso no se dice, Fernando abre un numero inventado.
+ *
+ * `motivo` esta separado de `detalle` porque la interfaz decide con el primero
+ * —falta un precio se arregla en la pantalla 9, y ahi hay que llevarlo— y el
+ * segundo es para entender lo que no previmos.
+ */
+export interface FallaDeCalculo {
+  motivo: 'falta_precio' | 'otro'
+  /** El codigo del item que la lista no tiene, cuando el motivo es ese. */
+  codigoItem?: string
+  /** El mensaje del motor, tal cual vino. */
+  detalle: string
+  /** Cuando fallo. Sirve para saber si es de recien o quedo de hace meses. */
+  ocurrioEn: string
+}
+
 export type EstadoPresupuesto = 'borrador' | 'enviado' | 'aceptado' | 'rechazado'
 
 // Solo un borrador se recalcula con la lista vigente. Enviado, aceptado y
@@ -177,6 +198,13 @@ export interface Presupuesto {
    *  el PRIMERO: lo que importa es el numero que el vio, no el intermedio que
    *  nunca existio para el. */
   totalAnterior?: number
+  /** Por que el ultimo recalculo no se pudo hacer.
+   *
+   *  Mientras esta, `totalEfectivo` es el de antes y `listaPreciosId` sigue
+   *  apuntando a la lista con la que se calculo, que puede no ser la vigente:
+   *  las dos cosas son ciertas y por eso no se tocan. Se limpia sola en cuanto
+   *  el calculo vuelve a funcionar. */
+  fallaDeCalculo?: FallaDeCalculo
 }
 
 // ESPECIFICACION 4.4. La fila es la lista entera, no un diff contra la

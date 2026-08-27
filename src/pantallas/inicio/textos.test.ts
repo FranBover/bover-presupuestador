@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
+  avisoDeFalla,
   avisoDeListaVieja,
   avisoDeSinClienteEnLaBusqueda,
   NOMBRE_DE_ESTADO,
@@ -117,5 +118,32 @@ describe('el aviso de que los precios se movieron', () => {
     // que dice "de $0 a $0" es ruido.
     expect(preciosMovidos(208300, 208300)).toBe(null)
     expect(preciosMovidos(0, 0)).toBe(null)
+  })
+})
+
+describe('el aviso de que no se puede calcular', () => {
+  const falla = (motivo: 'falta_precio' | 'otro') => ({
+    motivo,
+    detalle: 'lo que sea',
+    ocurrioEn: '2026-08-26T10:00:00.000Z',
+  })
+
+  test('dice que el total no sirve, no cuál fue el error', () => {
+    // Lo que Fernando necesita saber es que no puede confiar en ese número.
+    expect(avisoDeFalla(falla('falta_precio'))).toStrictEqual({
+      titulo: 'No se puede calcular.',
+      accion: 'Falta cargar un precio en la lista',
+    })
+  })
+
+  test('cuando no hay nada que arreglar, no promete una pantalla', () => {
+    expect(avisoDeFalla(falla('otro'))).toStrictEqual({
+      titulo: 'No se puede calcular.',
+      accion: 'El total es el de la última vez que se pudo',
+    })
+  })
+
+  test('sin falla no hay aviso', () => {
+    expect(avisoDeFalla(undefined)).toBe(null)
   })
 })

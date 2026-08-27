@@ -3,7 +3,12 @@
  * si manana cambia el esquema, cambia solamente este archivo.
  */
 
-import { estaCongelado, type EstadoPresupuesto, type Falta } from '../datos/tipos.ts'
+import {
+  estaCongelado,
+  type EstadoPresupuesto,
+  type FallaDeCalculo,
+  type Falta,
+} from '../datos/tipos.ts'
 
 const id = (valor: string) => encodeURIComponent(valor)
 
@@ -49,13 +54,22 @@ export const patrones = {
  *
  * Uno que ya no es borrador va siempre al resumen: no hay nada que completar,
  * y el resumen es de donde salen el PDF y el modo cliente.
+ *
+ * Antes que todo eso: si el presupuesto no se puede calcular porque falta un
+ * precio, va a la pantalla de precios, que es donde se arregla. Seguir
+ * cargandolo no sirve de nada mientras el total no se pueda sacar.
  */
 export function dondeQuedo(presupuesto: {
   id: string
   estado: EstadoPresupuesto
   falta: Falta[]
+  fallaDeCalculo?: FallaDeCalculo
 }): string {
   if (estaCongelado(presupuesto.estado)) return rutas.resumen(presupuesto.id)
+
+  // Solo este motivo tiene adonde ir. Cualquier otro sigue el camino normal:
+  // llevarlo a una pantalla que no arregla nada seria peor que no llevarlo.
+  if (presupuesto.fallaDeCalculo?.motivo === 'falta_precio') return rutas.precios()
 
   switch (presupuesto.falta[0]?.requisito) {
     case 'cliente':

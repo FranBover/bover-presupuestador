@@ -1,4 +1,4 @@
-import type { EstadoPresupuesto } from '../../datos/tipos.ts'
+import type { EstadoPresupuesto, FallaDeCalculo } from '../../datos/tipos.ts'
 import { contar } from '../precios/textos.ts'
 import { DIAS_PARA_VENCER, formatearPesos } from '../precios/logica.ts'
 
@@ -71,6 +71,33 @@ export function totalEnLaFila(totalEfectivo: number): string {
 export function preciosMovidos(anterior: number | undefined, ahora: number): string | null {
   if (anterior === undefined || anterior === ahora) return null
   return `Los precios cambiaron · de $${formatearPesos(anterior)} a $${formatearPesos(ahora)}`
+}
+
+/**
+ * Lo que se dice en la fila de un presupuesto que el motor no pudo cotizar.
+ *
+ * Pesa mas que "los precios cambiaron" y lo tapa: ahi el numero es viejo, aca
+ * no corresponde a ningun precio real, y eso es mas urgente. Por eso el titulo
+ * dice que el total NO ES el del presupuesto, en vez de explicar el error: lo
+ * que Fernando necesita saber es que no puede confiar en ese numero.
+ *
+ * La accion es lo unico que cambia segun el motivo, porque es lo unico que
+ * cambia para el: si falta un precio, hay algo que hacer y la fila lo lleva
+ * ahi. Si es otra cosa, no hay ninguna pantalla que lo arregle y prometerle una
+ * seria mentirle.
+ */
+export function avisoDeFalla(falla: FallaDeCalculo | undefined): {
+  titulo: string
+  accion: string
+} | null {
+  if (!falla) return null
+  return {
+    titulo: 'No se puede calcular.',
+    accion:
+      falla.motivo === 'falta_precio'
+        ? 'Falta cargar un precio en la lista'
+        : 'El total es el de la última vez que se pudo',
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

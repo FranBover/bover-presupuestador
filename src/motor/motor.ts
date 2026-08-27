@@ -636,5 +636,5 @@ export type {
   Herrajes,
   ConsumoPlacas,
 } from './dominio.ts'
-export { LISTA_CUADERNO, pendientes } from './precios.ts'
+export { LISTA_CUADERNO, pendientes, PrecioFaltante } from './precios.ts'
 export type { ItemPrecio, ListaPrecios, Confianza, CategoriaPrecio } from './precios.ts'

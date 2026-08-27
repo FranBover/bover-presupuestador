@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { faltaParaEmitir, type EstadoPresupuesto, type Presupuesto } from '../datos/tipos.ts'
+import {
+  faltaParaEmitir,
+  type EstadoPresupuesto,
+  type FallaDeCalculo,
+  type Presupuesto,
+} from '../datos/tipos.ts'
 import { dondeQuedo, rutas } from './rutas'
 
 describe('rutas', () => {
@@ -54,5 +59,30 @@ describe('adonde lleva tocar una fila', () => {
       expect(dondeQuedo(presupuesto(estado, null, 0))).toBe('/presupuesto/p1/resumen')
       expect(dondeQuedo(presupuesto(estado, 'c1', 1))).toBe('/presupuesto/p1/resumen')
     }
+  })
+
+  const falla = (motivo: FallaDeCalculo['motivo']): FallaDeCalculo => ({
+    motivo,
+    detalle: 'lo que sea',
+    ocurrioEn: '2026-08-26T10:00:00.000Z',
+  })
+
+  it('si falta un precio va a la pantalla de precios, que es donde se arregla', () => {
+    // Gana sobre todo lo demas: seguir cargandolo no sirve mientras el total no
+    // se pueda sacar.
+    const con = (p: ReturnType<typeof presupuesto>) => ({
+      ...p,
+      fallaDeCalculo: falla('falta_precio'),
+    })
+    expect(dondeQuedo(con(presupuesto('borrador', null, 0)))).toBe('/precios')
+    expect(dondeQuedo(con(presupuesto('borrador', 'c1', 0)))).toBe('/precios')
+    expect(dondeQuedo(con(presupuesto('borrador', 'c1', 1)))).toBe('/precios')
+  })
+
+  it('cualquier otro motivo sigue el camino normal', () => {
+    // Llevarlo a una pantalla que no arregla nada seria peor que no llevarlo.
+    const con = (p: ReturnType<typeof presupuesto>) => ({ ...p, fallaDeCalculo: falla('otro') })
+    expect(dondeQuedo(con(presupuesto('borrador', null, 0)))).toBe('/presupuesto/p1/cliente')
+    expect(dondeQuedo(con(presupuesto('borrador', 'c1', 1)))).toBe('/presupuesto/p1/resumen')
   })
 })

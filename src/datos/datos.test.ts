@@ -1038,6 +1038,126 @@ describe('abrir un presupuesto y la lista de precios', () => {
     expect(await abrirPresupuesto(db, 'no-existe')).toBe(undefined)
   })
 
+  // ───────────────────────────────────────────────────────────────────────────
+  // Cuando el motor no puede cotizarlo
+  //
+  // Se provoca con un acabado exterior que apunta a un codigo de precio que la
+  // lista no tiene: el motor pide ese precio y tira PrecioFaltante. Es lo que
+  // pasa hoy con un acabado agregado despues de la lista con la que se cotiza.
+  // ───────────────────────────────────────────────────────────────────────────
+
+  async function borradorQueNoSePuedeCalcular() {
+    const blanco = buscar('Blanco liso')
+    const roto: Acabado = {
+      id: nuevoId(),
+      nombre: 'Acabado sin precio',
+      colorHex: '#3C1808',
+      codigoPrecio: 'no_esta_en_la_lista',
+      esBlanco: false,
+      confianzaPrecio: 'pendiente',
+      origen: 'test',
+    }
+    await db.acabados.add(roto)
+
+    // Se escribe a mano: guardarPresupuesto ya no puede calcularlo, y lo que se
+    // quiere es un borrador con un total viejo de cuando si se podia.
+    const p = await crearPresupuesto(db, cliente.id)
+    const conMueble: Presupuesto = {
+      ...p,
+      muebles: [muebleGuardado(blanco.id, roto.id)],
+      totalEfectivo: 999000,
+    }
+    await db.presupuestos.put(conMueble)
+    return conMueble
+  }
+
+  test('guardar una version nueva no lo bloquea, pero deja el motivo escrito', async () => {
+    const p = await borradorQueNoSePuedeCalcular()
+
+    // La actualizacion de precios se completa igual: un presupuesto roto no
+    // puede dejar a Fernando sin poder actualizar la lista.
+    const nueva = await ajustarPorcentaje(db, 15)
+    expect(nueva.version).toBe(2)
+
+    const leido = await obtenerPresupuesto(db, p.id)
+    expect(leido?.fallaDeCalculo?.motivo).toBe('falta_precio')
+    expect(leido?.fallaDeCalculo?.codigoItem).toBe('no_esta_en_la_lista')
+    // Y no miente: se queda con el total y la lista con los que se calculo.
+    expect(leido?.totalEfectivo).toBe(999000)
+    expect(leido?.listaPreciosId).toBe(p.listaPreciosId)
+    expect(leido?.totalAnterior).toBe(undefined)
+  })
+
+  test('la falla se limpia sola cuando el calculo vuelve a funcionar', async () => {
+    const p = await borradorQueNoSePuedeCalcular()
+    await ajustarPorcentaje(db, 15)
+    expect((await obtenerPresupuesto(db, p.id))?.fallaDeCalculo?.motivo).toBe('falta_precio')
+
+    // Aparece el precio que faltaba y se guarda otra version.
+    const vigente = await listaVigente(db)
+    if (!vigente) throw new Error('sin lista')
+    await guardarVersion(
+      db,
+      {
+        ...vigente.items,
+        no_esta_en_la_lista: {
+          codigo: 'no_esta_en_la_lista',
+          descripcion: 'Placa que faltaba',
+          unidad: 'placa',
+          categoria: 'placas',
+          precio: 200000,
+          actualizadoEn: '2026-08-26',
+          confianza: 'confirmado',
+          origen: 'test',
+        },
+      },
+      'Con el precio que faltaba',
+    )
+
+    const leido = await obtenerPresupuesto(db, p.id)
+    expect(leido?.fallaDeCalculo).toBe(undefined)
+    expect(leido?.totalEfectivo).toBeGreaterThan(0)
+    expect(leido?.totalEfectivo).not.toBe(999000)
+    expect(leido?.listaPreciosId).toBe((await listaVigente(db))?.id)
+  })
+
+  test('guardar el borrador guarda lo que escribio, con el motivo al lado', async () => {
+    const p = await borradorQueNoSePuedeCalcular()
+
+    // El guardado es automatico y en cada cambio: perder el mueble a medio
+    // cargar seria peor que no saber el total.
+    const { presupuesto: guardado } = await guardarPresupuesto(db, { ...p, diasEntrega: 40 })
+    expect(guardado.diasEntrega).toBe(40)
+    expect(guardado.fallaDeCalculo?.motivo).toBe('falta_precio')
+    expect(guardado.totalEfectivo).toBe(999000)
+  })
+
+  test('no se puede emitir uno que no se puede calcular', async () => {
+    const p = await borradorQueNoSePuedeCalcular()
+    await expect(guardarPresupuesto(db, { ...p, estado: 'enviado' })).rejects.toThrow(
+      /No se puede emitir sin poder calcularlo/,
+    )
+    expect((await obtenerPresupuesto(db, p.id))?.estado).toBe('borrador')
+  })
+
+  test('abrirlo no explota y no inventa un aviso de recalculo', async () => {
+    const p = await borradorQueNoSePuedeCalcular()
+    await ajustarPorcentaje(db, 15)
+
+    const abierto = await abrirPresupuesto(db, p.id)
+    expect(abierto?.aviso).toBe(undefined)
+    expect(abierto?.presupuesto.fallaDeCalculo?.motivo).toBe('falta_precio')
+    expect(abierto?.presupuesto.totalEfectivo).toBe(999000)
+  })
+
+  test('la fila de la pantalla 1 se entera', async () => {
+    const p = await borradorQueNoSePuedeCalcular()
+    await ajustarPorcentaje(db, 15)
+
+    const fila = (await listarPresupuestos(db)).find((x) => x.id === p.id)
+    expect(fila?.fallaDeCalculo?.motivo).toBe('falta_precio')
+  })
+
   test('el store expone el aviso de recalculo y se puede descartar', async () => {
     const p = await borradorConMueble()
     await ajustarPorcentaje(db, 15)

@@ -7,6 +7,7 @@ import { contiene } from '../../datos/texto.ts'
 import { dondeQuedo, rutas } from '../../rutas/rutas'
 import type { DatosDeInicio } from './cargador.ts'
 import {
+  avisoDeFalla,
   avisoDeListaVieja,
   avisoDeSinClienteEnLaBusqueda,
   NOMBRE_DE_ESTADO,
@@ -138,7 +139,12 @@ function PantallaVacia({ boton }: { boton: ReactNode }) {
 
 function Fila({ presupuesto }: { presupuesto: ResumenPresupuesto }) {
   const sinCliente = presupuesto.clienteNombre === null
-  const movimiento = preciosMovidos(presupuesto.totalAnterior, presupuesto.totalEfectivo)
+  const falla = avisoDeFalla(presupuesto.fallaDeCalculo)
+  // La falla tapa al movimiento de precios. Los dos hablan del total, y el que
+  // dice que el número no sirve gana sobre el que dice que cambió.
+  const movimiento = falla
+    ? null
+    : preciosMovidos(presupuesto.totalAnterior, presupuesto.totalEfectivo)
 
   return (
     <li className="border-b border-linea last:border-b-0">
@@ -155,10 +161,19 @@ function Fila({ presupuesto }: { presupuesto: ResumenPresupuesto }) {
           {movimiento && (
             <span className="mt-0.5 block text-xs font-semibold text-alerta">{movimiento}</span>
           )}
+          {falla && (
+            // Con más peso que el aviso de precios: recuadro y fondo, no una
+            // línea más de texto. El total que se ve al lado no corresponde a
+            // ningún precio real y eso no puede pasar desapercibido.
+            <span className="mt-1 block rounded border border-alerta bg-alerta/10 px-1.5 py-0.5 text-xs text-alerta">
+              <strong>{falla.titulo}</strong> {falla.accion}
+            </span>
+          )}
         </span>
 
         <span className="text-right">
-          <span className="block text-base tabular-nums text-tinta">
+          {/* Apagado cuando no se pudo calcular: es el total de antes. */}
+          <span className={`block text-base tabular-nums ${falla ? 'text-tinta-3' : 'text-tinta'}`}>
             {totalEnLaFila(presupuesto.totalEfectivo)}
           </span>
           <SelloEstado estado={presupuesto.estado} />

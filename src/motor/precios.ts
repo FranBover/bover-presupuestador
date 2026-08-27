@@ -166,9 +166,27 @@ export const LISTA_CUADERNO: ListaPrecios = {
   },
 }
 
+/**
+ * La lista no tiene el item que el calculo pidio.
+ *
+ * Es una clase y no un Error suelto para que quien lo agarre pueda distinguirlo
+ * de cualquier otra falla sin leerle el mensaje: un `instanceof` no se rompe el
+ * dia que la frase cambie. Quien lo necesita es la capa de datos, que segun sea
+ * esto u otra cosa lleva a Fernando a la pantalla de precios o no.
+ */
+export class PrecioFaltante extends Error {
+  readonly codigo: string
+
+  constructor(codigo: string) {
+    super(`No hay precio cargado para "${codigo}"`)
+    this.name = 'PrecioFaltante'
+    this.codigo = codigo
+  }
+}
+
 export function precio(lista: ListaPrecios, codigo: string): number {
   const it = lista.items[codigo]
-  if (!it) throw new Error(`No hay precio cargado para "${codigo}"`)
+  if (!it) throw new PrecioFaltante(codigo)
   return it.precio
 }
 
