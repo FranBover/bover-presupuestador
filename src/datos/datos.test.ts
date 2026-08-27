@@ -670,6 +670,39 @@ describe('conversion de MuebleGuardado al Mueble del motor', () => {
     expect(avisos[0].mensaje).toContain('Nogal')
   })
 
+  test('avisa cuando el mueble lleva zocalo, porque el zocalo no se cotiza', () => {
+    const blanco = buscar('Blanco liso')
+    const roble = buscar('Roble dakar')
+    const { avisos } = aMuebleDelMotor(
+      muebleGuardado(blanco.id, roble.id, { llevaZocalo: true, alturaZocalo: 10 }),
+      catalogo,
+    )
+    expect(avisos.map((a) => a.codigo)).toStrictEqual(['zocalo_no_se_cobra'])
+    expect(avisos[0].gravedad).toBe('aviso')
+    expect(avisos[0].muebleId).toBe('m1')
+  })
+
+  test('sin zocalo no dice nada del zocalo', () => {
+    const blanco = buscar('Blanco liso')
+    const roble = buscar('Roble dakar')
+    const { avisos } = aMuebleDelMotor(muebleGuardado(blanco.id, roble.id), catalogo)
+    expect(avisos.map((a) => a.codigo)).not.toContain('zocalo_no_se_cobra')
+  })
+
+  test('el zocalo no mueve el total: el aviso es lo unico que hay', () => {
+    // Si algun dia el total cambia, este test se cae y es la senal de que el
+    // aviso ya no corresponde. Hasta entonces, lo que dice es cierto.
+    const blanco = buscar('Blanco liso')
+    const sin = aMuebleDelMotor(muebleGuardado(blanco.id, blanco.id), catalogo).mueble
+    const con = aMuebleDelMotor(
+      muebleGuardado(blanco.id, blanco.id, { llevaZocalo: true, alturaZocalo: 10 }),
+      catalogo,
+    ).mueble
+    expect(cotizarMueble(con, LISTA_CUADERNO).efectivo).toBe(
+      cotizarMueble(sin, LISTA_CUADERNO).efectivo,
+    )
+  })
+
   test('un acabado exterior desconocido se cobra revestido y sale como error', () => {
     const blanco = buscar('Blanco liso')
     const { mueble, avisos } = aMuebleDelMotor(muebleGuardado(blanco.id, 'no-existe'), catalogo)

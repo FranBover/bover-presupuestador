@@ -29,6 +29,16 @@ No preguntar "¿tenés una lista de precios?" — ya sabemos que sí y que no la
 
 Anotar también **qué acabados revestidos maneja**, con nombre comercial y a qué gama de precio pertenece cada uno. Eso alimenta el catálogo y el color del render 3D.
 
+### El zócalo
+
+**¿Lo comprás hecho por metro o lo cortás de la misma placa?** Y cuando lleva, **¿corre solo por el frente o también por los costados que quedan a la vista?**
+
+Hoy el sistema **no lo está cobrando en ningún caso**. El mueble guarda que lleva zócalo y con qué altura, se va a imprimir en el PDF, y no entra en la cuenta por ningún lado.
+
+No es una pregunta de detalle: las dos respuestas dan dos implementaciones distintas. Comprado por metro es una línea de precio más, como las bisagras. Cortado de la placa es una pieza que entra al plan de corte y **cambia el conteo de placas**, que es justo el número que el hito 6 va a calibrar contra el cuaderno. Elegir mal ahora ensucia esa calibración.
+
+Va acá arriba y no en la prioridad 2 porque mientras tanto cada mueble con zócalo se cotiza por debajo del costo. El sistema ya avisa cuando pasa, pero avisar no es cobrar.
+
 ### Diez presupuestos viejos del cuaderno
 
 El más importante después de los precios, y el que menos lo parece.

@@ -10,10 +10,10 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
-Estado hoy, al cerrar el hito 2: **§1 a §13 y §15 resueltos**. Queda abierto
+Estado hoy, en la tarea 3.2: **§1 a §13 y §15 resueltos**. Quedan abiertos
 **§14**, que es la causa de fondo de §15 y **tiene que cerrarse antes de la
-calibración del hito 6**. Los huecos de documentos del final se van cerrando a
-medida que aparecen. `npm test` da 196 en verde.
+calibración del hito 6**, y **§16** (el zócalo no se cobra). Los huecos de
+documentos del final se van cerrando a medida que aparecen. `npm test` da 315 en verde.
 
 ---
 
@@ -232,6 +232,49 @@ Vale anotarlo aparte de §14 por dos razones. Una: confirma que el problema no e
 teórico, ya se ve escrito en pantalla. Y dos: cuando se separe en dos campos hay
 que acordarse de que **hay una interfaz mostrándolo**, no solo un planificador
 usándolo.
+
+---
+
+### 16 · El zócalo se guarda, se va a imprimir y no se cobra nunca
+
+> **SIN RESOLVER.** Falta una respuesta de Fernando. Desde la tarea 3.2 el
+> sistema al menos lo dice: `aMuebleDelMotor` levanta el aviso
+> `zocalo_no_se_cobra` cuando el mueble lo lleva.
+
+`MuebleGuardado` tiene `llevaZocalo` y `alturaZocalo`, Fernando los va a poder
+marcar en la pantalla de terminaciones, y **`cotizarMueble` no cotiza el zócalo
+por ningún lado**: ni como línea de precio ni como pieza del plan de corte. El
+dato se guarda, se va a imprimir en el PDF, y no está en la cuenta. Un mueble
+con zócalo se cotiza por debajo del costo, en silencio.
+
+Hay un test que fija eso: con zócalo y sin zócalo, el efectivo da idéntico. El
+día que el total cambie, ese test se cae y avisa que el aviso ya no corresponde.
+
+**No se arregla de fondo porque hay dos implementaciones posibles y la que vale
+depende de una respuesta que no tenemos.** Si Fernando lo compra hecho por
+metro, es una línea de precio como las bisagras, y el ítem `zocalo` de la lista
+—hoy en 0— pasa a tener sentido. Si lo corta de la misma placa, es una `Pieza`
+que entra al plan de corte y **cambia el conteo de placas**, que es el número
+que el hito 6 calibra contra el cuaderno. Elegir a ciegas es cocinar una
+suposición adentro de esa calibración.
+
+Está preguntado en `PREGUNTAS-FERNANDO.md`, prioridad 1, junto con si el zócalo
+corre solo por el frente o también por los costados a la vista.
+
+**Los otros ítems que no se cobran no son el mismo caso**, y conviene dejarlo
+escrito para no "arreglar" lo que está bien:
+
+- **`tapacantos` está en 0 a propósito.** Su propio origen lo dice: *va dentro
+  del 10 % de varios, no se cotiza aparte*. Cobrarlo como línea sería cobrarlo
+  dos veces.
+- **`kit` y `perfil_aluminio` no es que no se cobren: no están modelados.** No
+  hay ningún campo del mueble que los pida. `perfil_aluminio` aparece en el
+  cuaderno con precio inferido y `kit` con precio pero sin que se sepa qué
+  incluye, y ninguno de los dos tiene todavía una pregunta en el modelo que los
+  haga entrar al cálculo. Cuando exista el campo, entran solos.
+
+El zócalo es el único de los tres donde el dato **ya existe en el modelo** y el
+cálculo lo ignora. Por eso es el único que lleva aviso.
 
 ---
 
