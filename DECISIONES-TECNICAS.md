@@ -514,6 +514,26 @@ borrador vacío, la navegación de la fila, el recálculo adelantado y el aviso 
 que no se puede calcular— queda en **426,55 KB (gzip 136,03 KB)**, o sea
 **+8,58 KB** más. El CSS no se movió: son reglas, no pantalla.
 
+### Al cerrar la tarea 3.2
+
+```
+dist/assets/index-*.js    435,13 KB   (gzip 138,55 KB)
+dist/assets/index-*.css    17,67 KB   (gzip   4,19 KB)
+precache                   15 entradas, 469,76 KiB
+```
+
+**+8,58 KB** contra los 426,55 del cierre de la 3.1, y es la pantalla 2 entera:
+el loader, el formulario con sus seis campos, el autocompletado, el cableado del
+autoguardado y el aviso del zócalo en la conversión.
+
+Ninguna dependencia nueva. `createStore` y `useStore` salen del mismo Zustand
+que ya estaba adentro por el store del presupuesto en curso, así que el store
+propio de la pantalla no costó una biblioteca más.
+
+El CSS creció apenas +0,21 KB: el formulario reusa las clases que ya generaban
+la pantalla 1 y la de precios. Es la primera vez que se aplana, que es lo que se
+esperaba.
+
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
 
