@@ -1,6 +1,6 @@
 import type { ItemPrecio } from '../../motor/motor.ts'
 import type { Acabado } from '../../datos/tipos.ts'
-import { formatearPesos } from './logica.ts'
+import { formatearPesos } from '../../formato.ts'
 import { avisoDeGamasSupuestas, explicacionDeGama } from './textos.ts'
 
 const SELLO_GAMA = {

@@ -1,10 +1,10 @@
 import type { Confianza, ItemPrecio } from '../../motor/motor.ts'
 import type { Respaldo } from '../../datos/respaldo.ts'
+import { contar, formatearPesos } from '../../formato.ts'
 import {
   diasEntre,
   DIAS_PARA_VENCER,
   estadoDelItem,
-  formatearPesos,
   formatearPorcentaje,
   type CambioDePrecio,
   type ResumenAjuste,
@@ -25,11 +25,6 @@ import {
 // Regla para el hito 3: si un texto tiene un numero adentro o cambia de forma
 // segun una cantidad, se arma aca y se testea entero.
 // ─────────────────────────────────────────────────────────────────────────────
-
-/** "1 cambio" / "3 cambios". */
-export function contar(n: number, singular: string, plural: string): string {
-  return `${n} ${n === 1 ? singular : plural}`
-}
 
 export interface Mensaje {
   pregunta: string

@@ -1,12 +1,8 @@
-import { contar } from '../precios/textos.ts'
+import { contar } from '../../formato.ts'
 import { DIGITOS_CUIT, DIGITOS_TELEFONO, soloDigitos, telefonoRazonable } from './logica.ts'
 
 // Los textos de la pantalla 2. La regla de DECISIONES-TECNICAS 0: si un texto
 // lleva una cantidad adentro, se arma en una funcion pura y se testea completo.
-//
-// `contar` se importa de la pantalla de precios, que es la cuarta importacion
-// cruzada entre pantallas. Anotado en el informe de la 3.2: el lugar comun para
-// estos ayudantes se mudo a la 3.3, con su propio commit.
 
 export const TITULO = 'Cliente'
 

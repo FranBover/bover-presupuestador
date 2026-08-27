@@ -1,14 +1,13 @@
+import { contar, formatearPesos } from '../../formato.ts'
 import type { EstadoPresupuesto, FallaDeCalculo } from '../../datos/tipos.ts'
-import { contar } from '../precios/textos.ts'
-import { DIAS_PARA_VENCER, formatearPesos } from '../precios/logica.ts'
+import { DIAS_PARA_VENCER } from '../precios/logica.ts'
 
 // Los textos de la pantalla 1, armados enteros. La regla es la de
 // DECISIONES-TECNICAS 0: si un texto lleva una cantidad adentro, se arma en una
 // funcion pura y se testea completo.
 //
-// `contar`, `formatearPesos` y `DIAS_PARA_VENCER` se importan de la pantalla de
-// precios en vez de reescribirse. Cuando una tercera pantalla los pida conviene
-// mudarlos a un lugar comun; con dos todavia no paga.
+// `DIAS_PARA_VENCER` sigue viniendo de la pantalla de precios y esta bien: es
+// una regla de precios, no formato. Lo que era formato se mudo a src/formato.ts.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El aviso de precios viejos

@@ -6,7 +6,6 @@ import {
   antiguedadDeLaLista,
   avisoDeGamasSupuestas,
   avisoDeSinCargar,
-  contar,
   origenAMano,
   textoDeEnlaceAHistorial,
   explicacionDeGama,
@@ -44,14 +43,6 @@ function item(precio: number, actualizadoEn = HOY, extra: Partial<ItemPrecio> = 
 function cambio(descripcion: string, antes: number, despues: number): CambioDePrecio {
   return { codigo: 'x', descripcion, antes, despues }
 }
-
-describe('contar', () => {
-  test('concuerda en singular y en plural', () => {
-    expect(contar(0, 'cambio', 'cambios')).toBe('0 cambios')
-    expect(contar(1, 'cambio', 'cambios')).toBe('1 cambio')
-    expect(contar(2, 'cambio', 'cambios')).toBe('2 cambios')
-  })
-})
 
 describe('estado de un ítem, texto entero', () => {
   test('sin precio cargado', () => {

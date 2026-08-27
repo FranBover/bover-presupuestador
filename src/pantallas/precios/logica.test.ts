@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { formatearPesos } from '../../formato.ts'
 import { LISTA_CUADERNO, type ItemPrecio } from '../../motor/motor.ts'
 import {
   agruparPorCategoria,
@@ -9,7 +10,6 @@ import {
   estadoDelItem,
   estaSinCargar,
   estaVencido,
-  formatearPesos,
   formatearPorcentaje,
   interpretarPesos,
   interpretarPorcentaje,
@@ -116,21 +116,10 @@ describe('categorias de los trece items', () => {
   })
 })
 
-describe('pesos a la argentina', () => {
-  test('se formatea con punto de miles y sin decimales', () => {
-    expect(formatearPesos(93000)).toBe('93.000')
-    expect(formatearPesos(0)).toBe('0')
-    expect(formatearPesos(999)).toBe('999')
-    expect(formatearPesos(1000)).toBe('1.000')
-    expect(formatearPesos(1234567)).toBe('1.234.567')
-    expect(formatearPesos(122200)).toBe('122.200')
-  })
-
-  test('redondea, no trunca', () => {
-    expect(formatearPesos(1000.6)).toBe('1.001')
-    expect(formatearPesos(1000.4)).toBe('1.000')
-  })
-
+// El formato de los pesos se testea en src/formato.test.ts, con la funcion.
+// Lo que queda aca es interpretarPesos, que es de esta pantalla: es lo que se
+// hace con lo que Fernando tipea en el campo de precio.
+describe('interpretar lo que se tipea', () => {
   test('lo que se tipea se interpreta bien', () => {
     expect(interpretarPesos('93000')).toBe(93000)
     expect(interpretarPesos('93.000')).toBe(93000)

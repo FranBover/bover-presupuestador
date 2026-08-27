@@ -46,18 +46,6 @@ export function estadoDelItem(item: ItemPrecio, hoy: string): EstadoItem {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * 93000 -> "93.000". A la argentina, que es como los lee el.
- *
- * Agrupado a mano en vez de toLocaleString para que no dependa de que datos de
- * idioma tenga el dispositivo: el mismo numero se ve igual en todos lados.
- */
-export function formatearPesos(n: number): string {
-  const entero = Math.round(Math.abs(n))
-  const conPuntos = entero.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return n < 0 ? `-${conPuntos}` : conPuntos
-}
-
-/**
  * Lo que se tipea, de vuelta a numero. Devuelve null si no se entiende.
  *
  * Se interpreta a la argentina: el punto separa miles y la coma decimales. Los

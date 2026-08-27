@@ -13,7 +13,8 @@ import { patrones } from '../../rutas/rutas'
 import { limpiarBase, montarRuta } from '../../pruebas/montar.tsx'
 import { Inicio } from './Inicio.tsx'
 import { cargarInicio } from './cargador.ts'
-import { formatearPesos, hoyISO } from '../precios/logica.ts'
+import { formatearPesos } from '../../formato.ts'
+import { hoyISO } from '../precios/logica.ts'
 
 /**
  * La lista de presupuestos, acotada.

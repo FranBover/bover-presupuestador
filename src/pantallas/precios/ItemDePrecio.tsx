@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ItemPrecio } from '../../motor/motor.ts'
-import { formatearPesos, interpretarPesos } from './logica.ts'
+import { formatearPesos } from '../../formato.ts'
+import { interpretarPesos } from './logica.ts'
 import { textoDeEstado, textoDeOrigen } from './textos.ts'
 import { SelloConfianza } from './piezas.tsx'
 

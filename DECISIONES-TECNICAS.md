@@ -523,6 +523,11 @@ dist/assets/index-*.css    17,67 KB   (gzip   4,19 KB)
 precache                   15 entradas, 469,76 KiB
 ```
 
+Con los cuatro arreglos de después —el formato del teléfono, la versión del
+build y la mudanza de `contar` y `formatearPesos`— queda en **435,69 KB (gzip
+138,76 KB)**, o sea **+0,56 KB**. La mudanza no costó nada: es el mismo código
+en otro archivo, y el empaquetador lo pone en el mismo lugar.
+
 **+8,58 KB** contra los 426,55 del cierre de la 3.1, y es la pantalla 2 entera:
 el loader, el formulario con sus seis campos, el autocompletado, el cableado del
 autoguardado y el aviso del zócalo en la conversión.
@@ -829,6 +834,25 @@ día que el zócalo entre al motor, va a cotizar en 0 en silencio, que es
 justamente lo que `CLAUDE.md` dice que no puede pasar — *un ítem en 0 no es un
 ítem gratis*. Eso no es una falla de cálculo, es un cálculo que sale mal sin
 avisar, y se decide cuando el zócalo entre.
+
+### `contar` y `formatearPesos` viven en `src/formato.ts`
+
+Estaban en `pantallas/precios/`, que fue la primera pantalla que los necesitó.
+Con la pantalla 1 quedó una importación cruzada entre pantallas; con la 2,
+cuatro. Una pantalla importando de otra es una dependencia que no debería
+existir: el día que se toque la de precios se lleva puestas a las demás.
+
+Van sueltos en `src/` y no en `src/datos/` ni en un componente porque no son ni
+datos ni interfaz: son funciones puras de dar forma a un texto. Los tests se
+mudaron con ellas, a `src/formato.test.ts`.
+
+**Lo que se quedó en `precios/` es lo que es de precios.** `DIAS_PARA_VENCER`,
+`estaVencido` y `estaSinCargar` son reglas de la lista de precios, no formato, y
+que la pantalla 1 importe `DIAS_PARA_VENCER` está bien: usa esa regla.
+
+Quedan `diasEntre` y `hoyISO`, que sí son genéricas y las importa el loader de
+inicio. Son las próximas candidatas, pero van a un `fechas.ts` y no a
+`formato.ts`, así que se mudan cuando haya una tercera pantalla que las pida.
 
 ### La versión del build se ve en la pantalla de inicio
 
