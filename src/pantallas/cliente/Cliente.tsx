@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useLoaderData, useNavigate } from 'react-router-dom'
 import { createStore, useStore } from 'zustand'
 import { Marco } from '../../componentes/Marco'
 import { db } from '../../datos/db.ts'
 import {
+  borrarCliente,
   crearCliente,
   guardarCliente,
   guardarPresupuesto,
@@ -76,20 +77,45 @@ export function Cliente() {
   // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
   const referenciaPresupuesto = useRef(presupuesto)
   const referenciaAuto = useRef<Autoguardado | null>(null)
+  // El cliente que ESTA pantalla dio de alta, si dio alguno. Ver `descartarElCreado`.
+  const referenciaCreado = useRef<string | null>(null)
 
   const [sugerenciasVisibles, setSugerenciasVisibles] = useState(false)
 
-  useEffect(() => {
-    /** Vincula el presupuesto al cliente, si no lo estaba ya. */
-    async function vincular(clienteId: string) {
-      if (referenciaPresupuesto.current.clienteId === clienteId) return
-      const { presupuesto: guardado } = await guardarPresupuesto(db, {
-        ...referenciaPresupuesto.current,
-        clienteId,
-      })
-      referenciaPresupuesto.current = guardado
-    }
+  /** Vincula el presupuesto al cliente, si no lo estaba ya. */
+  const vincular = useCallback(async (clienteId: string) => {
+    if (referenciaPresupuesto.current.clienteId === clienteId) return
+    const { presupuesto: guardado } = await guardarPresupuesto(db, {
+      ...referenciaPresupuesto.current,
+      clienteId,
+    })
+    referenciaPresupuesto.current = guardado
+  }, [])
 
+  /**
+   * Tira el cliente que esta pantalla creo sola, cuando resulto no ser el bueno.
+   *
+   * Pasa siempre que Fernando escribe hacia un cliente que ya existe: tipea
+   * "jere", se para a mirar la lista de sugerencias, y en esa pausa el
+   * autoguardado ya dio de alta un cliente llamado "jere". Despues toca "Daniela
+   * Jerez" y el presupuesto queda bien, pero "jere" queda en la agenda para
+   * siempre — y peor, aparece en las sugerencias de la proxima vez.
+   *
+   * No alcanza con no crearlo: si iOS suspende la app en esa misma pausa, lo que
+   * escribio tiene que estar guardado igual. Asi que se crea, y si al final
+   * eligio otro, se borra.
+   *
+   * `borrarCliente` se niega a borrar uno que tenga presupuestos, y esa guarda
+   * es justo la que protege esto: se vincula primero y se borra despues.
+   */
+  const descartarElCreado = useCallback(async (idQueQueda: string) => {
+    const creado = referenciaCreado.current
+    if (!creado || creado === idQueQueda) return
+    referenciaCreado.current = null
+    await borrarCliente(db, creado)
+  }, [])
+
+  useEffect(() => {
     async function persistir(actual: EstadoDeLaPantalla) {
       // Sin nombre no se crea nada. Un cliente sin nombre no es un cliente, y
       // un presupuesto sin cliente es trabajo empezado, no un error.
@@ -108,6 +134,7 @@ export function Cliente() {
       }
 
       const creado = await crearCliente(db, datosDelCliente(actual))
+      referenciaCreado.current = creado.id
       // No dispara otro guardado: `interesa` solo mira los campos escritos.
       store.setState({ clienteId: creado.id })
       await vincular(creado.id)
@@ -129,7 +156,7 @@ export function Cliente() {
       // por el boton y no puede perder lo ultimo que escribio.
       void auto.volcar().then(() => auto.detener())
     }
-  }, [store])
+  }, [store, vincular])
 
   const sugerencias = sugerenciasVisibles
     ? sugerirClientes(clientes, estado.nombre, estado.clienteId)
@@ -139,12 +166,17 @@ export function Cliente() {
     store.setState({ [campo]: valor } as Partial<EstadoDeLaPantalla>)
   }
 
-  function elegir(elegido: ClienteGuardado) {
+  async function elegir(elegido: ClienteGuardado) {
     store.setState({ ...formularioDe(elegido), clienteId: elegido.id })
     setSugerenciasVisibles(false)
     // Elegir de una lista es una decision tomada, no un texto a medio escribir:
     // se vincula ya, sin esperar los 400 ms.
-    void referenciaAuto.current?.volcar()
+    await referenciaAuto.current?.volcar()
+    // Y se vincula aparte, porque si lo que escribio era identico al cliente que
+    // eligio, no hay ningun cambio pendiente que volcar y el volcado no hace
+    // nada. vincular es idempotente.
+    await vincular(elegido.id)
+    await descartarElCreado(elegido.id)
   }
 
   async function continuar() {
@@ -196,7 +228,7 @@ export function Cliente() {
                   <li key={c.id} className="border-t border-linea first:border-t-0">
                     <button
                       type="button"
-                      onClick={() => elegir(c)}
+                      onClick={() => void elegir(c)}
                       className="tocable w-full justify-start px-3 py-2 text-left text-base text-tinta"
                     >
                       {c.nombre}

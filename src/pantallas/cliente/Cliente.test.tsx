@@ -128,6 +128,47 @@ describe('el autocompletado', () => {
     expect(await db.clientes.count()).toBe(1)
   })
 
+  test('el cliente que el autoguardado creo a medio escribir no queda en la agenda', async () => {
+    // Encontrado mirandolo en el navegador. Fernando tipea "jere", se para a
+    // mirar la lista, y en esa pausa el autoguardado ya dio de alta un cliente
+    // llamado "jere". Despues toca "Daniela Jerez" y el presupuesto queda bien,
+    // pero "jere" quedaba en la agenda y aparecia en las sugerencias siguientes.
+    const daniela = await crearCliente(db, { nombre: 'Daniela Jerez', tipo: 'particular' })
+    const p = await crearPresupuesto(db)
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.type(screen.getByLabelText('Nombre'), 'jere')
+    // La pausa de mirar la lista: el debounce llega antes que el dedo.
+    await waitFor(async () => {
+      expect(await db.clientes.count()).toBe(2)
+    })
+
+    await usuario.click(screen.getByRole('button', { name: 'Daniela Jerez' }))
+
+    await waitFor(async () => {
+      expect((await db.clientes.toArray()).map((c) => c.nombre)).toStrictEqual(['Daniela Jerez'])
+    })
+    expect((await obtenerPresupuesto(db, p.id))?.clienteId).toBe(daniela.id)
+  })
+
+  test('elegir sin haber escrito nada de mas no borra ningun cliente', async () => {
+    const jose = await crearCliente(db, { nombre: 'José Peña', tipo: 'particular' })
+    const otro = await crearCliente(db, { nombre: 'Pedro Peñaloza', tipo: 'particular' })
+    const p = await crearPresupuesto(db)
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.type(screen.getByLabelText('Nombre'), 'pena')
+    await usuario.click(screen.getByRole('button', { name: 'José Peña' }))
+
+    await waitFor(async () => {
+      expect((await obtenerPresupuesto(db, p.id))?.clienteId).toBe(jose.id)
+    })
+    // El que no eligio sigue estando: solo se tira el que creo esta pantalla.
+    expect(await db.clientes.get(otro.id)).toBeDefined()
+  })
+
   test('editar un campo despues de elegir modifica ese cliente, no crea otro', async () => {
     const jose = await crearCliente(db, {
       nombre: 'José Peña',
