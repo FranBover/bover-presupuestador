@@ -5,7 +5,9 @@ import {
   cuitCompleto,
   datosDelCliente,
   DIGITOS_CUIT,
+  DIGITOS_TELEFONO,
   formatearCuit,
+  formatearTelefono,
   formularioDe,
   FORMULARIO_VACIO,
   hayNombre,
@@ -15,6 +17,7 @@ import {
   MINIMO_PARA_SUGERIR,
   soloDigitos,
   sugerirClientes,
+  telefonoRazonable,
   type FormularioCliente,
 } from './logica.ts'
 
@@ -62,6 +65,44 @@ describe('el CUIT', () => {
   })
 })
 
+describe('el telefono', () => {
+  test('se formatea como los del cuaderno: cuatro, guion, seis', () => {
+    // Los dos reales de ANALISIS-CUADERNO.
+    expect(formatearTelefono('2942477960')).toBe('2942-477960')
+    expect(formatearTelefono('2942-537041')).toBe('2942-537041')
+    expect(DIGITOS_TELEFONO).toBe(10)
+  })
+
+  test('el 9 del celular queda adelante y separado', () => {
+    expect(formatearTelefono('92942645924')).toBe('9 2942-645924')
+  })
+
+  test('once digitos que no empiezan con 9 no se formatean', () => {
+    // No es el 9 del celular: es un digito de mas, y ponerle el guion igual
+    // haria parecer bien formado a un numero que esta mal.
+    expect(formatearTelefono('12942645924')).toBe('12942645924')
+  })
+
+  test('con cualquier otra cantidad se ve lo que hay', () => {
+    expect(formatearTelefono('294247')).toBe('294247')
+    expect(formatearTelefono('')).toBe('')
+  })
+
+  test('limpia lo que no sea un numero', () => {
+    expect(formatearTelefono('2942 477960')).toBe('2942-477960')
+    // El +54 del pais suma dos digitos y no se saca: sacarlo seria decidir por
+    // el cual sobra. El aviso le dice que le sobran dos y el decide.
+    expect(formatearTelefono('+54 2942 47-79-60')).toBe('542942477960')
+  })
+
+  test('es razonable con diez, o con once si empieza en 9', () => {
+    expect(telefonoRazonable('2942477960')).toBe(true)
+    expect(telefonoRazonable('92942645924')).toBe(true)
+    expect(telefonoRazonable('294264592')).toBe(false)
+    expect(telefonoRazonable('129426459241')).toBe(false)
+  })
+})
+
 describe('que campos corresponden segun el tipo', () => {
   test('un particular no tiene razon social ni CUIT', () => {
     expect(camposDelTipo('particular')).toStrictEqual(['nombre', 'telefono', 'direccion'])
@@ -86,6 +127,11 @@ describe('lo que se guarda', () => {
     expect(datos.nombre).toBe('Milla Norma')
     expect(datos.telefono).toBeUndefined()
     expect(datos.direccion).toBeUndefined()
+  })
+
+  test('el telefono se guarda en digitos, no con el guion', () => {
+    const datos = datosDelCliente(form({ nombre: 'José Peña', telefono: '2942-477960' }))
+    expect(datos.telefono).toBe('2942477960')
   })
 
   test('una empresa guarda razon social y los digitos del CUIT', () => {
@@ -119,7 +165,7 @@ describe('lo que se guarda', () => {
     expect(hayNombre(form({ nombre: 'Daniela' }))).toBe(true)
     expect(hayNombre(form({ nombre: '   ' }))).toBe(false)
     // Con telefono y direccion pero sin nombre, sigue sin haber cliente.
-    expect(hayNombre(form({ telefono: '299 1234', direccion: 'Rivadavia 100' }))).toBe(false)
+    expect(hayNombre(form({ telefono: '2942477960', direccion: 'Rivadavia 100' }))).toBe(false)
   })
 })
 
@@ -133,7 +179,7 @@ describe('el formulario y el cliente guardado', () => {
     expect(
       formularioDe(
         cliente('c1', 'Constructora del Sur', {
-          telefono: '299 1234',
+          telefono: '2942-477960',
           tipo: 'empresa',
           razonSocial: 'Constructora del Sur SRL',
           cuit: '30-71234567-8',
@@ -141,7 +187,7 @@ describe('el formulario y el cliente guardado', () => {
       ),
     ).toStrictEqual({
       nombre: 'Constructora del Sur',
-      telefono: '299 1234',
+      telefono: '2942477960',
       direccion: '',
       tipo: 'empresa',
       razonSocial: 'Constructora del Sur SRL',

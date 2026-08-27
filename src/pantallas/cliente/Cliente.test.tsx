@@ -88,6 +88,40 @@ describe('los campos de empresa', () => {
   })
 })
 
+describe('el telefono', () => {
+  test('se formatea como los del cuaderno y avisa sin bloquear cuando falta un digito', async () => {
+    const p = await crearPresupuesto(db)
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.type(screen.getByLabelText('Teléfono'), '294247796')
+    expect(
+      screen.getByText(
+        'El teléfono tiene 9 dígitos. Los de acá tienen 10, u 11 con el 9 del celular adelante.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled()
+
+    await usuario.type(screen.getByLabelText('Teléfono'), '0')
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('2942-477960')
+    expect(screen.queryByText(/El teléfono tiene/)).not.toBeInTheDocument()
+  })
+
+  test('el numero queda guardado en digitos, no con el guion', async () => {
+    const p = await crearPresupuesto(db)
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.type(screen.getByLabelText('Nombre'), 'Daniela Jerez')
+    await usuario.type(screen.getByLabelText('Teléfono'), '2942477960')
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    await waitFor(async () => {
+      expect((await db.clientes.toArray())[0]?.telefono).toBe('2942477960')
+    })
+  })
+})
+
 describe('el autocompletado', () => {
   test('un nombre parcial sugiere los clientes cargados, sin tildes y sin mayusculas', async () => {
     await crearCliente(db, { nombre: 'José Peña', tipo: 'particular' })
@@ -106,7 +140,7 @@ describe('el autocompletado', () => {
   test('elegir uno llena los campos y vincula ese cliente al presupuesto', async () => {
     const jose = await crearCliente(db, {
       nombre: 'José Peña',
-      telefono: '299 155 1234',
+      telefono: '2942477960',
       direccion: 'Rivadavia 100',
       tipo: 'particular',
     })
@@ -118,7 +152,8 @@ describe('el autocompletado', () => {
     await usuario.click(screen.getByRole('button', { name: 'José Peña' }))
 
     expect(screen.getByLabelText('Nombre')).toHaveValue('José Peña')
-    expect(screen.getByLabelText('Teléfono')).toHaveValue('299 155 1234')
+    // Guardado en digitos, mostrado con el guion del cuaderno.
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('2942-477960')
     expect(screen.getByLabelText('Dirección')).toHaveValue('Rivadavia 100')
 
     await waitFor(async () => {
@@ -172,7 +207,7 @@ describe('el autocompletado', () => {
   test('editar un campo despues de elegir modifica ese cliente, no crea otro', async () => {
     const jose = await crearCliente(db, {
       nombre: 'José Peña',
-      telefono: '299 155 1234',
+      telefono: '2942477960',
       tipo: 'particular',
     })
     const p = await crearPresupuesto(db)
@@ -183,11 +218,11 @@ describe('el autocompletado', () => {
     await usuario.click(screen.getByRole('button', { name: 'José Peña' }))
 
     await usuario.clear(screen.getByLabelText('Teléfono'))
-    await usuario.type(screen.getByLabelText('Teléfono'), '299 400 9999')
+    await usuario.type(screen.getByLabelText('Teléfono'), '2942537041')
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 
     await waitFor(async () => {
-      expect((await db.clientes.get(jose.id))?.telefono).toBe('299 400 9999')
+      expect((await db.clientes.get(jose.id))?.telefono).toBe('2942537041')
     })
     expect(await db.clientes.count()).toBe(1)
   })
@@ -243,7 +278,7 @@ describe('continuar', () => {
     const usuario = userEvent.setup()
 
     // Escribe el telefono pero no el nombre: no alcanza para que haya cliente.
-    await usuario.type(screen.getByLabelText('Teléfono'), '299 1234')
+    await usuario.type(screen.getByLabelText('Teléfono'), '2942477960')
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect(await screen.findByText('pantalla de mueble')).toBeInTheDocument()
@@ -310,7 +345,7 @@ describe('volver a entrar', () => {
   test('trae los datos del cliente ya vinculado', async () => {
     const jose = await crearCliente(db, {
       nombre: 'José Peña',
-      telefono: '299 155 1234',
+      telefono: '2942477960',
       tipo: 'empresa',
       razonSocial: 'Peña Construcciones SRL',
       cuit: '30712345678',

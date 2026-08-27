@@ -71,6 +71,10 @@ Alcanza con fotos de las páginas.
 
 **Altos y profundidades por arquetipo.** Confirmados desde los PDF: bajo mesada 74 × 56, placard 236 × 60. Faltan alacena, cómoda, cajonera y estantería.
 
+**¿Tenés clientes con una característica que no sea 2942?** Los dos teléfonos del cuaderno son `2942-477960` y `2942-537041`, y el sistema pone el guion después del cuarto dígito porque son los únicos que tenemos. Con una característica de tres —299, Neuquén capital— el guion cae un lugar corrido y se ve `2994-771234` en vez de `299-4771234`.
+
+Es solo cómo se muestra: lo que se guarda son los dígitos pelados, así que corregirlo el día que aparezca no pierde ningún dato. Pero si la mitad de sus clientes son de 299, conviene saberlo antes.
+
 **¿Alguna vez pone las puertas embutidas en vez de superpuestas?** Asumimos superpuestas siempre, que es lo que se ve en las fotos.
 
 **El estante de un cuerpo esquinero, ¿lo cortás rectangular o en L siguiendo el rincón?** Para contar placas da casi igual, porque sale del rectángulo que lo contiene, pero cambia el dibujo.

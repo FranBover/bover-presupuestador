@@ -1,5 +1,5 @@
 import { contar } from '../precios/textos.ts'
-import { DIGITOS_CUIT, soloDigitos } from './logica.ts'
+import { DIGITOS_CUIT, DIGITOS_TELEFONO, soloDigitos, telefonoRazonable } from './logica.ts'
 
 // Los textos de la pantalla 2. La regla de DECISIONES-TECNICAS 0: si un texto
 // lleva una cantidad adentro, se arma en una funcion pura y se testea completo.
@@ -46,6 +46,23 @@ export function avisoDeCuit(cuit: string): string | null {
   const cuantos = soloDigitos(cuit).length
   if (cuantos === 0 || cuantos === DIGITOS_CUIT) return null
   return `El CUIT tiene ${contar(cuantos, 'dígito', 'dígitos')} y tiene que tener ${DIGITOS_CUIT}.`
+}
+
+/**
+ * El aviso del telefono con una cantidad de digitos que no cierra.
+ *
+ * Dice los dos largos posibles, y no solo el que falta, porque el numero de un
+ * celular guardado con el 9 adelante tambien esta bien y avisarle que le sobra
+ * uno seria mandarlo a romper un numero que servia.
+ *
+ * Avisa y no bloquea. Es el campo del que depende mandar el PDF por WhatsApp
+ * (ESPECIFICACION 4.2), asi que vale decirlo cuando se escribe y no cuando hay
+ * que mandarlo, con el cliente al lado.
+ */
+export function avisoDeTelefono(telefono: string): string | null {
+  const cuantos = soloDigitos(telefono).length
+  if (cuantos === 0 || telefonoRazonable(telefono)) return null
+  return `El teléfono tiene ${contar(cuantos, 'dígito', 'dígitos')}. Los de acá tienen ${DIGITOS_TELEFONO}, u 11 con el 9 del celular adelante.`
 }
 
 /** El encabezado de la lista de sugerencias. */

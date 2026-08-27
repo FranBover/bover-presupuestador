@@ -37,7 +37,7 @@ export function formularioDe(cliente: Cliente | null): FormularioCliente {
   if (!cliente) return FORMULARIO_VACIO
   return {
     nombre: cliente.nombre,
-    telefono: cliente.telefono ?? '',
+    telefono: soloDigitos(cliente.telefono ?? ''),
     direccion: cliente.direccion ?? '',
     tipo: cliente.tipo,
     razonSocial: cliente.razonSocial ?? '',
@@ -98,6 +98,58 @@ export function cuitCompleto(cuit: string): boolean {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// El telefono
+//
+// ESPECIFICACION 4.2 lo llama "clave para enviar por WhatsApp", y es el campo
+// que no se descubre mal cargado hasta que hay que mandarlo, delante del
+// cliente. Por eso se formatea y se avisa, igual que el CUIT.
+//
+// El largo sale de los dos telefonos reales del cuaderno, 2942-477960 y
+// 2942-537041 (ANALISIS-CUADERNO): diez digitos, con el corte despues del
+// cuarto. Es el numero nacional argentino.
+//
+// El 9 del celular se acepta como onceavo digito adelante y NO se avisa: es el
+// mismo numero con el prefijo de celular, no un error. No hace falta para nada
+// mas: ESPECIFICACION 7.4 comparte el PDF con navigator.share y la hoja nativa
+// de iOS, no armando un enlace de wa.me, asi que el sistema nunca tiene que
+// construir un +549.
+//
+// OJO CON EL CORTE. Los dos numeros que tenemos son de la caracteristica 2942,
+// que es de cuatro digitos. Con una de tres —299, Neuquen capital— el guion
+// caeria un lugar corrido: 2994-771234 en vez de 299-4771234. Es SOLO
+// presentacion: lo que se guarda son los digitos, asi que el dia que aparezca
+// un cliente de otra caracteristica se corrige el corte y ningun dato se
+// perdio. Anotado en PREGUNTAS-FERNANDO, prioridad 3.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const DIGITOS_TELEFONO = 10
+
+/** Cuantos digitos tiene el numero nacional con el 9 del celular adelante. */
+export const DIGITOS_TELEFONO_CELULAR = DIGITOS_TELEFONO + 1
+
+/** Si el numero tiene una cantidad de digitos que pueda ser un telefono de aca. */
+export function telefonoRazonable(telefono: string): boolean {
+  const digitos = soloDigitos(telefono)
+  if (digitos.length === DIGITOS_TELEFONO) return true
+  return digitos.length === DIGITOS_TELEFONO_CELULAR && digitos.startsWith('9')
+}
+
+/**
+ * XXXX-XXXXXX, como los del cuaderno. Con el 9 del celular, `9 XXXX-XXXXXX`.
+ *
+ * Con cualquier otra cantidad devuelve los digitos pelados, igual que el CUIT:
+ * poner el guion a medio escribir lo mueve abajo del dedo, y poner uno donde no
+ * corresponde hace parecer bien formado a un numero que esta mal.
+ */
+export function formatearTelefono(telefono: string): string {
+  const digitos = soloDigitos(telefono)
+  if (!telefonoRazonable(digitos)) return digitos
+  const nacional = digitos.length === DIGITOS_TELEFONO ? digitos : digitos.slice(1)
+  const conGuion = `${nacional.slice(0, 4)}-${nacional.slice(4)}`
+  return digitos.length === DIGITOS_TELEFONO ? conGuion : `9 ${conGuion}`
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Lo que se guarda
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -118,7 +170,9 @@ export function datosDelCliente(form: FormularioCliente): Omit<Cliente, 'id' | '
   }
   return {
     nombre: form.nombre.trim(),
-    telefono: limpio(form.telefono),
+    // Los digitos, no el texto con guiones: el formato es de presentacion y se
+    // vuelve a aplicar en la pantalla y en el PDF. Es la misma regla del CUIT.
+    telefono: limpio(soloDigitos(form.telefono)),
     direccion: limpio(form.direccion),
     tipo: form.tipo,
     razonSocial: campos.includes('razonSocial') ? limpio(form.razonSocial) : undefined,

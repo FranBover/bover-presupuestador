@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { avisoDeCuit, avisoDeVinculado, SIN_NOMBRE, tituloDeSugerencias } from './textos.ts'
+import {
+  avisoDeCuit,
+  avisoDeTelefono,
+  avisoDeVinculado,
+  SIN_NOMBRE,
+  tituloDeSugerencias,
+} from './textos.ts'
 
 describe('el aviso del CUIT', () => {
   test('vacio no avisa nada: todavia no escribio', () => {
@@ -22,6 +28,38 @@ describe('el aviso del CUIT', () => {
 
   test('de mas tambien avisa', () => {
     expect(avisoDeCuit('201234567890')).toBe('El CUIT tiene 12 dígitos y tiene que tener 11.')
+  })
+})
+
+describe('el aviso del telefono', () => {
+  test('vacio no avisa nada', () => {
+    expect(avisoDeTelefono('')).toBeNull()
+    expect(avisoDeTelefono('  ')).toBeNull()
+  })
+
+  test('los diez digitos del cuaderno no avisan', () => {
+    expect(avisoDeTelefono('2942-477960')).toBeNull()
+  })
+
+  test('el celular con el 9 adelante tampoco avisa', () => {
+    // Avisarle que le sobra un digito seria mandarlo a romper un numero bueno.
+    expect(avisoDeTelefono('92942645924')).toBeNull()
+  })
+
+  test('con menos dice cuantos hay y cuantos van', () => {
+    expect(avisoDeTelefono('294247796')).toBe(
+      'El teléfono tiene 9 dígitos. Los de acá tienen 10, u 11 con el 9 del celular adelante.',
+    )
+  })
+
+  test('con uno solo va en singular', () => {
+    expect(avisoDeTelefono('2')).toBe(
+      'El teléfono tiene 1 dígito. Los de acá tienen 10, u 11 con el 9 del celular adelante.',
+    )
+  })
+
+  test('once que no empiezan en 9 tambien avisan', () => {
+    expect(avisoDeTelefono('12942645924')).toContain('11 dígitos')
   })
 })
 

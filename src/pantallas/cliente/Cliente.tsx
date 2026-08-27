@@ -21,6 +21,7 @@ import type { DatosDeCliente } from './cargador.ts'
 import {
   datosDelCliente,
   formatearCuit,
+  formatearTelefono,
   formularioDe,
   hayNombre,
   llevaDatosDeEmpresa,
@@ -32,6 +33,7 @@ import {
 import {
   AYUDA_NOMBRE,
   avisoDeCuit,
+  avisoDeTelefono,
   avisoDeVinculado,
   CONTINUAR,
   ETIQUETAS,
@@ -188,6 +190,7 @@ export function Cliente() {
 
   const vinculado = estado.clienteId !== null && hayNombre(estado)
   const avisoCuit = avisoDeCuit(estado.cuit)
+  const avisoTelefono = avisoDeTelefono(estado.telefono)
 
   return (
     <Marco
@@ -245,12 +248,15 @@ export function Cliente() {
 
         <Campo
           etiqueta={ETIQUETAS.telefono}
-          valor={estado.telefono}
-          alCambiar={(valor) => escribir('telefono', valor)}
+          // Se muestra formateado y se guardan los digitos, igual que el CUIT.
+          valor={formatearTelefono(estado.telefono)}
+          alCambiar={(valor) => escribir('telefono', soloDigitos(valor))}
           // El teclado del telefono, no el alfabetico. type="tel" ademas deja
           // que iOS ofrezca los numeros de la agenda.
           tipo="tel"
           inputMode="tel"
+          ayuda={avisoTelefono ?? undefined}
+          ayudaEsAviso={!!avisoTelefono}
         />
 
         <Campo
