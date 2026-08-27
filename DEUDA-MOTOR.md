@@ -12,8 +12,8 @@ Estado al momento de la revisión: **14 de 14 tests en verde** con
 
 Estado hoy, en la tarea 3.2: **§1 a §13 y §15 resueltos**. Quedan abiertos
 **§14**, que es la causa de fondo de §15 y **tiene que cerrarse antes de la
-calibración del hito 6**, **§16** (el zócalo no se cobra) y **§17** (la dirección
-vive en el cliente). Los huecos de documentos del final se van cerrando a medida
+calibración del hito 6**, **§16** (el zócalo no se cobra, que también tiene que
+estar antes del hito 6) y **§17** (la dirección vive en el cliente). Los huecos de documentos del final se van cerrando a medida
 que aparecen. `npm test` da 315 en verde.
 
 ---
@@ -238,9 +238,13 @@ usándolo.
 
 ### 16 · El zócalo se guarda, se va a imprimir y no se cobra nunca
 
-> **SIN RESOLVER.** Falta una respuesta de Fernando. Desde la tarea 3.2 el
-> sistema al menos lo dice: `aMuebleDelMotor` levanta el aviso
+> **SIN RESOLVER, pero ya sin preguntas.** Fernando contestó las dos:
+> **lo saca de la misma placa** y **corre solo por el frente**. Desde la tarea
+> 3.2 el sistema al menos lo dice: `aMuebleDelMotor` levanta el aviso
 > `zocalo_no_se_cobra` cuando el mueble lo lleva.
+>
+> **Va antes del hito 6**, con §14. Es tarea de motor y va aparte, apenas cierre
+> el hito 3.
 
 `MuebleGuardado` tiene `llevaZocalo` y `alturaZocalo`, Fernando los va a poder
 marcar en la pantalla de terminaciones, y **`cotizarMueble` no cotiza el zócalo
@@ -251,16 +255,38 @@ con zócalo se cotiza por debajo del costo, en silencio.
 Hay un test que fija eso: con zócalo y sin zócalo, el efectivo da idéntico. El
 día que el total cambie, ese test se cae y avisa que el aviso ya no corresponde.
 
-**No se arregla de fondo porque hay dos implementaciones posibles y la que vale
-depende de una respuesta que no tenemos.** Si Fernando lo compra hecho por
-metro, es una línea de precio como las bisagras, y el ítem `zocalo` de la lista
-—hoy en 0— pasa a tener sentido. Si lo corta de la misma placa, es una `Pieza`
-que entra al plan de corte y **cambia el conteo de placas**, que es el número
-que el hito 6 calibra contra el cuaderno. Elegir a ciegas es cocinar una
-suposición adentro de esa calibración.
+#### Lo que contestó Fernando, y qué implica
 
-Está preguntado en `PREGUNTAS-FERNANDO.md`, prioridad 1, junto con si el zócalo
-corre solo por el frente o también por los costados a la vista.
+**Lo corta de la misma placa.** Así que no es una línea de precio: es una
+`Pieza` que entra al plan de corte, se acomoda con las demás y **cambia el
+conteo de placas**. Es la más cara de las dos implementaciones que estaban en
+juego, y es la que vale.
+
+**Corre solo por el frente.** Así que su largo es el `anchoOcupado` del tramo, no
+el perímetro: no hay que sumarle los costados a la vista. Con eso la pieza queda
+determinada sin ningún dato más:
+
+```
+zócalo = anchoOcupado(tramo) × alturaZocalo
+```
+
+Uno por tramo, del material del exterior, con la veta a lo largo. Falta decidir
+un detalle del despiece —si en un mueble en L los dos brazos llevan una pieza
+cada uno o si se resuelve con la misma convención del vértice de §12— y eso se
+mira contra el cuaderno, no se pregunta.
+
+**Tiene que estar antes de la calibración del hito 6.** Ahí el conteo de placas
+se calibra contra los presupuestos reales, y calibrar sin el zócalo sería
+calibrar contra un despiece incompleto: el modelo se ajustaría para compensar
+una pieza que existe y no está, y después meterla lo rompería de nuevo.
+
+**Y arrastra el ítem `zocalo` de la lista de precios.** Está en 0, con confianza
+`pendiente` y el origen diciendo "no aparece desglosado en el cuaderno". Ahora
+sabemos que **no aparece porque no se compra**: sale de la placa que ya está
+cotizada. Hoy la pantalla 9 lo muestra en rojo pidiéndole a Fernando que cargue
+un precio que nunca va a tener. El ítem se retira en la misma tarea de motor, no
+antes: sacarlo cambia la lista de 13 a 12 ítems y eso toca las semillas, los
+tests y lo que dice `CLAUDE.md`.
 
 **Los otros ítems que no se cobran no son el mismo caso**, y conviene dejarlo
 escrito para no "arreglar" lo que está bien:
