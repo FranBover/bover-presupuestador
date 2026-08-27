@@ -102,6 +102,7 @@ versiones exactas, sin `^`.
 | globals | 17.11.0 | |
 | @types/react | 19.2.18 | |
 | @types/react-dom | 19.2.5 | |
+| @types/node | 22.20.1 | solo para `vite.config.ts`; ver §7 |
 | fake-indexeddb | 6.2.5 | solo para los tests de `src/datos/` |
 | @testing-library/react | 16.3.2 | |
 | @testing-library/user-event | 14.6.6 | |
@@ -828,6 +829,39 @@ día que el zócalo entre al motor, va a cotizar en 0 en silencio, que es
 justamente lo que `CLAUDE.md` dice que no puede pasar — *un ítem en 0 no es un
 ítem gratis*. Eso no es una falla de cálculo, es un cálculo que sale mal sin
 avisar, y se decide cuando el zócalo entre.
+
+### La versión del build se ve en la pantalla de inicio
+
+Al pie de la pantalla 1, chico y gris: `Versión 6adcfe7 · 2026-08-27`. El hash
+corto del commit y la fecha, sustituidos por `define` al compilar.
+
+**Existe porque pasó de verdad.** Revisando la app en `preview` durante la tarea
+3.2, un *service worker* de un build del hito 0 estaba sirviendo la aplicación
+entera desde su caché. Estuve mirando una pantalla de hace tres hitos sin darme
+cuenta, y volvió a pasar en **tres puertos distintos**: cada `vite preview` de
+cada sesión anterior dejó su registro, y `localhost:4173`, `:4174` y `:4175` son
+tres orígenes con tres service workers viejos. La app se veía perfecta; estaba
+vieja.
+
+Le va a pasar a Fernando cada vez que se publique algo teniendo la anterior
+instalada desde el ícono, y él no tiene consola donde mirar. Con la línea a la
+vista, *"¿estás viendo la versión nueva?"* se contesta leyendo.
+
+Tres detalles:
+
+- **El `+` marca el árbol sucio.** `6adcfe7+` es un build hecho sobre cambios sin
+  commitear, o sea que el hash **no** lo reproduce. Sin la marca, el número
+  mentiría con toda confianza.
+- **Sin git se compila igual** y dice `sin git`. No puede romper un despliegue.
+- **`@types/node` entró por esto**, y solo por esto: `vite.config.ts` llama a
+  `git rev-parse` con `node:child_process`. Es dev-only y no toca el bundle.
+
+Y lo que la verificación dejó a la vista: **`registerType: 'autoUpdate'` no
+actualiza la carga en curso.** El service worker viejo sirve esa navegación
+igual, y el nuevo toma el control recién en la siguiente. O sea que Fernando ve
+la versión anterior una vez y la nueva después de volver a abrir. Es el
+comportamiento normal de Workbox, no un defecto, pero conviene saberlo antes de
+pedirle que "cierre y vuelva a abrir" y que no cambie nada la primera vez.
 
 ---
 

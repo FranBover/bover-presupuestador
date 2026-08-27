@@ -17,6 +17,7 @@ import {
   preciosMovidos,
   resultadoVacio,
   totalEnLaFila,
+  VERSION_DEL_BUILD,
 } from './textos.ts'
 
 /**
@@ -114,6 +115,10 @@ export function Inicio() {
           )}
         </>
       )}
+
+      {/* Al pie, chico y gris. No es para Fernando: es para poder preguntarle
+          por telefono que version esta mirando. Ver textos.ts. */}
+      <p className="mt-8 text-center text-xs text-tinta-3">{VERSION_DEL_BUILD}</p>
     </Marco>
   )
 }

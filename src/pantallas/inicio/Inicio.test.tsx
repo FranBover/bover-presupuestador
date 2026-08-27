@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { db } from '../../datos/db.ts'
 import { ajustarPorcentaje, guardarVersion, listaVigente } from '../../datos/listasPrecios.ts'
@@ -395,5 +395,22 @@ describe('pantalla 1 · Inicio', () => {
 
     await userEvent.setup().click(await screen.findByText('Milla Norma'))
     expect(await screen.findByText('pantalla de resumen')).toBeInTheDocument()
+  })
+
+  test('la version del build se ve, con lista y sin lista', async () => {
+    // Es la unica forma de saber, desde el telefono, si un service worker viejo
+    // esta sirviendo un build de hace meses. No mira el hash: eso cambia en cada
+    // commit. Mira que la linea este y que el texto haya entrado de verdad.
+    await sembrar(db)
+    await montar()
+    // findBy y no getBy: montarRuta vuelve en cuanto termina el loader, que es
+    // un tick antes de que React pinte. Con getBy pasa o no segun el humor de
+    // la maquina, y el archivo entero es mas lento que este test solo.
+    expect((await screen.findByText(/^Versión .+/)).textContent).not.toBe('Versión ')
+
+    cleanup()
+    await conCliente('Milla Norma', '2026-08-20')
+    await montar()
+    expect(await screen.findByText(/^Versión .+/)).toBeInTheDocument()
   })
 })

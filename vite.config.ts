@@ -1,10 +1,42 @@
 /// <reference types="vitest/config" />
+import { execSync } from 'node:child_process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+/**
+ * De que build es lo que se esta mirando.
+ *
+ * Existe porque paso de verdad: durante la tarea 3.2 estuve revisando la app en
+ * `preview` y un service worker viejo estaba sirviendo un build del hito 0
+ * entero desde su cache. Estuve mirando una pantalla de hace tres hitos sin
+ * darme cuenta, en dos puertos distintos. Con el hash a la vista se descubre en
+ * dos segundos, y eso le va a pasar a Fernando cada vez que se publique una
+ * version nueva teniendo la anterior instalada desde el icono.
+ *
+ * Se calcula al compilar y entra como texto: no hay ninguna llamada de red ni
+ * ningun archivo que leer en tiempo de ejecucion. Si git no esta —un tarball,
+ * un contenedor pelado— se compila igual y lo dice.
+ */
+function versionDelBuild(): string {
+  const fecha = new Date().toISOString().slice(0, 10)
+  try {
+    const hash = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
+    const sucio = execSync('git status --porcelain', { encoding: 'utf8' }).trim() !== ''
+    // La marca de sucio importa: un build hecho sobre cambios sin commitear no
+    // se puede volver a reproducir a partir del hash que muestra.
+    return `${hash}${sucio ? '+' : ''} · ${fecha}`
+  } catch {
+    return `sin git · ${fecha}`
+  }
+}
+
 export default defineConfig({
+  define: {
+    // Texto literal, sustituido al compilar.
+    __VERSION_DEL_BUILD__: JSON.stringify(versionDelBuild()),
+  },
   plugins: [
     react(),
     tailwindcss(),

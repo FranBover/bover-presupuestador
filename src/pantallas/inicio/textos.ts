@@ -140,3 +140,20 @@ export const PANTALLA_VACIA = {
 } as const
 
 export const NUEVO_PRESUPUESTO = 'Nuevo presupuesto'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// De que build es esto
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Hash corto del commit y fecha, al pie de la pantalla de inicio.
+ *
+ * Va en la interfaz y no en la consola porque el telefono de Fernando no tiene
+ * consola. En una PWA instalada desde el icono, un service worker viejo puede
+ * seguir sirviendo un build de hace meses y no hay ninguna otra forma de darse
+ * cuenta: la app se ve igual. Con esto, la pregunta "¿estás viendo la version
+ * nueva?" se contesta leyendo una linea.
+ *
+ * El texto lo pone `define` al compilar. Ver `vite.config.ts`.
+ */
+export const VERSION_DEL_BUILD = `Versión ${__VERSION_DEL_BUILD__}`
