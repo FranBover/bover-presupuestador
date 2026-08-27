@@ -32,6 +32,24 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 }
 
 /**
+ * jsdom tampoco trae scrollIntoView: no hace layout, asi que no tiene que
+ * scrollear a ningun lado.
+ *
+ * Sin esto, useCentrarAlEnfocar tira dentro de un setTimeout cada vez que un
+ * test enfoca un campo. Nadie puede agarrar esa excepcion —no esta en la pila
+ * de nadie— asi que Vitest la cuenta como error suelto y sale con codigo 1
+ * aunque todas las pruebas pasen. Es lo que le estaba pasando a la pantalla 1
+ * desde la 3.1, con dos errores que no se veian entre los 274 en verde.
+ *
+ * Va como doble de prueba y no como guarda en barra.ts, al reves que el
+ * ResizeObserver: scrollIntoView existe en todos los navegadores desde siempre,
+ * asi que una guarda ahi seria codigo muerto que finge cubrir algo.
+ */
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = function scrollIntoView() {}
+}
+
+/**
  * Deja la base como recien instalada. Los componentes importan el `db`
  * singleton, asi que se vacia entre test y test en vez de crear una base nueva.
  */
