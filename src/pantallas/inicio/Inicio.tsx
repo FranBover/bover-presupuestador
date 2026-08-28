@@ -4,10 +4,10 @@ import { Marco } from '../../componentes/Marco'
 import { db } from '../../datos/db.ts'
 import { crearPresupuesto, type ResumenPresupuesto } from '../../datos/repositorios.ts'
 import { contiene } from '../../datos/texto.ts'
+import { avisoDeFalla } from '../../formato.ts'
 import { dondeQuedo, rutas } from '../../rutas/rutas'
 import type { DatosDeInicio } from './cargador.ts'
 import {
-  avisoDeFalla,
   avisoDeListaVieja,
   avisoDeSinClienteEnLaBusqueda,
   NOMBRE_DE_ESTADO,

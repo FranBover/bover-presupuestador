@@ -215,3 +215,26 @@ export function avisoDelAncho(texto: string): string | null {
   }
   return null
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El total en vivo
+//
+// ESPECIFICACION 6.4, textualmente: "el total en efectivo, visible y
+// actualizandose con cada toque. Ese es el motivo de toda la pantalla: convierte
+// el presupuesto de una entrega en una negociacion asistida".
+//
+// Es el total del PRESUPUESTO, no el del mueble. Es el numero que el cliente
+// escucha, y si Fernando esta cargando el segundo mueble de una cocina, el del
+// mueble solo no es ese numero.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const ETIQUETA_TOTAL = 'Total en efectivo'
+
+/**
+ * Que se lee abajo del total cuando el mueble todavia no cuesta nada.
+ *
+ * Un presupuesto sin ningun cuerpo cotiza cero, y un cero sin explicar parece un
+ * precio. Con el primer cuerpo el numero se mueve solo: un cuerpo vacio ya tiene
+ * laterales, piso, techo y fondo.
+ */
+export const TOTAL_EN_CERO = 'Agregá la primera sección y el número se mueve.'

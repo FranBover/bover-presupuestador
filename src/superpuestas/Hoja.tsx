@@ -17,11 +17,28 @@ export function Hoja({
   parametro,
   valor = '1',
   titulo,
+  sobreLaBarra = false,
   children,
 }: {
   parametro: string
   valor?: string
   titulo: string
+  /**
+   * Deja la barra de abajo afuera de la hoja: visible y tocable.
+   *
+   * Existe por la pantalla 4. Ahi la barra lleva el total en vivo, que
+   * ESPECIFICACION 6.4 pide "visible y actualizandose con cada toque", y la hoja
+   * que se abre al tocar un cuerpo es JUSTO donde se escribe el ancho que lo
+   * mueve. Con la hoja tapando la barra, el numero desaparece en el unico
+   * momento en el que hace falta: Fernando escribiendo y el cliente mirando.
+   *
+   * Se apoya en las dos variables que ya escribe `Marco`: el alto medido de la
+   * barra y lo que tapa el teclado. Va por parametro y no por defecto para no
+   * cambiarle el comportamiento a la hoja del historial de precios, que esta
+   * cerrada desde la 2.4 y cuya barra si conviene tapar: ahi la barra lleva
+   * acciones, no informacion.
+   */
+  sobreLaBarra?: boolean
   children: ReactNode | ((cerrar: () => void) => ReactNode)
 }) {
   const [parametros, ponerParametros] = useSearchParams()
@@ -34,7 +51,12 @@ export function Hoja({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-tinta/40">
+    <div
+      className="fixed inset-x-0 top-0 z-50 flex flex-col justify-end bg-tinta/40"
+      style={{
+        bottom: sobreLaBarra ? 'calc(var(--alto-barra, 0px) + var(--teclado, 0px))' : 0,
+      }}
+    >
       {/* Tocar afuera cierra, igual que el gesto de volver. */}
       <button
         type="button"
@@ -44,8 +66,8 @@ export function Hoja({
       />
 
       <section
-        className="flex max-h-[85dvh] flex-col rounded-t-2xl border-t border-linea bg-papel
-                   pb-[env(safe-area-inset-bottom)]"
+        className={`flex max-h-[85dvh] flex-col rounded-t-2xl border-t border-linea bg-papel
+                    ${sobreLaBarra ? '' : 'pb-[env(safe-area-inset-bottom)]'}`}
       >
         <header className="flex items-center gap-3 border-b border-linea px-4 py-3">
           <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-tinta">{titulo}</h2>

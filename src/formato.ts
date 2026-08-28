@@ -1,5 +1,7 @@
+import type { FallaDeCalculo } from './datos/tipos.ts'
+
 /**
- * Los dos ayudantes de texto que usan todas las pantallas.
+ * Los ayudantes de texto que usan todas las pantallas.
  *
  * Vivian en `pantallas/precios/`, que fue la primera que los necesito. Con la
  * pantalla 1 quedo una importacion cruzada entre pantallas; con la 2, cuatro.
@@ -61,4 +63,39 @@ export function interpretarMedida(texto: string): number | null {
 /** El texto de un campo de medida a partir de un numero guardado. */
 export function textoDeMedida(valor: number | null): string {
   return valor === null || valor === 0 ? '' : String(valor)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Cuando el total no se puede calcular
+//
+// Nacio en la pantalla 1 con la tarea 3.1. La pantalla 4 muestra el total en
+// vivo y necesita decir exactamente lo mismo cuando el calculo falla; escribir
+// otro texto seria que la app diga dos cosas distintas del mismo hecho.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Lo que se dice en la fila de un presupuesto que el motor no pudo cotizar.
+ *
+ * Pesa mas que "los precios cambiaron" y lo tapa: ahi el numero es viejo, aca
+ * no corresponde a ningun precio real, y eso es mas urgente. Por eso el titulo
+ * dice que el total NO ES el del presupuesto, en vez de explicar el error: lo
+ * que Fernando necesita saber es que no puede confiar en ese numero.
+ *
+ * La accion es lo unico que cambia segun el motivo, porque es lo unico que
+ * cambia para el: si falta un precio, hay algo que hacer y la fila lo lleva
+ * ahi. Si es otra cosa, no hay ninguna pantalla que lo arregle y prometerle una
+ * seria mentirle.
+ */
+export function avisoDeFalla(falla: FallaDeCalculo | undefined): {
+  titulo: string
+  accion: string
+} | null {
+  if (!falla) return null
+  return {
+    titulo: 'No se puede calcular.',
+    accion:
+      falla.motivo === 'falta_precio'
+        ? 'Falta cargar un precio en la lista'
+        : 'El total es el de la última vez que se pudo',
+  }
 }

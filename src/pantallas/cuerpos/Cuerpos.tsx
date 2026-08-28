@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLoaderData, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLoaderData, useNavigate, useSearchParams } from 'react-router-dom'
 import { createStore, useStore } from 'zustand'
 import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import {
   cicloDelNavegador,
   iniciarAutoguardado,
   type Autoguardado,
 } from '../../estado/autoguardado.ts'
-import { PARAM_CUERPO } from '../../rutas/rutas'
+import { avisoDeFalla, formatearPesos } from '../../formato.ts'
+import { PARAM_CUERPO, rutas } from '../../rutas/rutas'
 import type { DatosDeCuerpos } from './cargador.ts'
 import { HojaDeCuerpo } from './HojaDeCuerpo.tsx'
 import {
@@ -26,9 +28,12 @@ import {
   AGREGAR,
   agregarEnLaPared,
   contadorDeTramo,
+  CONTINUAR,
   etiquetaDeBloque,
+  ETIQUETA_TOTAL,
   TITULO,
   tituloDeTramo,
+  TOTAL_EN_CERO,
 } from './textos.ts'
 
 /** Lo que la pantalla tiene entre manos. */
@@ -55,7 +60,8 @@ interface EstadoDeLaPantalla {
  * del cuerpo, la 3.6.
  */
 export function Cuerpos() {
-  const { presupuesto, mueble } = useLoaderData() as DatosDeCuerpos
+  const { presupuesto, mueble, lista, acabados } = useLoaderData() as DatosDeCuerpos
+  const navegar = useNavigate()
 
   // Un store propio de la pantalla, igual que en las pantallas 2 y 3:
   // iniciarAutoguardado pide getState y subscribe, que el estado de React no da.
@@ -116,6 +122,12 @@ export function Cuerpos() {
     })
   }
 
+  async function continuar() {
+    // Lo pendiente se escribe antes de irse.
+    await referenciaAuto.current?.volcar()
+    void navegar(rutas.terminaciones(presupuesto.id, estado.mueble.id))
+  }
+
   /** Tocar un bloque abre su hoja. En la 3.6 esa hoja es la de contenido. */
   function abrirCuerpo(cuerpoId: string) {
     const siguiente = new URLSearchParams(parametros)
@@ -125,25 +137,61 @@ export function Cuerpos() {
 
   const tramos = estado.mueble.tramos
 
+  // El total sale del motor EN MEMORIA, no de lo que quedo guardado: el guardado
+  // tiene 400 ms de espera y el numero tiene que moverse con la tecla, no cuatro
+  // decimas despues, que es justo el rato en el que el cliente esta mirando.
+  //
+  // Cuesta 0,1 ms por mueble con el plan de corte adentro, asi que correrlo en
+  // cada tecla es gratis. La lista es la misma que despues usa
+  // guardarPresupuesto: si fueran dos, el numero que Fernando muestra y el que
+  // queda escrito podrian no ser el mismo.
+  const intento = useMemo(
+    () =>
+      intentarTotalEfectivo(
+        {
+          ...presupuesto,
+          muebles: presupuesto.muebles.map((m) => (m.id === estado.mueble.id ? estado.mueble : m)),
+        },
+        comoListaDelMotor(lista),
+        acabados,
+      ),
+    [presupuesto, estado.mueble, lista, acabados],
+  )
+
   return (
     <Marco
       titulo={TITULO}
       barra={
-        // La fila que rota. Un boton por pared: con la cocina en L hay dos
-        // barras y un solo "agregar" no podria decir a cual de las dos va.
-        <div className="flex gap-2">
-          {tramos.map((_, i) => (
+        <>
+          {/* La franja fija de informacion. El total NO es una accion y no se
+              puede ir nunca: es lo que convierte el presupuesto en una
+              negociacion asistida, y desaparecer justo cuando Fernando escribe
+              un ancho seria irse en el unico momento en que hace falta. */}
+          <TotalEnVivo intento={intento} />
+
+          {/* La fila que rota. Un boton por pared: con la cocina en L hay dos
+              barras y un solo "agregar" no podria decir a cual de las dos va. */}
+          <div className="mt-2 flex gap-2">
+            {tramos.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => agregarCuerpo(i)}
+                className="tocable flex-1 rounded-xl border border-verde bg-white px-2 text-base
+                           font-medium text-verde"
+              >
+                {tramos.length === 1 ? AGREGAR : agregarEnLaPared(i)}
+              </button>
+            ))}
             <button
-              key={i}
               type="button"
-              onClick={() => agregarCuerpo(i)}
-              className="tocable flex-1 rounded-xl border border-verde bg-white text-base
-                         font-medium text-verde"
+              onClick={() => void continuar()}
+              className="tocable flex-1 rounded-xl bg-verde px-2 text-base font-semibold text-white"
             >
-              {tramos.length === 1 ? AGREGAR : agregarEnLaPared(i)}
+              {CONTINUAR}
             </button>
-          ))}
-        </div>
+          </div>
+        </>
       }
     >
       <div className="mt-4 flex flex-col gap-6">
@@ -307,5 +355,47 @@ function Bloque({
         {etiquetaDeBloque(bloque.tipo, bloque.cm)}
       </span>
     </button>
+  )
+}
+
+/**
+ * El total en efectivo del presupuesto, en vivo.
+ *
+ * La franja de arriba de la barra, la que nunca cambia de contenido ni de alto.
+ * Es lo que la 2.4 dejo anotado que hacia falta y el patron de la barra
+ * contextual no daba: informacion que permanece, con las acciones rotando
+ * alrededor.
+ *
+ * Sigue visible con el teclado abierto porque la barra entera se apoya en
+ * `var(--teclado)`, que sale de `visualViewport`. Ese trabajo de la 2.4 se cobra
+ * exactamente aca: Fernando escribe un ancho, el cliente mira, y el precio se
+ * mueve.
+ *
+ * Cuando el calculo falla, el manejo es el mismo de la pantalla 1 —el texto sale
+ * de `avisoDeFalla`, que se mudo a formato.ts para no escribirlo dos veces— y el
+ * numero se apaga: es el ultimo que se pudo sacar y ya no corresponde a ningun
+ * precio real.
+ */
+function TotalEnVivo({ intento }: { intento: Intento }) {
+  const falla = avisoDeFalla(intento.ok ? undefined : intento.falla)
+  const total = intento.ok ? intento.total : null
+
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm text-tinta-2">{ETIQUETA_TOTAL}</span>
+        <span
+          className={`text-2xl font-semibold tabular-nums ${falla ? 'text-tinta-3' : 'text-tinta'}`}
+        >
+          {total === null ? '—' : `$${formatearPesos(total)}`}
+        </span>
+      </div>
+      {falla && (
+        <p className="mt-0.5 text-xs text-alerta">
+          <strong>{falla.titulo}</strong> {falla.accion}
+        </p>
+      )}
+      {!falla && total === 0 && <p className="mt-0.5 text-xs text-tinta-3">{TOTAL_EN_CERO}</p>}
+    </div>
   )
 }

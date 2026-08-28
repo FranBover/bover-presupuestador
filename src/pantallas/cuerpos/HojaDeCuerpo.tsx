@@ -62,6 +62,9 @@ export function HojaDeCuerpo({
       parametro={PARAM_CUERPO}
       valor={cuerpoId}
       titulo={tituloDeLaHoja(cuerpo.tipo, indiceTramo, mueble.tramos.length)}
+      // El total en vivo vive en la barra y no se puede ir: esta hoja es donde
+      // se escribe el ancho que lo mueve.
+      sobreLaBarra
     >
       {(cerrar) => (
         <div className="flex flex-col gap-4 pb-2">

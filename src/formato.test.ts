@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { contar, formatearPesos, interpretarMedida, textoDeMedida } from './formato.ts'
+import {
+  avisoDeFalla,
+  contar,
+  formatearPesos,
+  interpretarMedida,
+  textoDeMedida,
+} from './formato.ts'
 
 // Los tests se mudan con las funciones. Vivian en precios/logica.test.ts,
 // precios/textos.test.ts y mueble/logica.test.ts, que era donde estaban las
@@ -52,5 +58,32 @@ describe('interpretarMedida', () => {
     expect(textoDeMedida(74)).toBe('74')
     expect(textoDeMedida(0)).toBe('')
     expect(textoDeMedida(null)).toBe('')
+  })
+})
+
+describe('el aviso de que no se puede calcular', () => {
+  const falla = (motivo: 'falta_precio' | 'otro') => ({
+    motivo,
+    detalle: 'lo que sea',
+    ocurrioEn: '2026-08-26T10:00:00.000Z',
+  })
+
+  test('dice que el total no sirve, no cuál fue el error', () => {
+    // Lo que Fernando necesita saber es que no puede confiar en ese número.
+    expect(avisoDeFalla(falla('falta_precio'))).toStrictEqual({
+      titulo: 'No se puede calcular.',
+      accion: 'Falta cargar un precio en la lista',
+    })
+  })
+
+  test('cuando no hay nada que arreglar, no promete una pantalla', () => {
+    expect(avisoDeFalla(falla('otro'))).toStrictEqual({
+      titulo: 'No se puede calcular.',
+      accion: 'El total es el de la última vez que se pudo',
+    })
+  })
+
+  test('sin falla no hay aviso', () => {
+    expect(avisoDeFalla(undefined)).toBe(null)
   })
 })
