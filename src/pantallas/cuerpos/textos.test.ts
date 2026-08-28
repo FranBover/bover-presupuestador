@@ -2,6 +2,18 @@ import { describe, expect, test } from 'vitest'
 import type { EstadoDelTramo } from './logica.ts'
 import {
   agregarEnLaPared,
+  diferenciaDePrecio,
+  encabezadoDeExtremo,
+  encabezadoDeUnion,
+  ESTADO_DE_EXTREMO,
+  ESTADO_DE_UNION,
+  ETIQUETA_DE_UNION,
+  etiquetaDeExtremo,
+  EXTERIOR_BLANCO,
+  NOMBRE_DE_LADO,
+  notaDeIgualPrecio,
+  tituloDeUnion,
+  totalDeOpcion,
   anchoDelRincon,
   avisoDelAncho,
   contadorDeTramo,
@@ -172,5 +184,126 @@ describe('el aviso del ancho que se está escribiendo', () => {
     // validarMueble rechaza `<= 3,6`, así que 4 ya está bien y 3 no.
     expect(avisoDelAncho('4')).toBe(null)
     expect(avisoDelAncho('3')).not.toBe(null)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Lo que se lee de una unión y de un extremo
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('los estados de una unión', () => {
+  test('las dos tienen nombre y explicación, y se leen distintas', () => {
+    expect(ESTADO_DE_UNION.doble.nombre).toBe('Dos paneles')
+    expect(ESTADO_DE_UNION.compartida.nombre).toBe('Un panel compartido')
+    expect(ESTADO_DE_UNION.doble.nombre).not.toBe(ESTADO_DE_UNION.compartida.nombre)
+  })
+
+  test('la explicación de compartir dice las dos consecuencias', () => {
+    // Ahorra un panel Y el mueble ocupa 1,8 cm menos. Las dos le importan.
+    expect(ESTADO_DE_UNION.compartida.que).toContain('un panel entero')
+    expect(ESTADO_DE_UNION.compartida.que).toContain('1,8 cm menos')
+  })
+
+  test('la fila dice entre qué dos secciones va', () => {
+    expect(tituloDeUnion(0)).toBe('Entre la 1 y la 2')
+    expect(tituloDeUnion(2)).toBe('Entre la 3 y la 4')
+  })
+
+  test('la línea de la barra tiene nombre para quien no la ve', () => {
+    expect(ETIQUETA_DE_UNION.doble).toContain('dos paneles')
+    expect(ETIQUETA_DE_UNION.compartida).toContain('un panel compartido')
+  })
+})
+
+describe('los tres estados de un extremo', () => {
+  test('los tres dicen qué son y de qué placa salen', () => {
+    expect(ESTADO_DE_EXTREMO.visible.nombre).toBe('A la vista')
+    expect(ESTADO_DE_EXTREMO.visible.que).toContain('revestida')
+
+    expect(ESTADO_DE_EXTREMO.oculto.nombre).toBe('Contra la pared')
+    expect(ESTADO_DE_EXTREMO.oculto.que).toContain('blanca')
+
+    expect(ESTADO_DE_EXTREMO.sin_lateral.nombre).toBe('Sin panel')
+    // El tercero es el único que no consume placa, y eso es lo que lo hace el
+    // más barato de los tres.
+    expect(ESTADO_DE_EXTREMO.sin_lateral.que).toContain('No se corta ninguna placa')
+  })
+
+  test('cada punta tiene nombre, y la barra lo usa para el suyo', () => {
+    expect(NOMBRE_DE_LADO.izq).toBe('Punta izquierda')
+    expect(etiquetaDeExtremo('der', 'sin_lateral')).toBe('Punta derecha: sin panel')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Los precios de las opciones
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('la diferencia de precio entre dos opciones', () => {
+  test('lo que ahorra va con menos, y con el signo adelante', () => {
+    expect(diferenciaDePrecio(-68200)).toBe('−$68.200')
+  })
+
+  test('lo que sale más caro va con más', () => {
+    // Pasa, y no es un error: mover una pieza de la placa cara a la barata puede
+    // cruzar medio escalón de la barata sin bajar uno de la cara.
+    expect(diferenciaDePrecio(127875)).toBe('+$127.875')
+  })
+
+  test('cero no se escribe como $0: se dice que cuesta lo mismo', () => {
+    // $0 se leería como un precio. Y cero pasa seguido: las placas se compran de
+    // a media y un panel solo no llega a moverla.
+    expect(diferenciaDePrecio(0)).toBe('Igual precio')
+  })
+
+  test('sin precio no se inventa un número', () => {
+    expect(diferenciaDePrecio(null)).toBe('Sin precio')
+  })
+
+  test('el total de una opción va con el signo de pesos, o con un guion', () => {
+    expect(totalDeOpcion(933625)).toBe('$933.625')
+    expect(totalDeOpcion(null)).toBe('—')
+  })
+})
+
+describe('la nota de cuando todas cuestan lo mismo', () => {
+  const igual = (n: number) => Array.from({ length: n }, () => ({ diferencia: 0 }))
+
+  test('con dos opciones iguales dice "las dos" y explica la media placa', () => {
+    const nota = notaDeIgualPrecio(igual(2))
+    expect(nota).toContain('Las dos cuestan lo mismo')
+    expect(nota).toContain('de a media')
+  })
+
+  test('con tres opciones iguales dice "las tres"', () => {
+    expect(notaDeIgualPrecio(igual(3))).toContain('Las tres cuestan lo mismo')
+  })
+
+  test('si alguna se mueve, no hay nota: el número habla solo', () => {
+    expect(notaDeIgualPrecio([{ diferencia: 0 }, { diferencia: -100 }])).toBe(null)
+  })
+
+  test('sin precio tampoco hay nota, que sería decir que cuestan lo mismo', () => {
+    expect(notaDeIgualPrecio([{ diferencia: null }, { diferencia: null }])).toBe(null)
+  })
+})
+
+describe('los encabezados de las hojas', () => {
+  test('la unión dice entre qué secciones está y cuáles son las dos opciones', () => {
+    expect(encabezadoDeUnion(0)).toContain('entre la sección 1 y la 2')
+    expect(encabezadoDeUnion(0)).toContain('compartir')
+  })
+
+  test('el extremo dice de qué punta se trata', () => {
+    expect(encabezadoDeExtremo('izq')).toContain('izquierda')
+    expect(encabezadoDeExtremo('der')).toContain('derecha')
+  })
+
+  test('con el exterior blanco se explica por qué dos opciones son iguales', () => {
+    // ESPECIFICACION 5.3: el material sale de `visible && exterior revestido`.
+    // Con el exterior blanco, a la vista y contra la pared son la misma placa, y
+    // la diferencia es cero de verdad, no por redondeo.
+    expect(EXTERIOR_BLANCO).toContain('la misma placa')
+    expect(EXTERIOR_BLANCO).toContain('revestido')
   })
 })

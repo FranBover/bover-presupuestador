@@ -350,7 +350,10 @@ function ListaDeLaPared({
   return (
     <div className="mt-3">
       <h3 className="text-xs text-tinta-3">{TITULO_DE_LA_LISTA}</h3>
-      <ul className="mt-1 overflow-hidden rounded-lg border border-linea bg-white">
+      <ul
+        aria-label={TITULO_DE_LA_LISTA}
+        className="mt-1 overflow-hidden rounded-lg border border-linea bg-white"
+      >
         {filas.map((fila) => {
           if (fila.clase === 'cuerpo') {
             return (

@@ -66,6 +66,9 @@ export function Hoja({
       />
 
       <section
+        role="dialog"
+        aria-modal="true"
+        aria-label={titulo}
         className={`flex max-h-[85dvh] flex-col rounded-t-2xl border-t border-linea bg-papel
                     ${sobreLaBarra ? '' : 'pb-[env(safe-area-inset-bottom)]'}`}
       >

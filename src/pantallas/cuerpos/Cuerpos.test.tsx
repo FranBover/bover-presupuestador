@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { db, nuevoId } from '../../datos/db.ts'
 import {
@@ -12,7 +12,7 @@ import {
 } from '../../datos/repositorios.ts'
 import { sembrar } from '../../datos/semillas.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
-import { cuerpoPorDefecto } from '../../motor/motor.ts'
+import { contarLaterales, cuerpoPorDefecto } from '../../motor/motor.ts'
 import { patrones } from '../../rutas/rutas'
 import { limpiarBase, montarRuta } from '../../pruebas/montar.tsx'
 import { cargarCuerpos } from './cargador.ts'
@@ -81,11 +81,24 @@ async function montar(idPresupuesto: string) {
   return montado
 }
 
-/** El total que se lee en la barra, como numero. */
+/**
+ * El total que se lee en la barra, como numero.
+ *
+ * Se busca DENTRO de la franja del total: desde la 3.5 las hojas de opciones
+ * tambien muestran precios, y un `$1.234` suelto ya no identifica al total.
+ */
 function totalEnLaBarra(): number {
-  const texto = screen.getByText(/^\$[\d.]+$/).textContent ?? ''
+  const franja = screen.getByText('Total en efectivo').parentElement
+  if (!franja) throw new Error('no esta la franja del total')
+  const texto = within(franja).getByText(/^\$[\d.]+$/).textContent ?? ''
   return Number(texto.replace(/[$.]/g, ''))
 }
+
+/** Lo que hay dentro de una hoja abierta, por su titulo. */
+const enLaHoja = (titulo: string) => within(screen.getByRole('dialog', { name: titulo }))
+
+/** La lista de la pared. El andamiaje del hito 0 tambien tiene una `ul`. */
+const laLista = () => screen.getByRole('list', { name: 'De punta a punta' })
 
 /** El mueble tal como quedo guardado. */
 async function muebleGuardado(idPresupuesto: string) {
@@ -387,6 +400,265 @@ describe('el total en vivo', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Puertas, 90 cm' }))
     await screen.findByLabelText('Ancho (cm)')
+
+    expect(screen.getByText('Total en efectivo')).toBeVisible()
+    expect(totalEnLaBarra()).toBeGreaterThan(0)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La lista de la pared
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('la lista de la pared', () => {
+  test('leída de arriba abajo es la pared', async () => {
+    const p = await conMueble([
+      tramo(300, [cuerpoPorDefecto('a', 'puertas', 90), cuerpoPorDefecto('b', 'puertas', 60)]),
+    ])
+    await montar(p.id)
+
+    const filas = laLista().querySelectorAll('li')
+    expect([...filas].map((f) => f.textContent)).toStrictEqual([
+      'Punta izquierdaContra la pared',
+      'Puertas90 cm',
+      'Entre la 1 y la 2Dos paneles',
+      'Puertas60 cm',
+      'Punta derechaA la vista',
+    ])
+  })
+
+  test('una sección angosta se puede abrir desde la lista', async () => {
+    // El problema abierto que dejó la 3.4: 20 cm en una pared de 300 mide 26 px
+    // en la barra. En la lista la fila ocupa el ancho entero.
+    const p = await conMueble([
+      tramo(300, [
+        cuerpoPorDefecto('a', 'puertas', 280),
+        cuerpoPorDefecto('angosta', 'puertas', 20),
+      ]),
+    ])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    const filas = laLista().querySelectorAll('li button')
+    const laAngosta = [...filas].find((b) => b.textContent === 'Puertas20 cm')
+    expect(laAngosta).toBeDefined()
+
+    await usuario.click(laAngosta!)
+    expect(await screen.findByLabelText('Ancho (cm)')).toHaveValue('20')
+  })
+
+  test('un tramo vacío no dibuja la lista', async () => {
+    const p = await conMueble([tramo(300)])
+    await montar(p.id)
+    expect(screen.queryByRole('list', { name: 'De punta a punta' })).not.toBeInTheDocument()
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las uniones
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('la unión entre dos secciones', () => {
+  const dosSecciones = () => [
+    tramo(300, [cuerpoPorDefecto('a', 'puertas', 90), cuerpoPorDefecto('b', 'puertas', 90)]),
+  ]
+
+  async function abrirLaUnion(idPresupuesto: string) {
+    const montado = await montar(idPresupuesto)
+    const usuario = userEvent.setup()
+    await usuario.click(screen.getByRole('button', { name: /Entre la 1 y la 2.*Dos paneles/ }))
+    await screen.findByRole('heading', { name: 'El panel del medio' })
+    return { ...montado, usuario }
+  }
+
+  test('tocarla abre la hoja, y el gesto de volver la cierra', async () => {
+    const p = await conMueble(dosSecciones())
+    const { router, usuario } = await abrirLaUnion(p.id)
+
+    expect(router.state.location.search).toContain('union=0-0')
+    const hoja = enLaHoja('El panel del medio')
+    expect(hoja.getByRole('button', { name: /Dos paneles/ })).toBeInTheDocument()
+    expect(hoja.getByRole('button', { name: /Un panel compartido/ })).toBeInTheDocument()
+
+    await router.navigate(-1)
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'El panel del medio' })).not.toBeInTheDocument(),
+    )
+    expect(usuario).toBeDefined()
+  })
+
+  test('la línea de la barra abre la misma hoja que la fila de la lista', async () => {
+    const p = await conMueble(dosSecciones())
+    const { router } = await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: 'El panel del medio: dos paneles' }))
+
+    expect(router.state.location.search).toContain('union=0-0')
+    expect(await screen.findByRole('heading', { name: 'El panel del medio' })).toBeInTheDocument()
+  })
+
+  test('la hoja muestra el precio de cada opción y cuál está puesta', async () => {
+    const p = await conMueble(dosSecciones())
+    await abrirLaUnion(p.id)
+
+    const hoja = enLaHoja('El panel del medio')
+    const puesta = hoja.getByRole('button', { name: /Dos paneles/ })
+    expect(puesta).toHaveAttribute('aria-pressed', 'true')
+    expect(puesta).toHaveTextContent('Ahora')
+
+    // Las dos traen un precio, sea o no distinto.
+    expect(hoja.getByRole('button', { name: /Un panel compartido/ })).toHaveTextContent(/\$[\d.]+/)
+  })
+
+  test('elegir compartida baja el conteo de laterales y ocupa 1,8 cm menos', async () => {
+    const p = await conMueble(dosSecciones())
+    const { usuario } = await abrirLaUnion(p.id)
+
+    await usuario.click(
+      enLaHoja('El panel del medio').getByRole('button', { name: /Un panel compartido/ }),
+    )
+
+    // La hoja se cierra y la pantalla lo dice en los dos lugares.
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'El panel del medio' })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText('Ocupaste 178,2 de 300 cm. Quedan 121,8.')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Entre la 1 y la 2.*Un panel compartido/ }),
+    ).toBeInTheDocument()
+
+    await waitFor(async () => {
+      const mueble = await muebleGuardado(p.id)
+      expect(mueble?.tramos[0].uniones).toStrictEqual(['compartida'])
+      expect(contarLaterales(mueble!.tramos[0])).toBe(3)
+    })
+  })
+
+  test('elegir la que ya está puesta cierra y no cambia nada', async () => {
+    const p = await conMueble(dosSecciones())
+    const { usuario } = await abrirLaUnion(p.id)
+
+    await usuario.click(enLaHoja('El panel del medio').getByRole('button', { name: /Dos paneles/ }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'El panel del medio' })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText('Ocupaste 180 de 300 cm. Quedan 120.')).toBeInTheDocument()
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Los extremos
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('las puntas del mueble', () => {
+  const unaSeccion = () => [tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])]
+
+  test('los tres estados se distinguen en la barra', async () => {
+    const conTres: TramoGuardado = {
+      ...tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)]),
+      extremoIzq: 'sin_lateral',
+      extremoDer: 'visible',
+    }
+    const p = await conMueble([conTres])
+    await montar(p.id)
+
+    // Cada punta se nombra por su estado, que es lo que las distingue para
+    // quien no ve el dibujo; el dibujo las distingue por relleno.
+    expect(screen.getByRole('button', { name: 'Punta izquierda: sin panel' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Punta derecha: a la vista' })).toBeInTheDocument()
+  })
+
+  test('la hoja trae los tres estados con su precio', async () => {
+    const p = await conMueble(unaSeccion())
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: /Punta derecha.*A la vista/ }))
+
+    await screen.findByRole('dialog', { name: 'La punta del mueble' })
+    const hoja = enLaHoja('La punta del mueble')
+    for (const nombre of [/A la vista/, /Contra la pared/, /Sin panel/]) {
+      expect(hoja.getByRole('button', { name: nombre })).toHaveTextContent(/\$[\d.]+/)
+    }
+  })
+
+  test('elegir sin lateral saca la pieza', async () => {
+    const p = await conMueble(unaSeccion())
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: /Punta derecha.*A la vista/ }))
+    await screen.findByRole('dialog', { name: 'La punta del mueble' })
+    await usuario.click(enLaHoja('La punta del mueble').getByRole('button', { name: /Sin panel/ }))
+
+    await waitFor(async () => {
+      const mueble = await muebleGuardado(p.id)
+      expect(mueble?.tramos[0].extremoDer).toBe('sin_lateral')
+      // La pieza no se genera: es el único de los tres que no consume placa.
+      expect(contarLaterales(mueble!.tramos[0])).toBe(1)
+    })
+    expect(screen.getByRole('button', { name: /Punta derecha.*Sin panel/ })).toBeInTheDocument()
+  })
+
+  test('con el exterior blanco, la hoja explica por qué dos cuestan igual', async () => {
+    // Y no lo hace pasar por redondeo: con el exterior blanco, a la vista y
+    // contra la pared salen de la misma placa.
+    const p = await conMueble(unaSeccion())
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: /Punta derecha.*A la vista/ }))
+
+    expect(await screen.findByText(/Este mueble es blanco por fuera/)).toBeInTheDocument()
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Que el total se mueva, y que se note
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('el total se mueve con cada toque', () => {
+  test('agregar una sección muestra cuánto se movió', async () => {
+    const p = await conMueble([tramo(300)])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: 'Agregar sección' }))
+
+    // El chip con el movimiento, al lado del total. Sin esto el número se
+    // repinta parecido en el mismo lugar y no se nota.
+    expect(await screen.findByText(/^[+−]\$[\d.]+$/)).toBeInTheDocument()
+    expect(totalEnLaBarra()).toBeGreaterThan(0)
+  })
+
+  test('borrar una sección lo muestra como una baja', async () => {
+    const p = await conMueble([
+      tramo(300, [cuerpoPorDefecto('a', 'puertas', 90), cuerpoPorDefecto('b', 'puertas', 90)]),
+    ])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+    const antes = totalEnLaBarra()
+
+    await usuario.click(screen.getAllByRole('button', { name: 'Puertas, 90 cm' })[0])
+    await usuario.click(await screen.findByRole('button', { name: 'Borrar esta sección' }))
+
+    await waitFor(() => expect(totalEnLaBarra()).toBeLessThan(antes))
+    expect(screen.getByText(/^−\$[\d.]+$/)).toBeInTheDocument()
+  })
+
+  test('el total sigue visible con la hoja de la unión abierta', async () => {
+    // Es contra ese número que está decidiendo: si la hoja lo tapa, la hoja
+    // muestra precios contra nada.
+    const p = await conMueble([
+      tramo(300, [cuerpoPorDefecto('a', 'puertas', 90), cuerpoPorDefecto('b', 'puertas', 90)]),
+    ])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: /Entre la 1 y la 2.*Dos paneles/ }))
+    await screen.findByRole('heading', { name: 'El panel del medio' })
 
     expect(screen.getByText('Total en efectivo')).toBeVisible()
     expect(totalEnLaBarra()).toBeGreaterThan(0)

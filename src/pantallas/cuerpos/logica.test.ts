@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest'
-import { anchoOcupado, cuerpoPorDefecto, type Cuerpo, type Union } from '../../motor/motor.ts'
+import {
+  anchoOcupado,
+  contarLaterales,
+  cotizarMueble,
+  cuerpoPorDefecto,
+  LISTA_CUADERNO,
+  type Cuerpo,
+  type Union,
+} from '../../motor/motor.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
 import {
   alEscribirAncho,
@@ -8,13 +16,23 @@ import {
   anchoSugerido,
   barraDeTramo,
   centimetrosDeCadaCuerpo,
+  claveDeExtremo,
+  claveDeUnion,
   conAnchoDeCuerpo,
   conCuerpoAgregado,
   conCuerpoBorrado,
+  conExtremo,
+  conUnion,
   esEsquinero,
   estadoDelTramo,
+  EXTREMOS,
+  filasDeTramo,
+  leerExtremo,
+  leerUnion,
+  opcionesConPrecio,
   TIPO_POR_DEFECTO,
   ubicarCuerpo,
+  UNIONES,
 } from './logica.ts'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -368,5 +386,250 @@ describe('el rincón', () => {
   test('se reconoce por el tipo, no por la posición', () => {
     expect(esEsquinero(cuerpo('e1', 56, 'esquinero'))).toBe(true)
     expect(esEsquinero(cuerpo('c1', 56))).toBe(false)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La lista de la pared
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('la lista de la pared', () => {
+  test('leída de arriba abajo es la pared: extremo, sección, unión, sección, extremo', () => {
+    const t = tramo(300, [cuerpo('a', 90), cuerpo('b', 60)], ['doble'])
+    const filas = filasDeTramo(t, PROFUNDIDAD)
+
+    expect(filas.map((f) => f.clase)).toStrictEqual([
+      'extremo',
+      'cuerpo',
+      'union',
+      'cuerpo',
+      'extremo',
+    ])
+  })
+
+  test('cada fila trae lo suyo, y los extremos en el orden que van', () => {
+    const t = tramo(300, [cuerpo('a', 90), cuerpo('b', 60)], ['compartida'])
+    const filas = filasDeTramo(t, PROFUNDIDAD)
+
+    expect(filas[0]).toStrictEqual({ clase: 'extremo', lado: 'izq', estado: 'oculto' })
+    expect(filas[4]).toStrictEqual({ clase: 'extremo', lado: 'der', estado: 'visible' })
+    expect(filas[2]).toStrictEqual({ clase: 'union', indice: 0, union: 'compartida' })
+  })
+
+  test('los centímetros de la lista son los mismos que los de la barra', () => {
+    // La unión compartida descuenta medio espesor de cada vecino, y la lista
+    // tiene que decir lo mismo que el bloque: si no, dos números para lo mismo.
+    const t = tramo(300, [cuerpo('a', 90), cuerpo('b', 90)], ['compartida'])
+    const filas = filasDeTramo(t, PROFUNDIDAD)
+    const barra = barraDeTramo(t, PROFUNDIDAD)
+
+    const cms = filas.flatMap((f) => (f.clase === 'cuerpo' ? [f.cm] : []))
+    expect(cms).toStrictEqual(barra.bloques.map((b) => b.cm))
+    expect(cms).toStrictEqual([89.1, 89.1])
+  })
+
+  test('un tramo vacío son las dos puntas y nada en el medio', () => {
+    expect(filasDeTramo(tramo(300), PROFUNDIDAD).map((f) => f.clase)).toStrictEqual([
+      'extremo',
+      'extremo',
+    ])
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las uniones y los extremos
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('cambiar una unión', () => {
+  const m = () => mueble([tramo(300, [cuerpo('a', 90), cuerpo('b', 90)], ['doble'])])
+
+  test('compartir un panel hace que el tramo ocupe 1,8 cm menos de pared', () => {
+    // ESPECIFICACION 5.2, y es la mitad de lo que Fernando gana al compartir.
+    const antes = m()
+    const despues = conUnion(antes, 0, 0, 'compartida')
+
+    expect(anchoOcupado(antes.tramos[0], PROFUNDIDAD)).toBe(180)
+    expect(anchoOcupado(despues.tramos[0], PROFUNDIDAD)).toBeCloseTo(178.2, 10)
+  })
+
+  test('compartir un panel baja el conteo de laterales', () => {
+    // La otra mitad: los laterales pertenecen a la unión, no al cuerpo.
+    const antes = m()
+    const despues = conUnion(antes, 0, 0, 'compartida')
+
+    expect(contarLaterales(antes.tramos[0])).toBe(4)
+    expect(contarLaterales(despues.tramos[0])).toBe(3)
+  })
+
+  test('solo cambia la unión que se toca', () => {
+    const tres = mueble([
+      tramo(300, [cuerpo('a', 90), cuerpo('b', 90), cuerpo('c', 90)], ['doble', 'doble']),
+    ])
+    expect(conUnion(tres, 0, 1, 'compartida').tramos[0].uniones).toStrictEqual([
+      'doble',
+      'compartida',
+    ])
+  })
+
+  test('un tramo que no existe deja el mueble como estaba', () => {
+    const antes = m()
+    expect(conUnion(antes, 7, 0, 'compartida')).toBe(antes)
+  })
+})
+
+describe('cambiar un extremo', () => {
+  const m = () => mueble([tramo(300, [cuerpo('a', 90)])])
+
+  test('cada lado cambia el suyo', () => {
+    expect(conExtremo(m(), 0, 'izq', 'visible').tramos[0].extremoIzq).toBe('visible')
+    expect(conExtremo(m(), 0, 'izq', 'visible').tramos[0].extremoDer).toBe('visible')
+    expect(conExtremo(m(), 0, 'der', 'sin_lateral').tramos[0].extremoDer).toBe('sin_lateral')
+    expect(conExtremo(m(), 0, 'der', 'sin_lateral').tramos[0].extremoIzq).toBe('oculto')
+  })
+
+  test('sin lateral no genera pieza: es el único de los tres que no se corta', () => {
+    const conPanel = conExtremo(m(), 0, 'izq', 'visible')
+    const sinPanel = conExtremo(m(), 0, 'izq', 'sin_lateral')
+
+    expect(contarLaterales(conPanel.tramos[0])).toBe(2)
+    expect(contarLaterales(sinPanel.tramos[0])).toBe(1)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El precio de cada opción
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('las opciones con su precio', () => {
+  const m = mueble([tramo(300, [cuerpo('a', 90), cuerpo('b', 90)], ['doble'])])
+
+  /** Un cotizador de mentira: cada unión compartida sale 100 menos. */
+  const cotizarFalso = (x: MuebleGuardado) =>
+    1000 - x.tramos[0].uniones.filter((u) => u === 'compartida').length * 100
+
+  test('la que está puesta se marca, y no lleva diferencia contra sí misma', () => {
+    const opciones = opcionesConPrecio(UNIONES, 'doble', (u) => conUnion(m, 0, 0, u), cotizarFalso)
+
+    const actual = opciones.find((o) => o.esActual)
+    expect(actual?.valor).toBe('doble')
+    expect(actual?.diferencia).toBe(0)
+    expect(actual?.total).toBe(1000)
+  })
+
+  test('la otra trae su total y la diferencia, con signo', () => {
+    const opciones = opcionesConPrecio(UNIONES, 'doble', (u) => conUnion(m, 0, 0, u), cotizarFalso)
+
+    const compartida = opciones.find((o) => o.valor === 'compartida')
+    expect(compartida?.total).toBe(900)
+    expect(compartida?.diferencia).toBe(-100)
+    expect(compartida?.esActual).toBe(false)
+  })
+
+  test('la diferencia sale al revés cuando la puesta es la barata', () => {
+    const opciones = opcionesConPrecio(
+      UNIONES,
+      'compartida',
+      (u) => conUnion(m, 0, 0, u),
+      cotizarFalso,
+    )
+    expect(opciones.find((o) => o.valor === 'doble')?.diferencia).toBe(100)
+  })
+
+  test('si dos opciones cuestan lo mismo, la diferencia es cero y no null', () => {
+    // Pasa seguido: las placas se cobran de a media y un panel solo no la mueve.
+    const opciones = opcionesConPrecio(
+      UNIONES,
+      'doble',
+      () => m,
+      () => 1000,
+    )
+    expect(opciones.map((o) => o.diferencia)).toStrictEqual([0, 0])
+  })
+
+  test('sin precio no se inventa una diferencia', () => {
+    const opciones = opcionesConPrecio(
+      UNIONES,
+      'doble',
+      () => m,
+      () => null,
+    )
+    expect(opciones.every((o) => o.total === null && o.diferencia === null)).toBe(true)
+  })
+
+  test('los tres estados del extremo salen los tres, con el suyo marcado', () => {
+    const opciones = opcionesConPrecio(
+      EXTREMOS,
+      'oculto',
+      (e) => conExtremo(m, 0, 'izq', e),
+      () => 1000,
+    )
+    expect(opciones.map((o) => o.valor)).toStrictEqual(['visible', 'oculto', 'sin_lateral'])
+    expect(opciones.filter((o) => o.esActual).map((o) => o.valor)).toStrictEqual(['oculto'])
+  })
+
+  test('con el motor de verdad, compartir un panel nunca sale más caro', () => {
+    // No siempre baja —el redondeo a media placa se lo come— pero subir no puede.
+    const conMotor = (x: MuebleGuardado) =>
+      Math.round(
+        cotizarMueble(
+          {
+            nombre: x.nombre,
+            alto: x.alto,
+            profundidad: x.profundidad,
+            tramos: x.tramos,
+            exteriorRevestido: true,
+            cierreSuavePuertas: false,
+            cierreSuaveCajones: false,
+            llevaManijas: true,
+          },
+          LISTA_CUADERNO,
+          { codigoRevestida: 'placa_revestida_a' },
+        ).efectivo,
+      )
+
+    const opciones = opcionesConPrecio(UNIONES, 'doble', (u) => conUnion(m, 0, 0, u), conMotor)
+    const compartida = opciones.find((o) => o.valor === 'compartida')
+    expect(compartida?.diferencia).not.toBeNull()
+    expect(compartida!.diferencia!).toBeLessThanOrEqual(0)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Qué hoja está abierta
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('leer el parámetro de la hoja', () => {
+  const enL = mueble([
+    tramo(128, [cuerpo('e', PROFUNDIDAD, 'esquinero'), cuerpo('f', 72)], ['doble']),
+    tramo(28, [cuerpo('g', 28)]),
+  ])
+
+  test('la clave lleva el tramo adentro, porque con la L hay dos', () => {
+    expect(claveDeUnion(0, 0)).toBe('0-0')
+    expect(claveDeExtremo(1, 'der')).toBe('1-der')
+  })
+
+  test('lee la unión de cada tramo', () => {
+    expect(leerUnion('0-0', enL)).toStrictEqual({ indiceTramo: 0, indiceUnion: 0 })
+  })
+
+  test('una unión que no existe no abre nada', () => {
+    // Llega por una URL vieja o escrita a mano: no puede romper la pantalla.
+    expect(leerUnion('1-0', enL)).toBe(null)
+    expect(leerUnion('9-0', enL)).toBe(null)
+    expect(leerUnion('0-9', enL)).toBe(null)
+    expect(leerUnion('cualquiera', enL)).toBe(null)
+    expect(leerUnion(null, enL)).toBe(null)
+  })
+
+  test('lee el extremo de cada tramo, de los dos lados', () => {
+    expect(leerExtremo('1-izq', enL)).toStrictEqual({ indiceTramo: 1, lado: 'izq' })
+    expect(leerExtremo('0-der', enL)).toStrictEqual({ indiceTramo: 0, lado: 'der' })
+  })
+
+  test('un extremo que no existe no abre nada', () => {
+    expect(leerExtremo('9-izq', enL)).toBe(null)
+    expect(leerExtremo('0-arriba', enL)).toBe(null)
+    expect(leerExtremo(null, enL)).toBe(null)
   })
 })
