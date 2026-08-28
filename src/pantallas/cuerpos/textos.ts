@@ -393,3 +393,12 @@ export function notaDeIgualPrecio(opciones: { diferencia: number | null }[]): st
  */
 export const EXTERIOR_BLANCO =
   'Este mueble es blanco por fuera, así que a la vista y contra la pared salen de la misma placa. La diferencia entre las dos aparece cuando el exterior es revestido.'
+
+/**
+ * Cuanto tiempo queda a la vista lo que se movio el total.
+ *
+ * Tres segundos: lo suficiente para que Fernando termine el gesto y levante la
+ * vista, y poco para que no quede colgado de una decision vieja mientras toca
+ * la siguiente. No sale de ningun lado, es una eleccion nuestra.
+ */
+export const SEGUNDOS_DEL_MOVIMIENTO = 3000

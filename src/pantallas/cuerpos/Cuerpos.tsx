@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useLoaderData, useNavigate, useSearchParams } from 'react-router-dom'
 import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
@@ -35,6 +35,7 @@ import {
   agregarEnLaPared,
   contadorDeTramo,
   CONTINUAR,
+  diferenciaDePrecio,
   enCentimetros,
   ESTADO_DE_EXTREMO,
   ESTADO_DE_UNION,
@@ -44,6 +45,7 @@ import {
   ETIQUETA_TOTAL,
   NOMBRE_DE_LADO,
   NOMBRE_DE_TIPO,
+  SEGUNDOS_DEL_MOVIMIENTO,
   TITULO,
   TITULO_DE_LA_LISTA,
   tituloDeUnion,
@@ -616,14 +618,45 @@ function TotalEnVivo({ intento }: { intento: Intento }) {
   const falla = avisoDeFalla(intento.ok ? undefined : intento.falla)
   const total = intento.ok ? intento.total : null
 
+  // Cuanto se movio con el ultimo toque, y por unos segundos.
+  //
+  // Sin esto, cambiar una union de doble a compartida repinta un numero
+  // parecido en el mismo lugar y no se nota: se pierde la mitad de la pantalla,
+  // que es justamente el momento en que Fernando toca y el cliente mira.
+  const [movimiento, setMovimiento] = useState<number | null>(null)
+  const anterior = useRef<number | null>(total)
+
+  useEffect(() => {
+    const previo = anterior.current
+    anterior.current = total
+    if (total === null || previo === null || total === previo) return
+
+    setMovimiento(total - previo)
+    const reloj = setTimeout(() => setMovimiento(null), SEGUNDOS_DEL_MOVIMIENTO)
+    return () => clearTimeout(reloj)
+  }, [total])
+
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm text-tinta-2">{ETIQUETA_TOTAL}</span>
-        <span
-          className={`text-2xl font-semibold tabular-nums ${falla ? 'text-tinta-3' : 'text-tinta'}`}
-        >
-          {total === null ? '—' : `$${formatearPesos(total)}`}
+        <span className="flex items-baseline gap-2">
+          {movimiento !== null && (
+            <span
+              className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
+                movimiento < 0 ? 'bg-verde/15 text-verde' : 'bg-alerta/15 text-alerta'
+              }`}
+            >
+              {diferenciaDePrecio(movimiento)}
+            </span>
+          )}
+          <span
+            className={`text-2xl font-semibold tabular-nums transition-colors duration-500 ${
+              falla ? 'text-tinta-3' : movimiento !== null ? 'text-verde' : 'text-tinta'
+            }`}
+          >
+            {total === null ? '—' : `$${formatearPesos(total)}`}
+          </span>
         </span>
       </div>
       {falla && (
