@@ -10,6 +10,7 @@ export const ETIQUETAS = {
   nombre: 'Nombre del mueble',
   alto: 'Alto (cm)',
   profundidad: 'Profundidad (cm)',
+  anchoEspacio: 'Ancho del espacio (cm)',
 } as const
 
 export const CONTINUAR = 'Continuar'
@@ -19,6 +20,18 @@ export const SIN_ARQUETIPO = 'Elegí qué mueble es y se crea solo. Después pod
 
 /** El nombre viaja al PDF, y conviene decirlo donde se escribe. */
 export const AYUDA_NOMBRE = 'Es el título con el que sale en el presupuesto.'
+
+/**
+ * La aclaracion del ancho del espacio.
+ *
+ * ESPECIFICACION 6.3 dice que es el ancho de la pared y no necesariamente el
+ * del mueble, y vale la pena que la pantalla tambien lo diga: es la primera
+ * medida que Fernando carga, y si pone el ancho del mueble, el contador de la
+ * pantalla siguiente —cuanto se ocupo y cuanto falta— arranca diciendo que no
+ * falta nada.
+ */
+export const AYUDA_ANCHO_ESPACIO =
+  'Es el ancho de la pared, no el del mueble. En la pantalla siguiente se va descontando lo que ocupás.'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El sello de los presets

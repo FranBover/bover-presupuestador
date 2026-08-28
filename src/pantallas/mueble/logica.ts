@@ -139,6 +139,18 @@ export interface FormularioMueble {
   nombre: string
   alto: string
   profundidad: string
+  /**
+   * El ancho de la PARED disponible, no el del mueble.
+   *
+   * Es la primera medida que Fernando carga y la que arruina el contador de la
+   * pantalla 4 si la confunde: ahi se muestra cuanto de ese ancho se ocupo y
+   * cuanto falta. Con el ancho del mueble cargado ahi, el contador diria que
+   * falta cero desde el primer cuerpo.
+   *
+   * Se guarda en el tramo (ver TramoGuardado). En la esquina no se usa: los dos
+   * anchos salen de los brazos.
+   */
+  anchoEspacio: string
 }
 
 export const FORMULARIO_VACIO: FormularioMueble = {
@@ -146,6 +158,7 @@ export const FORMULARIO_VACIO: FormularioMueble = {
   nombre: '',
   alto: '',
   profundidad: '',
+  anchoEspacio: '',
 }
 
 /**
@@ -158,6 +171,9 @@ export function formularioDe(mueble: MuebleGuardado | null): FormularioMueble {
     nombre: mueble.nombre,
     alto: textoDeMedida(mueble.alto),
     profundidad: textoDeMedida(mueble.profundidad),
+    // El del primer tramo. Con un solo tramo es EL ancho del espacio; con dos
+    // —la esquina— los dos salen de los brazos y este campo no se muestra.
+    anchoEspacio: textoDeMedida(mueble.tramos[0]?.anchoEspacio ?? null),
   }
 }
 

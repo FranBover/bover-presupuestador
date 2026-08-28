@@ -13,6 +13,7 @@ import {
   type FormularioMueble,
 } from './logica.ts'
 import {
+  AYUDA_ANCHO_ESPACIO,
   AYUDA_NOMBRE,
   CONTINUAR,
   ETIQUETAS,
@@ -129,6 +130,14 @@ export function Mueble() {
                 />
               </div>
             </div>
+
+            <Campo
+              etiqueta={ETIQUETAS.anchoEspacio}
+              valor={estado.anchoEspacio}
+              alCambiar={(valor) => escribir('anchoEspacio', valor)}
+              inputMode="numeric"
+              ayuda={AYUDA_ANCHO_ESPACIO}
+            />
           </>
         )}
       </div>
