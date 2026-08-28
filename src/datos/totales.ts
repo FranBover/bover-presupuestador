@@ -1,4 +1,9 @@
-import { cotizarMueble, PrecioFaltante, type ListaPrecios } from '../motor/motor.ts'
+import {
+  cotizarMueble,
+  PiezaQueNoEntra,
+  PrecioFaltante,
+  type ListaPrecios,
+} from '../motor/motor.ts'
 import { aMuebleDelMotor, codigoRevestidaDe, type AvisoConversion } from './conversion.ts'
 import type { Acabado, FallaDeCalculo, ListaPreciosGuardada, Presupuesto } from './tipos.ts'
 
@@ -77,6 +82,16 @@ function comoFalla(error: unknown, ocurrioEn: string): FallaDeCalculo {
       detalle: error.message,
       ocurrioEn,
     }
+  }
+
+  // Una pieza que no sale de la placa. Se distingue con instanceof —no
+  // leyendole el mensaje— pero el motivo sigue siendo `otro`, y es a proposito:
+  // `motivo` existe para decidir ADONDE llevarlo, y esto no se arregla en
+  // ninguna otra pantalla. Se arregla en el mueble, partiendo la seccion, o sea
+  // donde ya esta parado. El `detalle` lleva el mensaje del motor con las dos
+  // medidas y que hacer, que es lo unico que hace falta mostrar.
+  if (error instanceof PiezaQueNoEntra) {
+    return { motivo: 'otro', detalle: error.message, ocurrioEn }
   }
   return {
     motivo: 'otro',

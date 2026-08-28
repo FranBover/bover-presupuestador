@@ -12,6 +12,8 @@ import {
   consumoPlacas,
   cotizarMueble,
   descripcionMueble,
+  entraEnLaPlaca,
+  PiezaQueNoEntra,
   type LineaMateriales,
 } from './motor.ts'
 import { LISTA_CUADERNO } from './precios.ts'
@@ -517,6 +519,146 @@ describe('casos borde del despiece', () => {
 
     // Lo demas queda igual: sacar el fondo no toca ninguna otra pieza.
     expect(sin.length).toBe(con.length - 1)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las piezas que no salen de una placa · DEUDA-MOTOR 18
+//
+// Antes de esto, `planificarCorte` mandaba esas piezas a `sinUbicar` y
+// `consumoPlacas` no leia ese campo. La pieza desaparecia del presupuesto y el
+// mueble salia MAS BARATO cuanto mas grande era: un cuerpo de 300 cotizaba
+// 513.425 y uno de 274, 865.425.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('una pieza que no entra en la placa', () => {
+  const deAncho = (ancho: number, exteriorRevestido = true): Mueble => ({
+    nombre: 'Prueba',
+    alto: 74,
+    profundidad: 56,
+    exteriorRevestido,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: true,
+    tramos: [
+      {
+        cuerpos: [cuerpoPorDefecto('a', 'puertas', ancho)],
+        uniones: [],
+        extremoIzq: 'oculto',
+        extremoDer: 'visible',
+      },
+    ],
+  })
+
+  const errores = (m: Mueble) =>
+    validarMueble(m).filter((p) => p.codigo === 'pieza_no_entra_en_la_placa')
+
+  test('hasta 274 cm el mueble entra y cotiza como siempre', () => {
+    for (const ancho of [90, 200, 260, 274]) {
+      expect(errores(deAncho(ancho))).toStrictEqual([])
+      expect(cotizarMueble(deAncho(ancho), LISTA_CUADERNO).efectivo).toBeGreaterThan(0)
+    }
+  })
+
+  test('el primero que no entra es el fondo, a partir de 274,6', () => {
+    // 274,6 + 0,4 de kerf = 275, el lado largo de la placa. Un milimetro mas y
+    // el fondo, que mide el ancho util entero, ya no sale.
+    expect(errores(deAncho(274.6))).toStrictEqual([])
+    const problemas = errores(deAncho(276))
+    expect(problemas).toHaveLength(1)
+    expect(problemas[0].mensaje).toContain('El fondo')
+    expect(problemas[0].mensaje).toContain('276 × 74 cm')
+    expect(problemas[0].mensaje).toContain('183 × 275 cm')
+    expect(problemas[0].cuerpoId).toBe('a')
+  })
+
+  test('a partir de 278,6 tampoco entran el piso, el techo ni el estante', () => {
+    // El interior es `ancho − 3,6`, asi que a 278,6 el piso llega a 275 justo.
+    const problemas = errores(deAncho(278.6))
+    expect(problemas.map((p) => p.mensaje.split(' de la')[0]).sort()).toStrictEqual([
+      'El fondo',
+      'El piso',
+      'El techo',
+      'Un estante',
+    ])
+  })
+
+  test('en el borde exacto el mensaje dice que lo que sobra es el corte', () => {
+    // El piso mide 275,0 y la placa 275: sin decir que el corte se lleva 4 mm,
+    // el mensaje se lee como un error de la app.
+    const piso = errores(deAncho(278.6)).find((p) => p.mensaje.startsWith('El piso'))
+    expect(piso?.mensaje).toContain('4 mm que se lleva el corte')
+  })
+
+  test('es un error, no un aviso, y dice que hacer', () => {
+    const problema = errores(deAncho(300))[0]
+    expect(problema.gravedad).toBe('error')
+    expect(problema.mensaje).toContain('Partí la sección en dos')
+  })
+
+  test('cuatro estantes iguales son un problema, no cuatro', () => {
+    const m = deAncho(300)
+    m.tramos[0].cuerpos[0].estantes = 4
+    const deEstantes = errores(m).filter((p) => p.mensaje.startsWith('Un estante'))
+    expect(deEstantes).toHaveLength(1)
+    expect(deEstantes[0].mensaje).toContain('3 piezas más que tampoco entran')
+  })
+
+  test('cotizar tira PiezaQueNoEntra en vez de devolver un precio de menos', () => {
+    expect(() => cotizarMueble(deAncho(300), LISTA_CUADERNO)).toThrow(PiezaQueNoEntra)
+    expect(() => consumoPlacas(piezasDeMueble(deAncho(300)))).toThrow(PiezaQueNoEntra)
+  })
+
+  test('el error llega con las piezas adentro, no solo con el texto', () => {
+    try {
+      cotizarMueble(deAncho(300), LISTA_CUADERNO)
+      throw new Error('tenia que tirar')
+    } catch (e) {
+      expect(e).toBeInstanceOf(PiezaQueNoEntra)
+      if (e instanceof PiezaQueNoEntra) {
+        expect(e.piezas.length).toBeGreaterThan(0)
+        expect(e.piezas.every((p) => !entraEnLaPlaca(p))).toBe(true)
+      }
+    }
+  })
+
+  test('ya no hay acantilado: mas grande nunca es mas barato', () => {
+    // La regresion que motivo la tarea. Antes: 274 daba 865.425 y 280 daba
+    // 513.425, o sea que agrandar el mueble lo abarataba.
+    const cotizar = (ancho: number) => {
+      try {
+        return cotizarMueble(deAncho(ancho), LISTA_CUADERNO).efectivo
+      } catch {
+        return null
+      }
+    }
+
+    let anterior = 0
+    for (const ancho of [90, 200, 260, 274]) {
+      const actual = cotizar(ancho)
+      expect(actual).not.toBeNull()
+      expect(actual!).toBeGreaterThanOrEqual(anterior)
+      anterior = actual!
+    }
+    for (const ancho of [276, 280, 300, 500, 99999]) {
+      expect(cotizar(ancho)).toBeNull()
+    }
+  })
+
+  test('la veta importa: una puerta ancha entra en blanca y no en revestida', () => {
+    // La placa mide 183 de ancho y la veta corre a lo largo de los 275. Una
+    // puerta revestida no puede girar, asi que su ancho no puede pasar de 183.
+    const revestido = deAncho(190, true)
+    const blanco = deAncho(190, false)
+
+    const puertaDe = (m: Mueble) => piezasDeMueble(m).filter((p) => p.tipo === 'frente_puerta')[0]
+
+    // Con dos puertas de 95 las dos entran; el caso se fuerza con una sola.
+    revestido.tramos[0].cuerpos[0].puertas = 1
+    blanco.tramos[0].cuerpos[0].puertas = 1
+
+    expect(entraEnLaPlaca(puertaDe(revestido))).toBe(false)
+    expect(entraEnLaPlaca(puertaDe(blanco))).toBe(true)
   })
 })
 

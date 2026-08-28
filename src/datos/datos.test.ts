@@ -832,6 +832,35 @@ describe('el total del presupuesto, calculado en memoria', () => {
     expect(intento.ok && intento.total).toBeGreaterThan(0)
   })
 
+  test('una sección que no sale de la placa devuelve falla, no un precio de menos', async () => {
+    // DEUDA-MOTOR 18. Antes esto devolvia un total MAS BAJO que el de un mueble
+    // chico, porque las piezas que no entraban se descartaban en silencio.
+    const blanco = buscar('Blanco liso')
+    const gigante = muebleGuardado(blanco.id, blanco.id, {
+      tramos: [
+        {
+          anchoEspacio: 300,
+          cuerpos: [{ ...cuerpoVacio('a', 'puertas', 300), puertas: 2, estantes: 1 }],
+          uniones: [],
+          extremoIzq: 'oculto',
+          extremoDer: 'visible',
+        },
+      ],
+    })
+
+    const intento = await conMuebles([gigante])
+
+    expect(intento.ok).toBe(false)
+    if (!intento.ok) {
+      // El motivo sigue siendo `otro`: no hay ninguna otra pantalla adonde
+      // llevarlo, se arregla en el mueble. Lo que importa es que el detalle
+      // diga que pieza y que hacer.
+      expect(intento.falla.motivo).toBe('otro')
+      expect(intento.falla.detalle).toContain('no sale de una placa de 183 × 275 cm')
+      expect(intento.falla.detalle).toContain('Partí la sección en dos')
+    }
+  })
+
   test('sin precio para el material, devuelve la falla en vez de tirar', async () => {
     // Es lo que la barra de la pantalla 4 muestra apagado, con el aviso de la
     // pantalla 1: el total que se ve ya no corresponde a ningun precio real.

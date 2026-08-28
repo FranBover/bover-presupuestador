@@ -18,7 +18,12 @@ import {
   type ConsumoPlacas,
 } from './dominio.ts'
 import { type ListaPrecios, precio } from './precios.ts'
-import { planificarTodo } from './corte.ts'
+import {
+  entraEnLaPlaca,
+  mensajeDePiezasQueNoEntran,
+  PiezaQueNoEntra,
+  planificarTodo,
+} from './corte.ts'
 
 export function interiorDe(cuerpo: Cuerpo): number {
   return cuerpo.ancho - 2 * ESPESOR
@@ -222,8 +227,26 @@ export function piezasDeMueble(mueble: Mueble): Pieza[] {
   return mueble.tramos.flatMap((t) => piezasDeTramo(t, mueble))
 }
 
+/**
+ * Cuantas placas consume un despiece.
+ *
+ * **Tira `PiezaQueNoEntra` si alguna pieza no sale de una placa.** Antes las
+ * descartaba: `planificarCorte` las devolvia en `sinUbicar` y aca se leia todo
+ * menos ese campo, asi que la pieza desaparecia del presupuesto y el mueble
+ * salia MAS BARATO cuanto mas grande era. Ver DEUDA-MOTOR 18.
+ *
+ * Es la red de atras, no la primera linea: `validarMueble` avisa lo mismo antes
+ * y sin correr el plan de corte, que es lo que le sirve a Fernando mientras
+ * escribe el ancho. Esta es la que garantiza que ningun camino devuelva un
+ * numero de menos, incluso si alguien se saltea la validacion.
+ */
 export function consumoPlacas(piezas: Pieza[]): ConsumoPlacas[] {
-  return planificarTodo(piezas).map((r) => ({
+  const planes = planificarTodo(piezas)
+
+  const sinUbicar = planes.flatMap((r) => r.sinUbicar)
+  if (sinUbicar.length > 0) throw new PiezaQueNoEntra(sinUbicar)
+
+  return planes.map((r) => ({
     material: r.material,
     areaCm2: r.areaPiezas,
     placas: r.placasCobradas,
@@ -374,6 +397,51 @@ export function validarMueble(mueble: Mueble): Problema[] {
       gravedad: 'error',
       mensaje: `Hay mas de un cuerpo con el identificador "${id}". Las piezas quedan sin poder atribuirse a un cuerpo.`,
       cuerpoId: id,
+    })
+  }
+
+  problemas.push(...piezasQueNoEntran(mueble))
+
+  return problemas
+}
+
+/**
+ * Las piezas del mueble que no salen de una placa de 183 x 275.
+ *
+ * Es el chequeo barato y temprano de DEUDA-MOTOR 18: genera el despiece —que es
+ * aritmetica— pero **no corre el plan de corte**, que es lo caro. Asi la
+ * interfaz puede avisar mientras Fernando escribe el ancho, que es el momento en
+ * el que todavia se corrige.
+ *
+ * Usa `entraEnLaPlaca`, el mismo limite que usa el corte de verdad. Con una
+ * copia del limite escrita aca, el desfasaje seria de los 4 mm del kerf: la
+ * validacion diria que el mueble esta bien y la cotizacion fallaria igual.
+ *
+ * Es un ERROR y no un aviso: la pieza no existe. Un estante de 276 cm no se
+ * puede cortar de una placa de 275, y el mueble no se puede fabricar asi. Lo
+ * que se hace es partir la seccion en dos, que es lo que Fernando ya hace.
+ *
+ * Se agrupa por cuerpo y tipo de pieza: cuatro estantes iguales que no entran
+ * son un problema, no cuatro. La cuenta va adentro del mensaje.
+ */
+function piezasQueNoEntran(mueble: Mueble): Problema[] {
+  const problemas: Problema[] = []
+  const porCuerpoYTipo = new Map<string, Pieza[]>()
+
+  for (const pieza of piezasDeMueble(mueble)) {
+    if (entraEnLaPlaca(pieza)) continue
+    const clave = `${pieza.cuerpoId}|${pieza.tipo}`
+    const grupo = porCuerpoYTipo.get(clave)
+    if (grupo) grupo.push(pieza)
+    else porCuerpoYTipo.set(clave, [pieza])
+  }
+
+  for (const grupo of porCuerpoYTipo.values()) {
+    problemas.push({
+      codigo: 'pieza_no_entra_en_la_placa',
+      gravedad: 'error',
+      mensaje: mensajeDePiezasQueNoEntran(grupo),
+      cuerpoId: grupo[0].cuerpoId,
     })
   }
 
@@ -612,7 +680,14 @@ export function sugerenciasRedondeo(efectivo: number): number[] {
 // redondearMediaPlaca vivia duplicada, identica, aca y en corte.ts. Queda la
 // de corte.ts, que es donde se usa, y se reexporta para no cambiar lo que ve
 // quien importa el motor.
-export { planificarTodo, planificarCorte, redondearMediaPlaca } from './corte.ts'
+export {
+  planificarTodo,
+  planificarCorte,
+  redondearMediaPlaca,
+  entraEnLaPlaca,
+  respetaVetaDe,
+  PiezaQueNoEntra,
+} from './corte.ts'
 export type { ResultadoCorte, PlacaCortada } from './corte.ts'
 export {
   ESPESOR,
