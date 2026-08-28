@@ -16,17 +16,26 @@ import {
   conCuerpoAgregado,
   conCuerpoBorrado,
   estadoDelTramo,
+  filasDeTramo,
   type AnchoEscrito,
   type BloqueDeBarra,
+  type FilaDeLista,
 } from './logica.ts'
 import {
   AGREGAR,
   agregarEnLaPared,
   contadorDeTramo,
   CONTINUAR,
+  enCentimetros,
+  ESTADO_DE_EXTREMO,
+  ESTADO_DE_UNION,
   etiquetaDeBloque,
   ETIQUETA_TOTAL,
+  NOMBRE_DE_LADO,
+  NOMBRE_DE_TIPO,
   TITULO,
+  TITULO_DE_LA_LISTA,
+  tituloDeUnion,
   tituloDeTramo,
   TOTAL_EN_CERO,
 } from './textos.ts'
@@ -241,7 +250,69 @@ function Tramo({
       <p className={`mt-1 text-xs ${contador.esAviso ? 'text-alerta' : 'text-tinta-2'}`}>
         {contador.texto}
       </p>
+      {tramo.cuerpos.length > 0 && (
+        <ListaDeLaPared filas={filasDeTramo(tramo, profundidad)} alTocarCuerpo={alTocar} />
+      )}
     </section>
+  )
+}
+
+/**
+ * La pared de punta a punta, en filas tocables.
+ *
+ * La barra es para leer y esta lista es para tocar: hacen lo mismo, y existen
+ * las dos porque un bloque de 26 px se lee pero no se toca. Acá cada fila mide
+ * el ancho de la pantalla y ninguna baja de 44 px, que era el problema abierto
+ * mas importante que dejo la 3.4.
+ *
+ * El orden no es decorativo: leida de arriba abajo, la lista ES la pared.
+ */
+function ListaDeLaPared({
+  filas,
+  alTocarCuerpo,
+}: {
+  filas: FilaDeLista[]
+  alTocarCuerpo: (cuerpoId: string) => void
+}) {
+  return (
+    <div className="mt-3">
+      <h3 className="text-xs text-tinta-3">{TITULO_DE_LA_LISTA}</h3>
+      <ul className="mt-1 overflow-hidden rounded-lg border border-linea bg-white">
+        {filas.map((fila) => {
+          if (fila.clase === 'cuerpo') {
+            return (
+              <li key={`c-${fila.cuerpo.id}`} className="border-b border-linea last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => alTocarCuerpo(fila.cuerpo.id)}
+                  className="tocable min-h-14 w-full justify-between px-3 text-left"
+                >
+                  <span className="text-base text-tinta">{NOMBRE_DE_TIPO[fila.cuerpo.tipo]}</span>
+                  <span className="text-sm text-tinta-2">{enCentimetros(fila.cm)} cm</span>
+                </button>
+              </li>
+            )
+          }
+
+          const clave = fila.clase === 'extremo' ? `e-${fila.lado}` : `u-${fila.indice}`
+          const titulo =
+            fila.clase === 'extremo' ? NOMBRE_DE_LADO[fila.lado] : tituloDeUnion(fila.indice)
+          const estado =
+            fila.clase === 'extremo'
+              ? ESTADO_DE_EXTREMO[fila.estado].nombre
+              : ESTADO_DE_UNION[fila.union].nombre
+
+          return (
+            <li key={clave} className="border-b border-linea last:border-b-0 bg-papel">
+              <div className="tocable min-h-11 w-full justify-between px-3">
+                <span className="text-sm text-tinta-2">{titulo}</span>
+                <span className="text-sm text-tinta">{estado}</span>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

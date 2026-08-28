@@ -1,6 +1,6 @@
-import { ESPESOR, type TipoCuerpo } from '../../motor/motor.ts'
+import { ESPESOR, type Extremo, type TipoCuerpo, type Union } from '../../motor/motor.ts'
 import { interpretarMedida } from '../../formato.ts'
-import type { EstadoDelTramo } from './logica.ts'
+import type { EstadoDelTramo, LadoDelTramo } from './logica.ts'
 
 /** Lo que se comen los dos laterales. Es el minimo que pide `validarMueble`. */
 const INTERIOR_MINIMO = 2 * ESPESOR
@@ -238,3 +238,58 @@ export const ETIQUETA_TOTAL = 'Total en efectivo'
  * laterales, piso, techo y fondo.
  */
 export const TOTAL_EN_CERO = 'Agregá la primera sección y el número se mueve.'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las filas de la lista
+//
+// Leída de arriba abajo, la lista es la pared. Cada fila dice qué es y en qué
+// estado está, sin abreviar: "Dos paneles" y "Un panel compartido" son cosas
+// distintas y tienen que leerse distintas de un vistazo.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const TITULO_DE_LA_LISTA = 'De punta a punta'
+
+/** Cómo se llama cada punta del tramo. */
+export const NOMBRE_DE_LADO: Record<LadoDelTramo, string> = {
+  izq: 'Punta izquierda',
+  der: 'Punta derecha',
+}
+
+/**
+ * Los tres estados de un extremo, dichos en una línea.
+ *
+ * ESPECIFICACION 5.2 y 5.3. El material va aparte del nombre porque es la
+ * consecuencia, no el estado: `sin_lateral` no tiene material porque no genera
+ * pieza.
+ */
+export const ESTADO_DE_EXTREMO: Record<Extremo, { nombre: string; que: string }> = {
+  visible: {
+    nombre: 'A la vista',
+    que: 'Se ve la punta del mueble. Va en placa revestida.',
+  },
+  oculto: {
+    nombre: 'Contra la pared',
+    que: 'La punta queda contra una pared y no se ve. Va en placa blanca, que es más barata.',
+  },
+  sin_lateral: {
+    nombre: 'Sin panel',
+    que: 'No lleva panel: se resuelve con el fondo. No se corta ninguna placa.',
+  },
+}
+
+/** Los dos estados de una unión. §6.4: la línea entre cuerpos ES el panel. */
+export const ESTADO_DE_UNION: Record<Union, { nombre: string; que: string }> = {
+  doble: {
+    nombre: 'Dos paneles',
+    que: 'Dos cajas independientes, cada una con su lateral. Es lo habitual.',
+  },
+  compartida: {
+    nombre: 'Un panel compartido',
+    que: 'Las dos secciones comparten el mismo lateral. Se ahorra un panel entero y el mueble ocupa 1,8 cm menos de pared.',
+  },
+}
+
+/** Lo que se lee en la fila de una unión, que está entre dos secciones. */
+export function tituloDeUnion(indice: number): string {
+  return `Entre la ${indice + 1} y la ${indice + 2}`
+}

@@ -5,7 +5,9 @@ import {
   ESPESOR,
   sinCuerpoEn,
   type Cuerpo,
+  type Extremo,
   type TipoCuerpo,
+  type Union,
 } from '../../motor/motor.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
 import { interpretarMedida } from '../../formato.ts'
@@ -350,4 +352,53 @@ export function alEscribirAncho(
     mueble: valor !== null && valor > 0 ? conAnchoDeCuerpo(mueble, cuerpoId, valor) : mueble,
     escrito: { cuerpoId, texto },
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La lista de la pared
+//
+// La barra es para LEER y la lista es para TOCAR. Las dos hacen lo mismo al
+// tocarlas, y existen las dos porque resuelven cosas distintas.
+//
+// La barra se queda exacta: que un bloque angosto se vea angosto es verdad, y
+// agrandarlo rompería lo único que la hace útil, que es que lo que se ve libre a
+// la derecha sea la pared que falta. Pero una sección de 20 cm en una pared de
+// 300 mide 26 px, y 26 px no se tocan con el dedo. Eso lo encontró la 3.4
+// usando la pantalla, no los tests.
+//
+// La lista, además, es donde viven los controles de las uniones y los extremos,
+// porque leída de arriba abajo ES la pared: extremo, sección, unión, sección,
+// unión, sección, extremo. Cada fila a ancho completo, ninguna por debajo de
+// 44 px.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type LadoDelTramo = 'izq' | 'der'
+
+export type FilaDeLista =
+  | { clase: 'extremo'; lado: LadoDelTramo; estado: Extremo }
+  | { clase: 'cuerpo'; cuerpo: Cuerpo; cm: number }
+  | { clase: 'union'; indice: number; union: Union }
+
+/**
+ * El tramo leído de punta a punta.
+ *
+ * Los centímetros de cada cuerpo salen de `centimetrosDeCadaCuerpo`, o sea con
+ * el descuento de las uniones compartidas ya repartido: la lista y la barra
+ * muestran el mismo número porque salen de la misma cuenta.
+ *
+ * Un tramo sin cuerpos devuelve los dos extremos y nada en el medio. Es un
+ * estado real —la pared recién cargada— y ahí la lista no aporta nada, así que
+ * la pantalla no la dibuja.
+ */
+export function filasDeTramo(tramo: TramoGuardado, profundidad: number): FilaDeLista[] {
+  const cms = centimetrosDeCadaCuerpo(tramo, profundidad)
+  const filas: FilaDeLista[] = [{ clase: 'extremo', lado: 'izq', estado: tramo.extremoIzq }]
+
+  tramo.cuerpos.forEach((cuerpo, i) => {
+    if (i > 0) filas.push({ clase: 'union', indice: i - 1, union: tramo.uniones[i - 1] ?? 'doble' })
+    filas.push({ clase: 'cuerpo', cuerpo, cm: cms[i] })
+  })
+
+  filas.push({ clase: 'extremo', lado: 'der', estado: tramo.extremoDer })
+  return filas
 }
