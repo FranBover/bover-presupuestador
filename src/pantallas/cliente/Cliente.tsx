@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useLoaderData, useNavigate } from 'react-router-dom'
-import { createStore, useStore } from 'zustand'
 import { Campo } from '../../componentes/Campo'
 import { Marco } from '../../componentes/Marco'
 import { db } from '../../datos/db.ts'
@@ -12,11 +11,7 @@ import {
   obtenerCliente,
 } from '../../datos/repositorios.ts'
 import type { Cliente as ClienteGuardado, TipoCliente } from '../../datos/tipos.ts'
-import {
-  cicloDelNavegador,
-  iniciarAutoguardado,
-  type Autoguardado,
-} from '../../estado/autoguardado.ts'
+import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { rutas } from '../../rutas/rutas'
 import type { DatosDeCliente } from './cargador.ts'
 import {
@@ -65,21 +60,9 @@ export function Cliente() {
   const { presupuesto, cliente, clientes } = useLoaderData() as DatosDeCliente
   const navegar = useNavigate()
 
-  // Un store propio de la pantalla, creado una sola vez. iniciarAutoguardado
-  // pide getState y subscribe, que el estado de React no da; un store vanilla
-  // de Zustand los da sin montar nada global. Vive y muere con la pantalla.
-  const [store] = useState(() =>
-    createStore<EstadoDeLaPantalla>(() => ({
-      ...formularioDe(cliente),
-      clienteId: cliente?.id ?? null,
-    })),
-  )
-  const estado = useStore(store)
-
   // El presupuesto se guarda entero al vincular, asi que hay que conservar la
   // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
   const referenciaPresupuesto = useRef(presupuesto)
-  const referenciaAuto = useRef<Autoguardado | null>(null)
   // El cliente que ESTA pantalla dio de alta, si dio alguno. Ver `descartarElCreado`.
   const referenciaCreado = useRef<string | null>(null)
 
@@ -118,8 +101,10 @@ export function Cliente() {
     await borrarCliente(db, creado)
   }, [])
 
-  useEffect(() => {
-    async function persistir(actual: EstadoDeLaPantalla) {
+  const { estado, store, volcar } = useAutoguardado<EstadoDeLaPantalla>({
+    inicial: () => ({ ...formularioDe(cliente), clienteId: cliente?.id ?? null }),
+    interesa: (ahora, antes) => !mismosCampos(ahora, antes),
+    guardar: async (actual) => {
       // Sin nombre no se crea nada. Un cliente sin nombre no es un cliente, y
       // un presupuesto sin cliente es trabajo empezado, no un error.
       if (!hayNombre(actual)) return
@@ -141,25 +126,8 @@ export function Cliente() {
       // No dispara otro guardado: `interesa` solo mira los campos escritos.
       store.setState({ clienteId: creado.id })
       await vincular(creado.id)
-    }
-
-    const auto = iniciarAutoguardado<EstadoDeLaPantalla>({
-      store,
-      guardar: persistir,
-      interesa: (ahora, antes) => !mismosCampos(ahora, antes),
-      // El volcado del ciclo de vida. En iOS no es opcional: si entra una
-      // llamada mientras escribe el nombre, Safari suspende la app y el
-      // debounce pendiente se muere con ella.
-      ciclo: cicloDelNavegador,
-    })
-    referenciaAuto.current = auto
-
-    return () => {
-      // Salir de la pantalla tambien vuelca: el gesto de volver de iOS no pasa
-      // por el boton y no puede perder lo ultimo que escribio.
-      void auto.volcar().then(() => auto.detener())
-    }
-  }, [store, vincular])
+    },
+  })
 
   const sugerencias = sugerenciasVisibles
     ? sugerirClientes(clientes, estado.nombre, estado.clienteId)
@@ -174,7 +142,7 @@ export function Cliente() {
     setSugerenciasVisibles(false)
     // Elegir de una lista es una decision tomada, no un texto a medio escribir:
     // se vincula ya, sin esperar los 400 ms.
-    await referenciaAuto.current?.volcar()
+    await volcar()
     // Y se vincula aparte, porque si lo que escribio era identico al cliente que
     // eligio, no hay ningun cambio pendiente que volcar y el volcado no hace
     // nada. vincular es idempotente.
@@ -185,7 +153,7 @@ export function Cliente() {
   async function continuar() {
     // Lo pendiente se escribe antes de irse. Con nombre, esto crea o actualiza
     // el cliente y deja el presupuesto vinculado; sin nombre, no escribe nada.
-    await referenciaAuto.current?.volcar()
+    await volcar()
     void navegar(rutas.muebleNuevo(presupuesto.id))
   }
 

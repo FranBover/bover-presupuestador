@@ -1,16 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import { useLoaderData, useNavigate, useSearchParams } from 'react-router-dom'
-import { createStore, useStore } from 'zustand'
 import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
-import {
-  cicloDelNavegador,
-  iniciarAutoguardado,
-  type Autoguardado,
-} from '../../estado/autoguardado.ts'
+import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { avisoDeFalla, formatearPesos } from '../../formato.ts'
 import { PARAM_CUERPO, rutas } from '../../rutas/rutas'
 import type { DatosDeCuerpos } from './cargador.ts'
@@ -63,44 +58,21 @@ export function Cuerpos() {
   const { presupuesto, mueble, lista, acabados } = useLoaderData() as DatosDeCuerpos
   const navegar = useNavigate()
 
-  // Un store propio de la pantalla, igual que en las pantallas 2 y 3:
-  // iniciarAutoguardado pide getState y subscribe, que el estado de React no da.
-  const [store] = useState(() =>
-    createStore<EstadoDeLaPantalla>(() => ({ mueble, anchoEscrito: null })),
-  )
-  const estado = useStore(store)
-
   // El presupuesto se guarda entero en cada cambio, asi que hay que conservar la
   // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
   const [parametros, ponerParametros] = useSearchParams()
   const referenciaPresupuesto = useRef(presupuesto)
-  const referenciaAuto = useRef<Autoguardado | null>(null)
 
-  useEffect(() => {
-    async function persistir(actual: EstadoDeLaPantalla) {
+  const { estado, store, volcar } = useAutoguardado<EstadoDeLaPantalla>({
+    inicial: () => ({ mueble, anchoEscrito: null }),
+    interesa: (ahora, antes) => ahora.mueble !== antes.mueble,
+    guardar: async (actual) => {
       const anterior = referenciaPresupuesto.current
       const muebles = anterior.muebles.map((m) => (m.id === actual.mueble.id ? actual.mueble : m))
       const { presupuesto: escrito } = await guardarPresupuesto(db, { ...anterior, muebles })
       referenciaPresupuesto.current = escrito
-    }
-
-    const auto = iniciarAutoguardado<EstadoDeLaPantalla>({
-      store,
-      guardar: persistir,
-      interesa: (ahora, antes) => ahora.mueble !== antes.mueble,
-      // El volcado del ciclo de vida. En iOS no es opcional: si entra una
-      // llamada mientras escribe un ancho, Safari suspende la app y el debounce
-      // pendiente se muere con ella.
-      ciclo: cicloDelNavegador,
-    })
-    referenciaAuto.current = auto
-
-    return () => {
-      // Salir de la pantalla tambien vuelca: el gesto de volver de iOS no pasa
-      // por el boton y no puede perder el ultimo ancho.
-      void auto.volcar().then(() => auto.detener())
-    }
-  }, [store])
+    },
+  })
 
   function agregarCuerpo(indiceTramo: number) {
     store.setState({ mueble: conCuerpoAgregado(store.getState().mueble, indiceTramo, nuevoId()) })
@@ -124,7 +96,7 @@ export function Cuerpos() {
 
   async function continuar() {
     // Lo pendiente se escribe antes de irse.
-    await referenciaAuto.current?.volcar()
+    await volcar()
     void navegar(rutas.terminaciones(presupuesto.id, estado.mueble.id))
   }
 

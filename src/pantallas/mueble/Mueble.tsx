@@ -1,17 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useLoaderData, useNavigate } from 'react-router-dom'
-import { createStore, useStore } from 'zustand'
 import { Campo } from '../../componentes/Campo'
 import { Marco } from '../../componentes/Marco'
 import { SelloConfianza } from '../../componentes/SelloConfianza'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
 import type { Arquetipo } from '../../datos/tipos.ts'
-import {
-  cicloDelNavegador,
-  iniciarAutoguardado,
-  type Autoguardado,
-} from '../../estado/autoguardado.ts'
+import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { rutas } from '../../rutas/rutas'
 import type { DatosDeMueble } from './cargador.ts'
 import {
@@ -70,23 +65,14 @@ export function Mueble() {
   const { presupuesto, mueble, terminaciones } = useLoaderData() as DatosDeMueble
   const navegar = useNavigate()
 
-  // Un store propio de la pantalla, igual que en la pantalla 2:
-  // iniciarAutoguardado pide getState y subscribe, que el estado de React no da.
-  const [store] = useState(() =>
-    createStore<EstadoDeLaPantalla>(() => ({
-      ...formularioDe(mueble),
-      muebleId: mueble?.id ?? null,
-    })),
-  )
-  const estado = useStore(store)
-
   // El presupuesto se guarda entero en cada cambio, asi que hay que conservar la
   // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
   const referenciaPresupuesto = useRef(presupuesto)
-  const referenciaAuto = useRef<Autoguardado | null>(null)
 
-  useEffect(() => {
-    async function persistir(actual: EstadoDeLaPantalla) {
+  const { estado, store, volcar } = useAutoguardado<EstadoDeLaPantalla>({
+    inicial: () => ({ ...formularioDe(mueble), muebleId: mueble?.id ?? null }),
+    interesa: (ahora, antes) => !mismosCampos(ahora, antes),
+    guardar: async (actual) => {
       // Sin arquetipo no hay mueble que crear. Un presupuesto sin muebles es
       // trabajo empezado, no un error.
       if (!hayArquetipo(actual)) return
@@ -109,25 +95,8 @@ export function Mueble() {
       referenciaPresupuesto.current = escrito
       // No dispara otro guardado: `interesa` solo mira los campos escritos.
       if (!actual.muebleId) store.setState({ muebleId: guardado.id })
-    }
-
-    const auto = iniciarAutoguardado<EstadoDeLaPantalla>({
-      store,
-      guardar: persistir,
-      interesa: (ahora, antes) => !mismosCampos(ahora, antes),
-      // El volcado del ciclo de vida. En iOS no es opcional: si entra una
-      // llamada mientras escribe una medida, Safari suspende la app y el
-      // debounce pendiente se muere con ella.
-      ciclo: cicloDelNavegador,
-    })
-    referenciaAuto.current = auto
-
-    return () => {
-      // Salir de la pantalla tambien vuelca: el gesto de volver de iOS no pasa
-      // por el boton y no puede perder la ultima medida.
-      void auto.volcar().then(() => auto.detener())
-    }
-  }, [store, terminaciones])
+    },
+  })
 
   function escribir(campo: keyof FormularioMueble, valor: string) {
     store.setState({ [campo]: valor } as Partial<EstadoDeLaPantalla>)
@@ -149,7 +118,7 @@ export function Mueble() {
   async function elegirArquetipo(arquetipo: Arquetipo) {
     const eraNuevo = store.getState().muebleId === null
     store.setState(aplicarPreset(store.getState(), arquetipo))
-    await referenciaAuto.current?.volcar()
+    await volcar()
 
     const id = store.getState().muebleId
     if (eraNuevo && id) {
@@ -165,7 +134,7 @@ export function Mueble() {
 
   async function continuar() {
     // Lo pendiente se escribe antes de irse.
-    await referenciaAuto.current?.volcar()
+    await volcar()
     const id = store.getState().muebleId
     if (id) void navegar(rutas.cuerpos(presupuesto.id, id))
   }
