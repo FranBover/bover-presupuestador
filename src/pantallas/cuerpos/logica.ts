@@ -1,11 +1,12 @@
 import {
   anchoOcupado,
   anchoUtilDe,
+  cuerpoPorDefecto,
   ESPESOR,
   type Cuerpo,
   type TipoCuerpo,
 } from '../../motor/motor.ts'
-import type { TramoGuardado } from '../../datos/tipos.ts'
+import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
 
 // La logica pura de la pantalla 4. Nada de React y nada de base: recibe datos y
 // devuelve datos, igual que mueble/logica.ts.
@@ -141,4 +142,98 @@ export function estadoDelTramo(tramo: TramoGuardado, profundidad: number): Estad
 /** Si el cuerpo es el del rincon, que no se edita ni se borra desde esta pantalla. */
 export function esEsquinero(cuerpo: Cuerpo): boolean {
   return cuerpo.tipo === 'esquinero'
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Agregar un cuerpo
+//
+// El ancho de un cuerpo nuevo sale de LO QUE QUEDA LIBRE, no de un numero fijo.
+// Un ancho por defecto fijo es lo que rompe el tramo corto de la esquina: con 28
+// cm de pared, un cuerpo que nace de 90 se pasa de entrada y obliga a Fernando a
+// corregir a mano el primer numero que la app le puso. No es geometria —un
+// cuerpo de 28 cm entra perfecto y deja 24,4 de interior util— es un valor por
+// defecto mal elegido.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * El ancho mas frecuente del cuaderno, y un tamano de mueble razonable.
+ *
+ * QTH: 120 + 60 + 90. Foto 3: se repite el 90. Con pared de sobra, un cuerpo que
+ * nace de 90 deja lugar para los siguientes en vez de comerse la pared entera.
+ */
+export const ANCHO_HABITUAL = 90
+
+/**
+ * Por debajo de esto un cuerpo deja de ser un cuerpo.
+ *
+ * **Este numero no sale de ningun lado**: no esta en el cuaderno ni en los dos
+ * PDF, y es una eleccion mia. El motor solo rechaza un ancho util menor o igual
+ * a los dos espesores (3,6 cm), asi que geometricamente entraria un cuerpo de 5
+ * cm; pero un cuerpo de 5 cm no es un modulo, es un tapajuntas, y ofrecerlo como
+ * sugerencia seria peor que pasarse.
+ *
+ * Se usa en dos lugares: cuando lo que queda libre es tan poco que no alcanza
+ * para un cuerpo, y cuando no queda nada. En los dos casos el cuerpo se agrega
+ * igual y el contador muestra que se paso, porque la app no lo frena.
+ *
+ * Va a PREGUNTAS-FERNANDO.md: el sabe cual es el modulo mas angosto que hace.
+ */
+export const ANCHO_MINIMO = 20
+
+/**
+ * Con cuanto nace un cuerpo nuevo, segun lo que quede libre en el tramo.
+ *
+ * Con lugar de sobra, el ancho habitual y queda pared para el siguiente. Con
+ * poco, exactamente lo que queda, que es lo que hace que el tramo corto de la
+ * esquina funcione sin ningun caso especial. Sin lugar, el minimo: el cuerpo se
+ * agrega igual y el contador dice por cuanto se paso.
+ */
+export function anchoSugerido(libre: number): number {
+  if (libre >= ANCHO_HABITUAL) return ANCHO_HABITUAL
+  if (libre >= ANCHO_MINIMO) return Math.floor(libre)
+  return ANCHO_MINIMO
+}
+
+/**
+ * El tipo con el que nace un cuerpo agregado desde esta pantalla.
+ *
+ * Es el mas frecuente de los dos presupuestos que tenemos y el unico que
+ * ESPECIFICACION 6.5 define con dos defaults (2 puertas, 1 estante). Elegirlo de
+ * verdad es la pantalla de contenido, que es la 3.6; hasta entonces esto es una
+ * sugerencia como todas, y se corrige con un toque.
+ */
+export const TIPO_POR_DEFECTO: TipoCuerpo = 'puertas'
+
+/**
+ * El mueble con un cuerpo mas en el tramo que se le diga.
+ *
+ * Puro: el id entra por parametro, igual que en `tramosDeEsquina`.
+ *
+ * La union nueva es `doble` —dos cajas independientes— que es el valor por
+ * defecto de todo el proyecto y el mismo que usa la pantalla 3 al insertar el
+ * esquinero. Compartir un panel es una decision de Fernando y se toca en la
+ * 3.5. Sin la union, `uniones.length` deja de ser `cuerpos.length − 1` y el
+ * motor levanta `uniones_descuadradas`.
+ */
+export function conCuerpoAgregado(
+  mueble: MuebleGuardado,
+  indiceTramo: number,
+  idNuevo: string,
+): MuebleGuardado {
+  const tramo = mueble.tramos[indiceTramo]
+  if (!tramo) return mueble
+
+  const { libre } = estadoDelTramo(tramo, mueble.profundidad)
+  const cuerpo = cuerpoPorDefecto(idNuevo, TIPO_POR_DEFECTO, anchoSugerido(libre))
+
+  const nuevo: TramoGuardado = {
+    ...tramo,
+    cuerpos: [...tramo.cuerpos, cuerpo],
+    uniones: tramo.cuerpos.length > 0 ? [...tramo.uniones, 'doble'] : tramo.uniones,
+  }
+
+  return {
+    ...mueble,
+    tramos: mueble.tramos.map((t, i) => (i === indiceTramo ? nuevo : t)),
+  }
 }

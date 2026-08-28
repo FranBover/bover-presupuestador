@@ -1,9 +1,30 @@
+import { useEffect, useRef, useState } from 'react'
 import { useLoaderData } from 'react-router-dom'
+import { createStore, useStore } from 'zustand'
 import { Marco } from '../../componentes/Marco'
-import type { TramoGuardado } from '../../datos/tipos.ts'
+import { db, nuevoId } from '../../datos/db.ts'
+import { guardarPresupuesto } from '../../datos/repositorios.ts'
+import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import {
+  cicloDelNavegador,
+  iniciarAutoguardado,
+  type Autoguardado,
+} from '../../estado/autoguardado.ts'
 import type { DatosDeCuerpos } from './cargador.ts'
-import { barraDeTramo, estadoDelTramo, type BloqueDeBarra } from './logica.ts'
-import { contadorDeTramo, etiquetaDeBloque, TITULO, tituloDeTramo } from './textos.ts'
+import { barraDeTramo, conCuerpoAgregado, estadoDelTramo, type BloqueDeBarra } from './logica.ts'
+import {
+  AGREGAR,
+  agregarEnLaPared,
+  contadorDeTramo,
+  etiquetaDeBloque,
+  TITULO,
+  tituloDeTramo,
+} from './textos.ts'
+
+/** Lo que la pantalla tiene entre manos. */
+interface EstadoDeLaPantalla {
+  mueble: MuebleGuardado
+}
 
 /**
  * Pantalla 4 · Cuerpos.
@@ -17,18 +38,79 @@ import { contadorDeTramo, etiquetaDeBloque, TITULO, tituloDeTramo } from './text
  * del cuerpo, la 3.6.
  */
 export function Cuerpos() {
-  const { mueble } = useLoaderData() as DatosDeCuerpos
+  const { presupuesto, mueble } = useLoaderData() as DatosDeCuerpos
+
+  // Un store propio de la pantalla, igual que en las pantallas 2 y 3:
+  // iniciarAutoguardado pide getState y subscribe, que el estado de React no da.
+  const [store] = useState(() => createStore<EstadoDeLaPantalla>(() => ({ mueble })))
+  const estado = useStore(store)
+
+  // El presupuesto se guarda entero en cada cambio, asi que hay que conservar la
+  // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
+  const referenciaPresupuesto = useRef(presupuesto)
+  const referenciaAuto = useRef<Autoguardado | null>(null)
+
+  useEffect(() => {
+    async function persistir(actual: EstadoDeLaPantalla) {
+      const anterior = referenciaPresupuesto.current
+      const muebles = anterior.muebles.map((m) => (m.id === actual.mueble.id ? actual.mueble : m))
+      const { presupuesto: escrito } = await guardarPresupuesto(db, { ...anterior, muebles })
+      referenciaPresupuesto.current = escrito
+    }
+
+    const auto = iniciarAutoguardado<EstadoDeLaPantalla>({
+      store,
+      guardar: persistir,
+      interesa: (ahora, antes) => ahora.mueble !== antes.mueble,
+      // El volcado del ciclo de vida. En iOS no es opcional: si entra una
+      // llamada mientras escribe un ancho, Safari suspende la app y el debounce
+      // pendiente se muere con ella.
+      ciclo: cicloDelNavegador,
+    })
+    referenciaAuto.current = auto
+
+    return () => {
+      // Salir de la pantalla tambien vuelca: el gesto de volver de iOS no pasa
+      // por el boton y no puede perder el ultimo ancho.
+      void auto.volcar().then(() => auto.detener())
+    }
+  }, [store])
+
+  function agregarCuerpo(indiceTramo: number) {
+    store.setState({ mueble: conCuerpoAgregado(store.getState().mueble, indiceTramo, nuevoId()) })
+  }
+
+  const tramos = estado.mueble.tramos
 
   return (
-    <Marco titulo={TITULO}>
+    <Marco
+      titulo={TITULO}
+      barra={
+        // La fila que rota. Un boton por pared: con la cocina en L hay dos
+        // barras y un solo "agregar" no podria decir a cual de las dos va.
+        <div className="flex gap-2">
+          {tramos.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => agregarCuerpo(i)}
+              className="tocable flex-1 rounded-xl border border-verde bg-white text-base
+                         font-medium text-verde"
+            >
+              {tramos.length === 1 ? AGREGAR : agregarEnLaPared(i)}
+            </button>
+          ))}
+        </div>
+      }
+    >
       <div className="mt-4 flex flex-col gap-6">
-        {mueble.tramos.map((tramo, i) => (
+        {tramos.map((tramo, i) => (
           <Tramo
             key={i}
             tramo={tramo}
             indice={i}
-            cantidad={mueble.tramos.length}
-            profundidad={mueble.profundidad}
+            cantidad={tramos.length}
+            profundidad={estado.mueble.profundidad}
           />
         ))}
       </div>
@@ -37,7 +119,7 @@ export function Cuerpos() {
 }
 
 /**
- * Un tramo: su titulo, su barra y —desde el punto 2— su contador.
+ * Un tramo: su titulo, su barra y su contador.
  *
  * Con la cocina en L hay dos, uno arriba del otro. No hay perspectiva ni angulo:
  * ESPECIFICACION 10 decidio no construir una herramienta de dibujo, y dos barras
@@ -111,6 +193,17 @@ function BarraProporcional({ barra }: { barra: ReturnType<typeof barraDeTramo> }
           />
         )}
       </div>
+
+      {seExcedio && (
+        // Lo que se paso de la pared, teñido. La linea sola se lee como una
+        // division mas entre secciones; el paño rojo se ve de un vistazo, que
+        // es lo unico que Fernando va a hacer con el cliente delante.
+        <div
+          style={{ left: `${barra.pared}%`, right: 0 }}
+          className="pointer-events-none absolute inset-y-0 bg-alerta/15"
+          aria-hidden
+        />
+      )}
 
       {seExcedio && (
         // Donde termina la pared. Todo lo que queda a la derecha se paso.

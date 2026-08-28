@@ -27,6 +27,16 @@ export const TITULO = 'Secciones'
 export const AGREGAR = 'Agregar sección'
 export const CONTINUAR = 'Continuar'
 
+/**
+ * El boton de agregar cuando hay dos paredes.
+ *
+ * Con la cocina en L hay dos barras y un solo "Agregar sección" no podria decir
+ * a cual de las dos va. Un boton por pared, nombrada igual que su barra.
+ */
+export function agregarEnLaPared(indice: number): string {
+  return `Agregar en la pared ${indice + 1}`
+}
+
 /** Los seis tipos, dichos como se los nombra en la pantalla. */
 export const NOMBRE_DE_TIPO: Record<TipoCuerpo, string> = {
   puertas: 'Puertas',
