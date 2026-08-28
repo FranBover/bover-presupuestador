@@ -554,6 +554,28 @@ El CSS creció apenas +0,21 KB: el formulario reusa las clases que ya generaban
 la pantalla 1 y la de precios. Es la primera vez que se aplana, que es lo que se
 esperaba.
 
+### Al cerrar la tarea 3.3
+
+```
+dist/assets/index-*.js    449,70 KB   (gzip 142,53 KB)
+dist/assets/index-*.css    18,01 KB   (gzip   4,29 KB)
+precache                   15 entradas, 484,33 KiB
+```
+
+**+14,01 KB** contra los 435,69 del cierre de la 3.2, y es la pantalla 3 entera:
+el loader, las seis tarjetas con su sello, los campos de medidas, las cuatro
+ubicaciones, la esquina con su aritmética y sus textos, y el cableado del
+autoguardado.
+
+Es el salto más grande del hito, y era esperable: esta pantalla tiene más
+interfaz que la 2 y además trae dos módulos puros nuevos, `logica.ts` y
+`textos.ts`, con la aritmética de la esquina adentro.
+
+Ninguna dependencia nueva. Las dos piezas que se mudaron —`SelloConfianza` y
+`Campo`— no costaron nada: es el mismo código en otro archivo, y el
+empaquetador lo pone en el mismo lugar. El CSS creció **+0,34 KB**: sigue
+aplanado, porque la grilla de tarjetas reusa clases que ya existían.
+
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
 
