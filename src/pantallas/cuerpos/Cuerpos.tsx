@@ -2,8 +2,8 @@ import { useLoaderData } from 'react-router-dom'
 import { Marco } from '../../componentes/Marco'
 import type { TramoGuardado } from '../../datos/tipos.ts'
 import type { DatosDeCuerpos } from './cargador.ts'
-import { barraDeTramo, type BloqueDeBarra } from './logica.ts'
-import { etiquetaDeBloque, TITULO, tituloDeTramo } from './textos.ts'
+import { barraDeTramo, estadoDelTramo, type BloqueDeBarra } from './logica.ts'
+import { contadorDeTramo, etiquetaDeBloque, TITULO, tituloDeTramo } from './textos.ts'
 
 /**
  * Pantalla 4 · Cuerpos.
@@ -56,12 +56,19 @@ function Tramo({
 }) {
   const barra = barraDeTramo(tramo, profundidad)
   const { titulo, aclaracion } = tituloDeTramo(indice, cantidad, tramo.anchoEspacio)
+  // El contador sale de `anchoOcupado`, que es del motor. La pantalla no
+  // recalcula esa cuenta: ya tiene adentro las uniones compartidas y el ancho
+  // util del esquinero, incluido el arreglo de la 1.3.
+  const contador = contadorDeTramo(estadoDelTramo(tramo, profundidad))
 
   return (
     <section>
       <h2 className="text-sm font-medium text-tinta">{titulo}</h2>
       {aclaracion && <p className="text-xs text-tinta-3">{aclaracion}</p>}
       <BarraProporcional barra={barra} />
+      <p className={`mt-1 text-xs ${contador.esAviso ? 'text-alerta' : 'text-tinta-2'}`}>
+        {contador.texto}
+      </p>
     </section>
   )
 }

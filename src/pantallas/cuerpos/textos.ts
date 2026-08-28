@@ -1,4 +1,5 @@
 import type { TipoCuerpo } from '../../motor/motor.ts'
+import type { EstadoDelTramo } from './logica.ts'
 
 // Los textos de la pantalla 4. La regla de DECISIONES-TECNICAS 0: si un texto
 // lleva una cantidad adentro, se arma en una funcion pura y se testea completo.
@@ -84,4 +85,53 @@ export function enCentimetros(cm: number): string {
 /** Lo que se lee adentro de un bloque de la barra. */
 export function etiquetaDeBloque(tipo: TipoCuerpo, cm: number): string {
   return `${NOMBRE_DE_TIPO[tipo]}, ${enCentimetros(cm)} cm`
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El contador
+//
+// ESPECIFICACION 6.4: debajo de cada barra, cuanto se ocupo del ancho disponible
+// y cuanto falta. Sale de `anchoOcupado`, que es del motor y ya tiene en cuenta
+// las uniones compartidas y el ancho util del esquinero.
+//
+// Siempre con el numero concreto, en centimetros, de los dos lados: "queda
+// lugar" no le sirve a nadie parado frente a una pared. "Quedan 210" es lo que
+// le dice si entra otro modulo o no.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Contador {
+  texto: string
+  /** Se pinta en rojo cuando los cuerpos se pasaron de la pared. */
+  esAviso: boolean
+}
+
+export function contadorDeTramo(estado: EstadoDelTramo): Contador {
+  const { pared, ocupado, libre, sinPared } = estado
+
+  // Sin ancho de pared no hay contra que contar. Es un estado alcanzable: la
+  // pantalla 3 no obliga a cargar el ancho del espacio, asi que se puede llegar
+  // aca sin el. Decirlo es mejor que mostrar "90 de 0 cm".
+  if (sinPared) {
+    return {
+      texto:
+        ocupado > 0
+          ? `Ocupaste ${enCentimetros(ocupado)} cm y esta pared no tiene ancho cargado. Cargalo en la pantalla anterior.`
+          : 'Esta pared no tiene ancho cargado. Cargalo en la pantalla anterior.',
+      esAviso: true,
+    }
+  }
+
+  if (ocupado <= 0) {
+    return { texto: `Todavía no cargaste nada. Entran ${enCentimetros(pared)} cm.`, esAviso: false }
+  }
+
+  const cabecera = `Ocupaste ${enCentimetros(ocupado)} de ${enCentimetros(pared)} cm.`
+
+  if (libre > 0) {
+    return { texto: `${cabecera} Quedan ${enCentimetros(libre)}.`, esAviso: false }
+  }
+  if (libre === 0) {
+    return { texto: `${cabecera} No queda lugar.`, esAviso: false }
+  }
+  return { texto: `${cabecera} Te pasaste ${enCentimetros(-libre)}.`, esAviso: true }
 }
