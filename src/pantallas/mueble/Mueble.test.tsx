@@ -4,7 +4,14 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { db } from '../../datos/db.ts'
-import { crearCliente, crearPresupuesto, obtenerPresupuesto } from '../../datos/repositorios.ts'
+import type { MuebleGuardado } from '../../datos/tipos.ts'
+import { cuerpoPorDefecto } from '../../motor/motor.ts'
+import {
+  crearCliente,
+  crearPresupuesto,
+  guardarPresupuesto,
+  obtenerPresupuesto,
+} from '../../datos/repositorios.ts'
 import { sembrar } from '../../datos/semillas.ts'
 import { patrones } from '../../rutas/rutas'
 import { limpiarBase, montarRuta } from '../../pruebas/montar.tsx'
@@ -276,6 +283,97 @@ describe('la esquina', () => {
       expect(mueble?.tramos[1].anchoEspacio).toBe(28)
       expect(mueble?.tramos[0].cuerpos.map((c) => c.tipo)).toEqual(['esquinero'])
       expect(mueble?.tramos[1].cuerpos).toEqual([])
+    })
+  })
+
+  test('salir de esquina la deshace: un tramo, sin rincón, y sin preguntar nada', async () => {
+    // El segundo tramo está vacío, así que no hay trabajo de Fernando que perder
+    // y no hace falta molestarlo con una confirmación.
+    const p = await unPresupuesto()
+    await montar(p.id)
+    const usuario = await conEsquina()
+
+    await usuario.type(await screen.findByLabelText('Brazo A (cm)'), '128')
+    await usuario.type(screen.getByLabelText('Brazo B (cm)'), '84')
+    await usuario.click(screen.getByRole('button', { name: 'Crear la esquina' }))
+    await waitFor(async () => expect((await muebleGuardado(p.id))?.tramos).toHaveLength(2))
+
+    await usuario.click(screen.getByRole('radio', { name: 'Entre paredes' }))
+
+    await waitFor(async () => {
+      const mueble = await muebleGuardado(p.id)
+      expect(mueble?.tramos).toHaveLength(1)
+      expect(mueble?.tramos[0].cuerpos).toEqual([])
+      // Y los extremos salen del mapa de ubicaciones, no de un valor fijo.
+      expect(mueble?.tramos[0].extremoIzq).toBe('oculto')
+      expect(mueble?.tramos[0].extremoDer).toBe('oculto')
+    })
+  })
+
+  test('si el segundo tramo tiene secciones cargadas, avisa antes de borrarlas', async () => {
+    // Se entra a la pantalla con la esquina ya cargada y una sección en la
+    // segunda pared, que es lo que deja la pantalla 4.
+    const p = await unPresupuesto()
+    const acabados = await db.acabados.toArray()
+    const blanco = acabados.find((a) => a.esBlanco) ?? acabados[0]
+    const conSeccion: MuebleGuardado = {
+      id: 'm1',
+      nombre: 'Bajo mesada',
+      arquetipo: 'bajo_mesada',
+      alto: 74,
+      profundidad: 56,
+      acabadoInterior: blanco.id,
+      acabadoExterior: blanco.id,
+      cierreSuavePuertas: false,
+      cierreSuaveCajones: false,
+      llevaManijas: true,
+      llevaZocalo: false,
+      multiplicadorManoObra: 2.5,
+      tramos: [
+        {
+          anchoEspacio: 128,
+          cuerpos: [cuerpoPorDefecto('e', 'esquinero', 56)],
+          uniones: [],
+          extremoIzq: 'oculto',
+          extremoDer: 'visible',
+        },
+        {
+          anchoEspacio: 28,
+          cuerpos: [cuerpoPorDefecto('mia', 'puertas', 28)],
+          uniones: [],
+          extremoIzq: 'oculto',
+          extremoDer: 'visible',
+        },
+      ],
+    }
+    await guardarPresupuesto(db, { ...p, muebles: [conSeccion] })
+
+    await montar(p.id, 'm1')
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('radio', { name: 'Suelto' }))
+
+    // No se borró nada todavía: primero pregunta.
+    expect(
+      await screen.findByText(/Se sacan el rincón y la sección que cargaste/),
+    ).toBeInTheDocument()
+    expect((await muebleGuardado(p.id))?.tramos).toHaveLength(2)
+
+    // Y si dice que no, se queda como estaba.
+    await usuario.click(screen.getByRole('button', { name: 'No, dejarla' }))
+    expect(screen.queryByText(/Se sacan el rincón/)).not.toBeInTheDocument()
+    expect((await muebleGuardado(p.id))?.tramos).toHaveLength(2)
+
+    // Y si dice que sí, se deshace.
+    await usuario.click(screen.getByRole('radio', { name: 'Suelto' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Sí, sacar la esquina' }))
+
+    await waitFor(async () => {
+      const mueble = await muebleGuardado(p.id)
+      expect(mueble?.tramos).toHaveLength(1)
+      expect(mueble?.tramos[0].cuerpos).toEqual([])
+      expect(mueble?.tramos[0].extremoIzq).toBe('visible')
+      expect(mueble?.tramos[0].extremoDer).toBe('visible')
     })
   })
 

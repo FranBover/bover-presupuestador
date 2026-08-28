@@ -13,7 +13,9 @@ import {
   hayArquetipo,
   laEsquinaEntra,
   mismosCampos,
+  cuerposQueSePierdenAlSalirDeEsquina,
   muebleDelFormulario,
+  quitarEsquinero,
   muebleVacio,
   presetDe,
   terminacionesPorDefecto,
@@ -387,6 +389,118 @@ describe('muebleDelFormulario', () => {
     const segunda = muebleDelFormulario(primera, { ...datos, profundidad: '60' }, ids)
     expect(segunda.tramos[0].cuerpos[0].ancho).toBe(60)
     expect(segunda.tramos[1].anchoEspacio).toBe(24)
+  })
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Salir de esquina la deshace · el defecto que la 3.4 encontró y no arregló
+  // ───────────────────────────────────────────────────────────────────────────
+
+  test('salir de esquina saca el segundo tramo y el cuerpo del rincón', () => {
+    const ids = nuevoIdDePrueba()
+    const enEsquina = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      ids,
+    )
+    expect(enEsquina.tramos).toHaveLength(2)
+
+    const salido = muebleDelFormulario(
+      enEsquina,
+      form({ ubicacion: 'contra_pared', ladoPared: 'izquierda', anchoEspacio: '270' }),
+      ids,
+    )
+
+    expect(salido.tramos).toHaveLength(1)
+    expect(salido.tramos[0].cuerpos).toEqual([])
+    expect(salido.tramos[0].anchoEspacio).toBe(270)
+  })
+
+  test('los extremos del tramo que queda salen del mapa, no de un valor fijo', () => {
+    // Antes de la 3.5 quedaban los dos en `visible`, que es la opción cara, y
+    // además se le pisaban al segundo tramo, del que esta pantalla no sabe nada.
+    const ids = nuevoIdDePrueba()
+    const enEsquina = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      ids,
+    )
+    const salido = muebleDelFormulario(
+      enEsquina,
+      form({ ubicacion: 'entre_paredes', anchoEspacio: '270' }),
+      ids,
+    )
+
+    expect(salido.tramos[0].extremoIzq).toBe('oculto')
+    expect(salido.tramos[0].extremoDer).toBe('oculto')
+    expect(extremosDe('entre_paredes')).toStrictEqual({ izq: 'oculto', der: 'oculto' })
+  })
+
+  test('lo que Fernando cargó en la primera pared se queda: solo se va el rincón', () => {
+    const ids = nuevoIdDePrueba()
+    const enEsquina = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      ids,
+    )
+    // La pantalla 4 agrega una sección al lado del rincón.
+    const conCuerpo: MuebleGuardado = {
+      ...enEsquina,
+      tramos: [
+        {
+          ...enEsquina.tramos[0],
+          cuerpos: [...enEsquina.tramos[0].cuerpos, cuerpoPorDefecto('mio', 'puertas', 72)],
+          uniones: ['doble'],
+        },
+        enEsquina.tramos[1],
+      ],
+    }
+
+    const salido = muebleDelFormulario(conCuerpo, form({ ubicacion: 'suelto' }), ids)
+
+    expect(salido.tramos[0].cuerpos.map((c) => c.id)).toStrictEqual(['mio'])
+    // Y las uniones quedan cuadradas: un cuerpo, ninguna unión.
+    expect(salido.tramos[0].uniones).toStrictEqual([])
+  })
+
+  test('el aviso cuenta solo lo que cargó Fernando, no el rincón', () => {
+    const ids = nuevoIdDePrueba()
+    const enEsquina = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      ids,
+    )
+    // Recién creada: el rincón está, pero el segundo tramo está vacío.
+    expect(cuerposQueSePierdenAlSalirDeEsquina(enEsquina)).toBe(0)
+
+    const conDos: MuebleGuardado = {
+      ...enEsquina,
+      tramos: [
+        enEsquina.tramos[0],
+        {
+          ...enEsquina.tramos[1],
+          cuerpos: [cuerpoPorDefecto('x', 'puertas', 28), cuerpoPorDefecto('y', 'puertas', 28)],
+          uniones: ['doble'],
+        },
+      ],
+    }
+    expect(cuerposQueSePierdenAlSalirDeEsquina(conDos)).toBe(2)
+    expect(cuerposQueSePierdenAlSalirDeEsquina(null)).toBe(0)
+    expect(cuerposQueSePierdenAlSalirDeEsquina(base())).toBe(0)
+  })
+
+  test('quitarEsquinero deja las uniones cuadradas', () => {
+    const tramo = {
+      anchoEspacio: 128,
+      cuerpos: [cuerpoPorDefecto('e', 'esquinero', 56), cuerpoPorDefecto('a', 'puertas', 72)],
+      uniones: ['doble' as const],
+      extremoIzq: 'oculto' as const,
+      extremoDer: 'visible' as const,
+    }
+    const sin = quitarEsquinero(tramo)
+    expect(sin.cuerpos.map((c) => c.id)).toStrictEqual(['a'])
+    expect(sin.uniones).toStrictEqual([])
+    // Sin esquinero devuelve el mismo tramo, sin copiarlo.
+    expect(quitarEsquinero(sin)).toBe(sin)
   })
 
   test('borrar un brazo no le borra el ancho de pared al tramo de la esquina', () => {

@@ -43,6 +43,30 @@ export function anchoOcupado(tramo: Tramo, profundidad: number): number {
   return suma - compartidas * ESPESOR
 }
 
+/**
+ * El tramo sin uno de sus cuerpos, y sin una de sus uniones.
+ *
+ * Sacar un cuerpo tiene que sacar una union con el: los laterales pertenecen a
+ * la union, no al cuerpo (ESPECIFICACION 5.2), asi que `uniones` siempre tiene
+ * que quedar en `cuerpos − 1`. Sin eso `validarMueble` levanta
+ * `uniones_descuadradas` y `anchoOcupado` sale mal.
+ *
+ * La que se va es la de su izquierda, salvo que sea el primero, que se lleva la
+ * de su derecha: en los dos casos la union que desaparece es una de las suyas.
+ *
+ * Es generico sobre el tramo para que sirva igual con `TramoGuardado`, que le
+ * agrega el ancho de la pared y no cambia nada de esta cuenta.
+ */
+export function sinCuerpoEn<T extends Tramo>(tramo: T, indice: number): T {
+  if (indice < 0 || indice >= tramo.cuerpos.length) return tramo
+  const union = indice > 0 ? indice - 1 : 0
+  return {
+    ...tramo,
+    cuerpos: tramo.cuerpos.filter((_, i) => i !== indice),
+    uniones: tramo.uniones.filter((_, i) => i !== union),
+  }
+}
+
 export function contarLaterales(tramo: Tramo): number {
   const extremos =
     (tramo.extremoIzq === 'sin_lateral' ? 0 : 1) + (tramo.extremoDer === 'sin_lateral' ? 0 : 1)

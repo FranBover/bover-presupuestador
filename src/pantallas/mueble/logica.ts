@@ -1,6 +1,7 @@
 import {
   cuerpoPorDefecto,
   MULTIPLICADOR_MANO_OBRA,
+  sinCuerpoEn,
   type Confianza,
   type Extremo,
   type Union,
@@ -364,6 +365,27 @@ export function tramosDeEsquina(esquina: Esquina, idDelEsquinero: string): Tramo
   ]
 }
 
+/** El tramo sin su cuerpo esquinero, si lo tenia. */
+export function quitarEsquinero(tramo: TramoGuardado): TramoGuardado {
+  const indice = tramo.cuerpos.findIndex((c) => c.tipo === 'esquinero')
+  return indice < 0 ? tramo : sinCuerpoEn(tramo, indice)
+}
+
+/**
+ * Que se pierde si se sale de esquina, para poder avisar antes de borrarlo.
+ *
+ * El cuerpo esquinero NO cuenta: lo puso la app, no Fernando, y sacarlo es
+ * justamente lo que se le esta pidiendo. Lo que cuenta son los cuerpos que el
+ * cargo en el segundo tramo, que se van con el tramo.
+ *
+ * Devuelve cero cuando no hay nada que avisar, que es el caso normal: la
+ * esquina recien creada tiene el segundo tramo vacio.
+ */
+export function cuerposQueSePierdenAlSalirDeEsquina(mueble: MuebleGuardado | null): number {
+  if (!mueble || mueble.tramos.length < 2) return 0
+  return mueble.tramos.slice(1).reduce((a, t) => a + t.cuerpos.length, 0)
+}
+
 /**
  * La esquina que hay escrita en el formulario, o null si todavia no hay dos
  * brazos y una profundidad.
@@ -573,13 +595,22 @@ export function muebleDelFormulario(
     // asi que el mueble recien creado se queda igual con su tramo vacio.
     tramos = (base.tramos.length > 0 ? base.tramos : [TRAMO_VACIO]).map(conExtremos)
   } else {
-    const primero = base.tramos[0] ?? TRAMO_VACIO
+    // Salir de esquina DESHACE la esquina. Cambiar de opinion sobre donde va el
+    // mueble es lo mas normal del mundo, y hasta la 3.5 dejaba el mueble en un
+    // estado que nada mas produce: dos tramos y el rincon puesto en un mueble
+    // que ya no es una esquina, con los extremos de los dos tramos pisados en
+    // `visible` —la opcion cara— incluido un tramo del que esta pantalla no
+    // sabe nada.
+    //
+    // Ahora queda un solo tramo, sin el cuerpo esquinero, y los extremos salen
+    // del mapa de ubicaciones. Los cuerpos que Fernando haya cargado en el
+    // primer tramo se quedan: el unico que se saca es el que puso la app.
+    const primero = quitarEsquinero(base.tramos[0] ?? TRAMO_VACIO)
     // Un campo vacio no es un cero: es una medida a medio borrar. Pisar con
     // cero el ancho que ya estaba guardado seria perder la unica medida que
     // esta pantalla le da a la pantalla 4.
     tramos = [
       { ...primero, anchoEspacio: interpretarMedida(form.anchoEspacio) ?? primero.anchoEspacio },
-      ...base.tramos.slice(1),
     ].map(conExtremos)
   }
 

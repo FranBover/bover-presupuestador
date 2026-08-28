@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useLoaderData, useNavigate } from 'react-router-dom'
 import { Campo } from '../../componentes/Campo'
 import { Marco } from '../../componentes/Marco'
@@ -12,6 +12,7 @@ import type { DatosDeMueble } from './cargador.ts'
 import {
   aplicarPreset,
   ARQUETIPOS,
+  cuerposQueSePierdenAlSalirDeEsquina,
   esquinaDelFormulario,
   extremosDe,
   formularioDe,
@@ -33,7 +34,9 @@ import {
   avisoDeEsquina,
   CONTINUAR,
   CREAR_ESQUINA,
-  ESQUINA_YA_CREADA,
+  avisoDeSalirDeEsquina,
+  DESHACER_ESQUINA,
+  NO_DESHACER,
   ESQUINERO_CREADO,
   ETIQUETAS,
   explicacionDePreset,
@@ -68,6 +71,10 @@ export function Mueble() {
   // El presupuesto se guarda entero en cada cambio, asi que hay que conservar la
   // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
   const referenciaPresupuesto = useRef(presupuesto)
+  // Que ubicacion esta esperando confirmacion porque deshacer la esquina se
+  // llevaria secciones que Fernando cargo. Null cuando no hay nada que preguntar.
+  const [ubicacionPendiente, setUbicacionPendiente] = useState<Ubicacion | null>(null)
+  const cuerposEnRiesgo = cuerposQueSePierdenAlSalirDeEsquina(mueble)
 
   const { estado, store, volcar } = useAutoguardado<EstadoDeLaPantalla>({
     inicial: () => ({ ...formularioDe(mueble), muebleId: mueble?.id ?? null }),
@@ -126,10 +133,31 @@ export function Mueble() {
     }
   }
 
+  /**
+   * Elegir donde va el mueble.
+   *
+   * Salir de esquina DESHACE la esquina: se van el segundo tramo y el cuerpo
+   * del rincon. Si en ese segundo tramo Fernando ya cargo secciones, primero se
+   * pregunta: la app puede sacar lo que puso ella sola, pero no lo que puso el.
+   */
   function elegirUbicacion(ubicacion: Ubicacion) {
-    // Cambiar de ubicacion olvida el lado: el de la alacena anterior no dice
-    // nada de esta.
-    store.setState({ ubicacion, ladoPared: null })
+    if (ubicacion !== 'esquina' && estado.esquinaConfirmada && cuerposEnRiesgo > 0) {
+      setUbicacionPendiente(ubicacion)
+      return
+    }
+    confirmarUbicacion(ubicacion)
+  }
+
+  function confirmarUbicacion(ubicacion: Ubicacion) {
+    setUbicacionPendiente(null)
+    store.setState({
+      ubicacion,
+      // Cambiar de ubicacion olvida el lado: el de la alacena anterior no dice
+      // nada de esta.
+      ladoPared: null,
+      // Salir de esquina la deshace de verdad, asi que deja de estar confirmada.
+      esquinaConfirmada: ubicacion === 'esquina' && estado.esquinaConfirmada,
+    })
   }
 
   async function continuar() {
@@ -340,8 +368,33 @@ export function Mueble() {
                 </div>
               )}
 
-              {!enEsquina && estado.esquinaConfirmada && (
-                <p className="mt-2 text-xs text-tinta-2">{ESQUINA_YA_CREADA}</p>
+              {/* Deshacer la esquina se lleva secciones que Fernando cargo, asi
+                  que se pregunta antes. La app puede sacar lo que puso ella
+                  sola —el rincon— pero no lo que puso el. */}
+              {ubicacionPendiente && (
+                <div className="mt-3 rounded-lg border border-alerta bg-alerta/5 p-3">
+                  <p className="text-sm text-alerta">
+                    {avisoDeSalirDeEsquina(cuerposEnRiesgo, ubicacionPendiente)}
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setUbicacionPendiente(null)}
+                      className="tocable flex-1 rounded-lg border border-linea bg-white text-base
+                                 text-tinta"
+                    >
+                      {NO_DESHACER}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => confirmarUbicacion(ubicacionPendiente)}
+                      className="tocable flex-1 rounded-lg bg-alerta text-base font-medium
+                                 text-white"
+                    >
+                      {DESHACER_ESQUINA}
+                    </button>
+                  </div>
+                </div>
               )}
 
               {estado.ubicacion !== null && (

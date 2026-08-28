@@ -3,6 +3,7 @@ import {
   anchoUtilDe,
   cuerpoPorDefecto,
   ESPESOR,
+  sinCuerpoEn,
   type Cuerpo,
   type TipoCuerpo,
 } from '../../motor/motor.ts'
@@ -309,14 +310,7 @@ export function conCuerpoBorrado(mueble: MuebleGuardado, cuerpoId: string): Mueb
   if (!ubicado || esEsquinero(ubicado.cuerpo)) return mueble
 
   const { indiceTramo, indiceCuerpo } = ubicado
-  const tramo = mueble.tramos[indiceTramo]
-  const union = indiceCuerpo > 0 ? indiceCuerpo - 1 : 0
-
-  const nuevo: TramoGuardado = {
-    ...tramo,
-    cuerpos: tramo.cuerpos.filter((c) => c.id !== cuerpoId),
-    uniones: tramo.uniones.filter((_, i) => i !== union),
-  }
+  const nuevo = sinCuerpoEn(mueble.tramos[indiceTramo], indiceCuerpo)
 
   return {
     ...mueble,

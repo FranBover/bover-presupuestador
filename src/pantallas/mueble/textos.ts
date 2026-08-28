@@ -143,9 +143,29 @@ export function resumenDeEsquina(esquina: Esquina): string[] {
 export const ESQUINERO_CREADO =
   'El cuerpo del rincón queda creado. El ancho de su puerta lo ponés vos en la pantalla siguiente: parte del frente queda tapado por el mueble de al lado y eso no lo puede calcular la app.'
 
-/** Cuando ya hay dos tramos y toca otra ubicacion. */
-export const ESQUINA_YA_CREADA =
-  'La esquina ya está creada. El cuerpo del rincón se saca desde la pantalla de cuerpos.'
+// ─────────────────────────────────────────────────────────────────────────────
+// Deshacer la esquina
+//
+// Cambiar de opinion sobre donde va el mueble es lo mas normal del mundo, y
+// hasta la 3.5 no habia forma de hacerlo: el segundo tramo y el rincon se
+// quedaban. Ahora salir de esquina la deshace, y cuando eso se lleva trabajo de
+// Fernando por delante, se avisa ANTES.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const DESHACER_ESQUINA = 'Sí, sacar la esquina'
+export const NO_DESHACER = 'No, dejarla'
+
+/**
+ * Que se va a perder al salir de esquina, con la cuenta.
+ *
+ * Solo aparece cuando hay algo que perder. El cuerpo del rincon no se nombra
+ * como perdida: lo puso la app y sacarlo es justo lo que se esta pidiendo.
+ */
+export function avisoDeSalirDeEsquina(cuerpos: number, ubicacion: Ubicacion): string {
+  const cuantos =
+    cuerpos === 1 ? 'la sección que cargaste' : `las ${cuerpos} secciones que cargaste`
+  return `El mueble deja de estar en esquina y pasa a estar ${UBICACIONES[ubicacion].toLowerCase()}. Se sacan el rincón y ${cuantos} en la segunda pared. Lo de la primera pared queda.`
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El sello de los presets
