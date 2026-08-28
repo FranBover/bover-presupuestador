@@ -421,6 +421,31 @@ describe('muebleDelFormulario', () => {
     expect(segunda.tramos[1].anchoEspacio).toBe(24)
   })
 
+  test('borrar un brazo no le borra el ancho de pared al tramo de la esquina', () => {
+    // Apareció mirando la pantalla en el navegador. Con la esquina creada,
+    // borrar un dígito del brazo deja `esquinaDelFormulario` en null por un
+    // rato, y por ahí se colaba el ancho del espacio —vacío, porque en la
+    // esquina ese campo ni se muestra— encima de los 128 del tramo 1.
+    const datos = form({
+      ubicacion: 'esquina',
+      brazoA: '128',
+      brazoB: '84',
+      esquinaConfirmada: true,
+    })
+    const ids = nuevoIdDePrueba()
+    const conEsquina = muebleDelFormulario(base(), datos, ids)
+    const aMedioBorrar = muebleDelFormulario(conEsquina, { ...datos, brazoA: '' }, ids)
+
+    expect(aMedioBorrar.tramos.map((t) => t.anchoEspacio)).toEqual([128, 28])
+    expect(aMedioBorrar.tramos[0].cuerpos.map((c) => c.tipo)).toEqual(['esquinero'])
+  })
+
+  test('un ancho del espacio vacío no pisa el que ya estaba guardado', () => {
+    const conAncho = muebleDelFormulario(base(), form({ anchoEspacio: '270' }), nuevoIdDePrueba())
+    const vacio = muebleDelFormulario(conAncho, form({ anchoEspacio: '' }), nuevoIdDePrueba())
+    expect(vacio.tramos[0].anchoEspacio).toBe(270)
+  })
+
   test('volver a esta pantalla no borra los cuerpos que cargó la pantalla 4', () => {
     const conCuerpos: MuebleGuardado = {
       ...base(),
@@ -494,6 +519,18 @@ describe('el formulario de un mueble ya guardado', () => {
       brazoB: '84',
       esquinaConfirmada: true,
     })
+  })
+
+  test('la esquina no llena el campo del ancho del espacio con el brazo A', () => {
+    // Ese campo es el ancho de UNA pared, y en la esquina hay dos. Dejarlo con
+    // los 128 del brazo A hacía que, al cambiar de ubicación, el mueble se
+    // quedara con un ancho que nadie escribió.
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      nuevoIdDePrueba(),
+    )
+    expect(formularioDe(m).anchoEspacio).toBe('')
   })
 
   test('sin mueble es el formulario vacío', () => {

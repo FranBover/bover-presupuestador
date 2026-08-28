@@ -249,9 +249,10 @@ export function formularioDe(mueble: MuebleGuardado | null): FormularioMueble {
     nombre: mueble.nombre,
     alto: textoDeMedida(mueble.alto),
     profundidad: textoDeMedida(mueble.profundidad),
-    // El del primer tramo. Con un solo tramo es EL ancho del espacio; con dos
-    // —la esquina— los dos salen de los brazos y este campo no se muestra.
-    anchoEspacio: textoDeMedida(mueble.tramos[0]?.anchoEspacio ?? null),
+    // El del primer tramo, y SOLO si hay un tramo. Con dos —la esquina— los
+    // anchos salen de los brazos, y llenar este campo con el brazo A dejaria un
+    // ancho que nadie escribio esperando a que cambie de ubicacion.
+    anchoEspacio: mueble.tramos.length === 1 ? textoDeMedida(mueble.tramos[0].anchoEspacio) : '',
     // La ubicacion no se guarda: se guardan los extremos, que es lo que el
     // motor necesita. Volver a entrar no la reconstruye, y no hace falta —
     // reconstruirla mentiria en cuanto Fernando toque un extremo en la pantalla
@@ -559,12 +560,12 @@ export function muebleDelFormulario(
     extremoDer: extremos.der,
   })
 
-  const esquina =
-    form.ubicacion === 'esquina' && form.esquinaConfirmada ? esquinaDelFormulario(form) : null
+  const esquina = form.esquinaConfirmada ? esquinaDelFormulario(form) : null
+  const laEsquinaManda = form.ubicacion === 'esquina'
 
   let tramos: TramoGuardado[]
 
-  if (esquina && laEsquinaEntra(esquina)) {
+  if (laEsquinaManda && esquina && laEsquinaEntra(esquina)) {
     const anchos = anchosDeEsquina(esquina)
     const primero = base.tramos[0] ?? TRAMO_VACIO
     const yaEsta = primero.cuerpos.some((c) => c.tipo === 'esquinero')
@@ -587,10 +588,25 @@ export function muebleDelFormulario(
       { ...segundo, anchoEspacio: anchos.tramo2 },
       ...base.tramos.slice(2),
     ].map(conExtremos)
+  } else if (laEsquinaManda) {
+    // La esquina elegida pero todavia sin los dos brazos, o con un brazo que no
+    // entra. Los tramos se quedan como estaban.
+    //
+    // Lo que NO puede pasar es caer en la rama de abajo, que es de donde salio
+    // un defecto que aparecio mirando la pantalla en el navegador: con la
+    // esquina ya creada, borrar un digito del brazo dejaba la esquina sin leer
+    // por un rato, y por ahi se colaba el ancho del espacio —vacio, porque en
+    // la esquina ese campo ni se muestra— encima de los 128 del tramo 1.
+    // Un mueble sin ningun tramo no genera ni una pieza y el motor lo avisa,
+    // asi que el mueble recien creado se queda igual con su tramo vacio.
+    tramos = (base.tramos.length > 0 ? base.tramos : [TRAMO_VACIO]).map(conExtremos)
   } else {
     const primero = base.tramos[0] ?? TRAMO_VACIO
+    // Un campo vacio no es un cero: es una medida a medio borrar. Pisar con
+    // cero el ancho que ya estaba guardado seria perder la unica medida que
+    // esta pantalla le da a la pantalla 4.
     tramos = [
-      { ...primero, anchoEspacio: interpretarMedida(form.anchoEspacio) ?? 0 },
+      { ...primero, anchoEspacio: interpretarMedida(form.anchoEspacio) ?? primero.anchoEspacio },
       ...base.tramos.slice(1),
     ].map(conExtremos)
   }
