@@ -6,7 +6,8 @@ import { Cliente } from '../pantallas/cliente/Cliente'
 import { cargarCliente } from '../pantallas/cliente/cargador'
 import { Mueble } from '../pantallas/mueble/Mueble'
 import { cargarMueble } from '../pantallas/mueble/cargador'
-import { Cuerpos } from '../pantallas/Cuerpos'
+import { Cuerpos } from '../pantallas/cuerpos/Cuerpos'
+import { cargarCuerpos } from '../pantallas/cuerpos/cargador'
 import { Terminaciones } from '../pantallas/Terminaciones'
 import { Resumen } from '../pantallas/Resumen'
 import { Precios } from '../pantallas/precios/Precios'
@@ -52,7 +53,13 @@ const router = createBrowserRouter([
         HydrateFallback: CargandoMueble,
         errorElement: <FalloDeMueble />,
       },
-      { path: patrones.cuerpos, element: <Cuerpos /> },
+      {
+        path: patrones.cuerpos,
+        element: <Cuerpos />,
+        loader: cargarCuerpos,
+        HydrateFallback: CargandoCuerpos,
+        errorElement: <FalloDeCuerpos />,
+      },
       { path: patrones.terminaciones, element: <Terminaciones /> },
       { path: patrones.resumen, element: <Resumen /> },
       {
@@ -116,6 +123,24 @@ function CargandoMueble() {
 function FalloDeMueble() {
   return (
     <Marco titulo="Mueble">
+      <p className="mt-4 text-sm text-alerta">
+        No se pudo abrir el mueble. Volvé a la lista y entrá de nuevo.
+      </p>
+    </Marco>
+  )
+}
+
+function CargandoCuerpos() {
+  return (
+    <Marco titulo="Secciones">
+      <p className="mt-4 text-sm text-tinta-2">Cargando…</p>
+    </Marco>
+  )
+}
+
+function FalloDeCuerpos() {
+  return (
+    <Marco titulo="Secciones">
       <p className="mt-4 text-sm text-alerta">
         No se pudo abrir el mueble. Volvé a la lista y entrá de nuevo.
       </p>

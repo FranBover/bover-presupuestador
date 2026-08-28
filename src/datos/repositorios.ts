@@ -64,8 +64,16 @@ export async function borrarCliente(db: BaseBover, id: string): Promise<void> {
 // Presupuestos
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** La lista con la que corresponde calcular este presupuesto. */
-async function listaAUsar(
+/**
+ * La lista con la que corresponde calcular este presupuesto.
+ *
+ * Exportada porque la pantalla 4 la necesita: ahi el total se recalcula en
+ * memoria con cada tecla, y tiene que salir de la MISMA lista con la que despues
+ * lo escribe `guardarPresupuesto`. Con dos reglas distintas, el numero que
+ * Fernando le muestra al cliente y el que queda guardado podrian no ser el
+ * mismo, y justo en un presupuesto congelado, que es donde mas duele.
+ */
+export async function listaDelPresupuesto(
   db: BaseBover,
   presupuesto: Presupuesto,
 ): Promise<ListaPreciosGuardada | undefined> {
@@ -123,7 +131,10 @@ export async function guardarPresupuesto(
     throw new Error(`No se puede pasar de borrador sin ${falta.map((f) => f.texto).join(' ni ')}.`)
   }
 
-  const [lista, acabados] = await Promise.all([listaAUsar(db, presupuesto), db.acabados.toArray()])
+  const [lista, acabados] = await Promise.all([
+    listaDelPresupuesto(db, presupuesto),
+    db.acabados.toArray(),
+  ])
 
   let guardado = presupuesto
   let avisos: AvisoConversion[] = []
