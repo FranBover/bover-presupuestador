@@ -1,17 +1,21 @@
 // ANDAMIAJE DEL HITO 0 — SE BORRA EN EL HITO 3.
 //
-// Este archivo existe para poder recorrer las siete rutas y abrir las dos
+// Este archivo existe para poder recorrer las siete rutas y abrir las
 // superpuestas con el dedo, en el telefono, sin ninguna pantalla implementada.
+//
 // Cuando llegue el flujo de carga real, se borra este archivo entero y se
 // saca la linea que lo renderiza en Marco.tsx. Nada mas depende de el.
+//
+// El boton de "abrir contenido" ya se fue, en la 3.4: el parametro `cuerpo` tiene
+// duena de verdad —la pantalla 4— y abrirlo con un id inventado desde otra
+// pantalla no muestra nada.
 
 import { Link, useSearchParams } from 'react-router-dom'
-import { PARAM_CUERPO, PARAM_VISTA, VISTA_3D, rutas } from '../rutas/rutas'
+import { PARAM_VISTA, VISTA_3D, rutas } from '../rutas/rutas'
 import { usePresupuestoEnCurso } from '../estado/presupuestoEnCurso'
 
 const P = 'demo'
 const M = 'm1'
-const C = 'c1'
 
 const destinos = [
   { texto: 'Inicio', a: rutas.inicio() },
@@ -52,13 +56,6 @@ export function NavegacionDeAndamiaje() {
       </ul>
 
       <div className="mt-2 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => abrir(PARAM_CUERPO, C)}
-          className="tocable rounded-lg bg-verde px-3 text-sm text-white"
-        >
-          Abrir contenido
-        </button>
         <button
           type="button"
           onClick={() => abrir(PARAM_VISTA, VISTA_3D)}

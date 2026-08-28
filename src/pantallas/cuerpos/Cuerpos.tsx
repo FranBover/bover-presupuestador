@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLoaderData } from 'react-router-dom'
+import { useLoaderData, useSearchParams } from 'react-router-dom'
 import { createStore, useStore } from 'zustand'
 import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
@@ -10,8 +10,18 @@ import {
   iniciarAutoguardado,
   type Autoguardado,
 } from '../../estado/autoguardado.ts'
+import { PARAM_CUERPO } from '../../rutas/rutas'
 import type { DatosDeCuerpos } from './cargador.ts'
-import { barraDeTramo, conCuerpoAgregado, estadoDelTramo, type BloqueDeBarra } from './logica.ts'
+import { HojaDeCuerpo } from './HojaDeCuerpo.tsx'
+import {
+  alEscribirAncho,
+  barraDeTramo,
+  conCuerpoAgregado,
+  conCuerpoBorrado,
+  estadoDelTramo,
+  type AnchoEscrito,
+  type BloqueDeBarra,
+} from './logica.ts'
 import {
   AGREGAR,
   agregarEnLaPared,
@@ -24,6 +34,13 @@ import {
 /** Lo que la pantalla tiene entre manos. */
 interface EstadoDeLaPantalla {
   mueble: MuebleGuardado
+  /**
+   * Lo que hay tipeado en el campo de ancho de la hoja, que no siempre es un
+   * ancho: puede estar vacio a mitad de un borrado. Vive en el estado de la
+   * pantalla y no en la hoja para que cerrarla y volver a abrirla no se coma la
+   * ultima tecla, y para que el mueble y lo escrito cambien juntos.
+   */
+  anchoEscrito: AnchoEscrito | null
 }
 
 /**
@@ -42,11 +59,14 @@ export function Cuerpos() {
 
   // Un store propio de la pantalla, igual que en las pantallas 2 y 3:
   // iniciarAutoguardado pide getState y subscribe, que el estado de React no da.
-  const [store] = useState(() => createStore<EstadoDeLaPantalla>(() => ({ mueble })))
+  const [store] = useState(() =>
+    createStore<EstadoDeLaPantalla>(() => ({ mueble, anchoEscrito: null })),
+  )
   const estado = useStore(store)
 
   // El presupuesto se guarda entero en cada cambio, asi que hay que conservar la
   // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
+  const [parametros, ponerParametros] = useSearchParams()
   const referenciaPresupuesto = useRef(presupuesto)
   const referenciaAuto = useRef<Autoguardado | null>(null)
 
@@ -80,6 +100,29 @@ export function Cuerpos() {
     store.setState({ mueble: conCuerpoAgregado(store.getState().mueble, indiceTramo, nuevoId()) })
   }
 
+  function escribirAncho(cuerpoId: string, texto: string) {
+    const { mueble: conElAncho, escrito } = alEscribirAncho(
+      store.getState().mueble,
+      cuerpoId,
+      texto,
+    )
+    store.setState({ mueble: conElAncho, anchoEscrito: escrito })
+  }
+
+  function borrarCuerpo(cuerpoId: string) {
+    store.setState({
+      mueble: conCuerpoBorrado(store.getState().mueble, cuerpoId),
+      anchoEscrito: null,
+    })
+  }
+
+  /** Tocar un bloque abre su hoja. En la 3.6 esa hoja es la de contenido. */
+  function abrirCuerpo(cuerpoId: string) {
+    const siguiente = new URLSearchParams(parametros)
+    siguiente.set(PARAM_CUERPO, cuerpoId)
+    ponerParametros(siguiente)
+  }
+
   const tramos = estado.mueble.tramos
 
   return (
@@ -111,9 +154,17 @@ export function Cuerpos() {
             indice={i}
             cantidad={tramos.length}
             profundidad={estado.mueble.profundidad}
+            alTocar={abrirCuerpo}
           />
         ))}
       </div>
+
+      <HojaDeCuerpo
+        mueble={estado.mueble}
+        escrito={estado.anchoEscrito}
+        alCambiarAncho={escribirAncho}
+        alBorrar={borrarCuerpo}
+      />
     </Marco>
   )
 }
@@ -130,11 +181,13 @@ function Tramo({
   indice,
   cantidad,
   profundidad,
+  alTocar,
 }: {
   tramo: TramoGuardado
   indice: number
   cantidad: number
   profundidad: number
+  alTocar: (cuerpoId: string) => void
 }) {
   const barra = barraDeTramo(tramo, profundidad)
   const { titulo, aclaracion } = tituloDeTramo(indice, cantidad, tramo.anchoEspacio)
@@ -147,7 +200,7 @@ function Tramo({
     <section>
       <h2 className="text-sm font-medium text-tinta">{titulo}</h2>
       {aclaracion && <p className="text-xs text-tinta-3">{aclaracion}</p>}
-      <BarraProporcional barra={barra} />
+      <BarraProporcional barra={barra} alTocar={alTocar} />
       <p className={`mt-1 text-xs ${contador.esAviso ? 'text-alerta' : 'text-tinta-2'}`}>
         {contador.texto}
       </p>
@@ -165,7 +218,13 @@ function Tramo({
  * marca de la pared adentro de la barra: los bloques la cruzan y se ve por
  * cuanto. No se esconde ni se bloquea, que es lo que pide CLAUDE.md.
  */
-function BarraProporcional({ barra }: { barra: ReturnType<typeof barraDeTramo> }) {
+function BarraProporcional({
+  barra,
+  alTocar,
+}: {
+  barra: ReturnType<typeof barraDeTramo>
+  alTocar: (cuerpoId: string) => void
+}) {
   const seExcedio = barra.pared < 100
 
   if (barra.escala <= 0) {
@@ -181,7 +240,7 @@ function BarraProporcional({ barra }: { barra: ReturnType<typeof barraDeTramo> }
     <div className="relative mt-2 h-14 overflow-hidden rounded-lg border border-linea bg-white">
       <div className="flex h-full">
         {barra.bloques.map((bloque) => (
-          <Bloque key={bloque.cuerpoId} bloque={bloque} />
+          <Bloque key={bloque.cuerpoId} bloque={bloque} alTocar={alTocar} />
         ))}
         {barra.libre > 0 && (
           // Lo libre no es un bloque: es la pared que se ve entre lo cargado y
@@ -217,9 +276,29 @@ function BarraProporcional({ barra }: { barra: ReturnType<typeof barraDeTramo> }
   )
 }
 
-function Bloque({ bloque }: { bloque: BloqueDeBarra }) {
+/**
+ * Un bloque de la barra: el cuerpo, tocable.
+ *
+ * ESPECIFICACION 6.4 dice que tocarlo abre la pantalla de contenido, que es la
+ * 3.6. Por ahora abre la hoja `?cuerpo=<id>` con el ancho y el borrar, y esa
+ * misma hoja es la que despues crece.
+ *
+ * El alto de la barra —56 px— es lo que le da los 44 px tocables aunque el
+ * bloque sea angosto. Un cuerpo de 20 cm en una pared de 300 mide 26 px de
+ * ancho, o sea menos que un dedo, y eso queda anotado como lo primero que hay
+ * que mirar en el telefono.
+ */
+function Bloque({
+  bloque,
+  alTocar,
+}: {
+  bloque: BloqueDeBarra
+  alTocar: (cuerpoId: string) => void
+}) {
   return (
-    <div
+    <button
+      type="button"
+      onClick={() => alTocar(bloque.cuerpoId)}
       style={{ width: `${bloque.porcentaje}%` }}
       className="flex h-full min-w-0 items-center justify-center border-r border-linea
                  bg-papel px-1 last:border-r-0"
@@ -227,6 +306,6 @@ function Bloque({ bloque }: { bloque: BloqueDeBarra }) {
       <span className="truncate text-xs text-tinta-2">
         {etiquetaDeBloque(bloque.tipo, bloque.cm)}
       </span>
-    </div>
+    </button>
   )
 }

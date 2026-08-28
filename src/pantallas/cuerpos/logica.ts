@@ -7,6 +7,7 @@ import {
   type TipoCuerpo,
 } from '../../motor/motor.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import { interpretarMedida } from '../../formato.ts'
 
 // La logica pura de la pantalla 4. Nada de React y nada de base: recibe datos y
 // devuelve datos, igual que mueble/logica.ts.
@@ -235,5 +236,124 @@ export function conCuerpoAgregado(
   return {
     ...mueble,
     tramos: mueble.tramos.map((t, i) => (i === indiceTramo ? nuevo : t)),
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La hoja de un cuerpo
+//
+// ESPECIFICACION 6.4 dice que tocar un bloque abre la pantalla de contenido.
+// Esa es la 3.6. Por ahora la hoja `?cuerpo=<id>` —el mecanismo del hito 0, que
+// hasta hoy nunca se habia usado para lo que fue creado— tiene solo dos cosas:
+// el ancho, editable, y borrar. En la 3.6 esa misma hoja crece hasta ser el
+// contenido.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface CuerpoUbicado {
+  cuerpo: Cuerpo
+  /** En que tramo esta. Con la cocina en L puede ser el segundo. */
+  indiceTramo: number
+  /** Que lugar ocupa adentro del tramo. */
+  indiceCuerpo: number
+}
+
+/** Donde esta el cuerpo del id, o null si ya no esta: se lo acaban de borrar. */
+export function ubicarCuerpo(mueble: MuebleGuardado, cuerpoId: string): CuerpoUbicado | null {
+  for (const [indiceTramo, tramo] of mueble.tramos.entries()) {
+    const indiceCuerpo = tramo.cuerpos.findIndex((c) => c.id === cuerpoId)
+    if (indiceCuerpo >= 0) {
+      return { cuerpo: tramo.cuerpos[indiceCuerpo], indiceTramo, indiceCuerpo }
+    }
+  }
+  return null
+}
+
+/**
+ * El mueble con otro ancho en uno de sus cuerpos.
+ *
+ * El esquinero no se toca: su ancho lo manda la profundidad del mueble
+ * (`anchoUtilDe`), y escribirle otro levanta el aviso
+ * `ancho_de_esquinero_ignorado` del motor, que estaria diciendo la verdad.
+ * Ofrecer editar un numero que despues se ignora es peor que no ofrecerlo.
+ */
+export function conAnchoDeCuerpo(
+  mueble: MuebleGuardado,
+  cuerpoId: string,
+  ancho: number,
+): MuebleGuardado {
+  return {
+    ...mueble,
+    tramos: mueble.tramos.map((tramo) => ({
+      ...tramo,
+      cuerpos: tramo.cuerpos.map((c) =>
+        c.id === cuerpoId && !esEsquinero(c) ? { ...c, ancho } : c,
+      ),
+    })),
+  }
+}
+
+/**
+ * El mueble sin uno de sus cuerpos.
+ *
+ * Se lleva una union con el: sin eso `uniones.length` deja de ser
+ * `cuerpos.length − 1` y el motor levanta `uniones_descuadradas`. La que se va
+ * es la de su izquierda, salvo que sea el primero, que se lleva la de su
+ * derecha: en los dos casos la union que desaparece es una de las suyas.
+ *
+ * El esquinero NO se borra, y devolver el mueble igual es a proposito: quien lo
+ * pida tiene que enterarse de que no paso nada, no descubrirlo despues. La razon
+ * esta en el texto de la hoja.
+ */
+export function conCuerpoBorrado(mueble: MuebleGuardado, cuerpoId: string): MuebleGuardado {
+  const ubicado = ubicarCuerpo(mueble, cuerpoId)
+  if (!ubicado || esEsquinero(ubicado.cuerpo)) return mueble
+
+  const { indiceTramo, indiceCuerpo } = ubicado
+  const tramo = mueble.tramos[indiceTramo]
+  const union = indiceCuerpo > 0 ? indiceCuerpo - 1 : 0
+
+  const nuevo: TramoGuardado = {
+    ...tramo,
+    cuerpos: tramo.cuerpos.filter((c) => c.id !== cuerpoId),
+    uniones: tramo.uniones.filter((_, i) => i !== union),
+  }
+
+  return {
+    ...mueble,
+    tramos: mueble.tramos.map((t, i) => (i === indiceTramo ? nuevo : t)),
+  }
+}
+
+/**
+ * Lo que hay TIPEADO en el campo de ancho de la hoja.
+ *
+ * Es distinto del ancho guardado, y esa distincion es todo el punto: un campo a
+ * medio borrar no es un cero. La regla salio de un defecto de la 3.3 que
+ * encontro el navegador y no los tests, borrando un digito de un brazo de la
+ * esquina; aca vuelve a hacer falta por la misma razon, y ademas porque sin ella
+ * el campo se volveria a llenar solo y no se podria borrar el ultimo digito.
+ */
+export interface AnchoEscrito {
+  cuerpoId: string
+  texto: string
+}
+
+/**
+ * El mueble despues de escribir un ancho, y el texto que queda en el campo.
+ *
+ * Solo se aplica un numero mayor que cero. Vacio y cero dejan el ancho como
+ * estaba: los dos son estados de transito de alguien tipeando, no una medida.
+ * Un ancho por debajo de los dos espesores SI se aplica —la app no lo frena,
+ * que es la regla de CLAUDE.md— y el aviso lo dice.
+ */
+export function alEscribirAncho(
+  mueble: MuebleGuardado,
+  cuerpoId: string,
+  texto: string,
+): { mueble: MuebleGuardado; escrito: AnchoEscrito } {
+  const valor = interpretarMedida(texto)
+  return {
+    mueble: valor !== null && valor > 0 ? conAnchoDeCuerpo(mueble, cuerpoId, valor) : mueble,
+    escrito: { cuerpoId, texto },
   }
 }

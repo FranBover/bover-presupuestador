@@ -6,6 +6,7 @@ import {
   type Union,
 } from '../../motor/motor.ts'
 import type { Acabado, Arquetipo, MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import { interpretarMedida, textoDeMedida } from '../../formato.ts'
 
 // La logica pura de la pantalla 3. Nada de React y nada de base: recibe datos y
 // devuelve datos, igual que cliente/logica.ts.
@@ -100,35 +101,6 @@ export function presetDe(arquetipo: Arquetipo): Preset {
   // undefined y romper tres pantallas mas adelante.
   if (!preset) throw new Error(`No hay preset para el arquetipo "${arquetipo}"`)
   return preset
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Las medidas escritas
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Lo que hay escrito en un campo de medida, en centimetros.
- *
- * Devuelve null si no hay un numero, y NUNCA un negativo: un alto de -74 no es
- * un mueble, es un campo a medio escribir con un signo colado.
- *
- * Se redondea a enteros. CLAUDE.md pide centimetros enteros donde se pueda, y
- * ninguna medida del cuaderno tiene decimales: los unicos decimales del dominio
- * son los espesores, que son constantes y no se escriben acá.
- */
-export function interpretarMedida(texto: string): number | null {
-  const limpio = texto.replace(/[^\d,.]/g, '').trim()
-  if (limpio === '') return null
-  // Coma o punto, los dos como decimal: en un teclado numerico de iPhone salen
-  // los dos y Fernando no tiene por que saber cual espera la app.
-  const valor = Number(limpio.replace(',', '.'))
-  if (!Number.isFinite(valor)) return null
-  return Math.round(valor)
-}
-
-/** El texto de un campo de medida a partir de un numero guardado. */
-export function textoDeMedida(valor: number | null): string {
-  return valor === null || valor === 0 ? '' : String(valor)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

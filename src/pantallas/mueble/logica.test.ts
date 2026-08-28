@@ -11,14 +11,12 @@ import {
   formularioDe,
   FORMULARIO_VACIO,
   hayArquetipo,
-  interpretarMedida,
   laEsquinaEntra,
   mismosCampos,
   muebleDelFormulario,
   muebleVacio,
   presetDe,
   terminacionesPorDefecto,
-  textoDeMedida,
   tramosDeEsquina,
   type FormularioMueble,
 } from './logica.ts'
@@ -89,36 +87,6 @@ describe('los presets de los seis arquetipos', () => {
     expect(despues.alto).toBe('190')
     expect(despues.profundidad).toBe('30')
     expect(despues.nombre).toBe('Estantería')
-  })
-})
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Las medidas escritas
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('interpretarMedida', () => {
-  test('lee un número entero', () => {
-    expect(interpretarMedida('128')).toBe(128)
-  })
-
-  test('acepta la coma y el punto como decimal, y redondea', () => {
-    expect(interpretarMedida('56,4')).toBe(56)
-    expect(interpretarMedida('56.6')).toBe(57)
-  })
-
-  test('un campo vacío no es un cero', () => {
-    expect(interpretarMedida('')).toBeNull()
-    expect(interpretarMedida('   ')).toBeNull()
-  })
-
-  test('el signo menos no entra: un alto negativo no es un mueble', () => {
-    expect(interpretarMedida('-74')).toBe(74)
-  })
-
-  test('textoDeMedida deja vacío el cero, que es la medida sin cargar', () => {
-    expect(textoDeMedida(74)).toBe('74')
-    expect(textoDeMedida(0)).toBe('')
-    expect(textoDeMedida(null)).toBe('')
   })
 })
 

@@ -1,5 +1,9 @@
-import type { TipoCuerpo } from '../../motor/motor.ts'
+import { ESPESOR, type TipoCuerpo } from '../../motor/motor.ts'
+import { interpretarMedida } from '../../formato.ts'
 import type { EstadoDelTramo } from './logica.ts'
+
+/** Lo que se comen los dos laterales. Es el minimo que pide `validarMueble`. */
+const INTERIOR_MINIMO = 2 * ESPESOR
 
 // Los textos de la pantalla 4. La regla de DECISIONES-TECNICAS 0: si un texto
 // lleva una cantidad adentro, se arma en una funcion pura y se testea completo.
@@ -144,4 +148,70 @@ export function contadorDeTramo(estado: EstadoDelTramo): Contador {
     return { texto: `${cabecera} No queda lugar.`, esAviso: false }
   }
   return { texto: `${cabecera} Te pasaste ${enCentimetros(-libre)}.`, esAviso: true }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La hoja de un cuerpo
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const ETIQUETA_ANCHO = 'Ancho (cm)'
+export const BORRAR = 'Borrar esta sección'
+
+/** El titulo de la hoja: que seccion es y en que pared esta. */
+export function tituloDeLaHoja(
+  tipo: TipoCuerpo,
+  indiceTramo: number,
+  cantidadTramos: number,
+): string {
+  const nombre = NOMBRE_DE_TIPO[tipo]
+  return cantidadTramos === 1 ? nombre : `${nombre} · pared ${indiceTramo + 1}`
+}
+
+/**
+ * Que el ancho del rincon no se edita, y por que.
+ *
+ * El cuerpo esquinero ocupa un cuadrado de lado igual a la profundidad del
+ * mueble: es lo que usa `anchoUtilDe` y lo que cuenta `anchoOcupado`. Un campo
+ * editable ahi estaria ofreciendo un numero que el motor ignora, y el motor lo
+ * dice: `ancho_de_esquinero_ignorado`.
+ */
+export function anchoDelRincon(profundidad: number): string {
+  return `El rincón ocupa siempre lo mismo que la profundidad del mueble, ${enCentimetros(profundidad)} cm. Ese número sale de la pantalla anterior y no se edita acá.`
+}
+
+/**
+ * Por que el rincon no se borra desde esta pantalla.
+ *
+ * La esquina se creo en la pantalla 3 eligiendo la ubicacion, asi que ahi es
+ * donde tendria que deshacerse. Borrarlo aca dejaria el mueble con dos paredes y
+ * ningun rincon, que es un estado que nada mas produce y que el motor no tiene
+ * como distinguir de un mueble mal cargado.
+ *
+ * Se dice cuando lo intenta, no se esconde el boton: un boton que no esta no
+ * explica nada.
+ */
+export const RINCON_NO_SE_BORRA =
+  'El rincón no se saca desde acá: lo puso la app al crear la esquina en la pantalla anterior. Si se borrara, el mueble quedaría con dos paredes y ningún rincón, que es un estado que no produce nada más.'
+
+/** Lo que se lee abajo del ancho mientras el campo esta vacio. */
+export const ANCHO_VACIO = 'Sin un número, el ancho queda como estaba.'
+
+/**
+ * Que pasa con lo que hay escrito en el campo de ancho.
+ *
+ * Los tres estados de transito de alguien tipeando —vacio, cero, y un numero
+ * que no deja interior— tienen que decir cada uno lo suyo. Devolver null
+ * significa que el ancho escrito es un ancho y no hay nada que aclarar.
+ *
+ * El tercero no bloquea: el ancho se aplica igual y el aviso dice por que no va
+ * a servir. Es el mismo `ancho_insuficiente` del motor, dicho antes.
+ */
+export function avisoDelAncho(texto: string): string | null {
+  const valor = interpretarMedida(texto)
+  if (valor === null) return 'Sin un número, el ancho queda en el último que escribiste.'
+  if (valor === 0) return 'Un ancho de 0 no es una sección. Queda el último que escribiste.'
+  if (valor <= INTERIOR_MINIMO) {
+    return `Con ${enCentimetros(valor)} cm no queda nada adentro: los dos laterales se comen ${enCentimetros(INTERIOR_MINIMO)} cm.`
+  }
+  return null
 }

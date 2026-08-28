@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Campo } from '../../componentes/Campo'
+import type { MuebleGuardado } from '../../datos/tipos.ts'
+import { textoDeMedida } from '../../formato.ts'
+import { PARAM_CUERPO } from '../../rutas/rutas'
+import { Hoja } from '../../superpuestas/Hoja'
+import { esEsquinero, ubicarCuerpo, type AnchoEscrito } from './logica.ts'
+import {
+  anchoDelRincon,
+  avisoDelAncho,
+  BORRAR,
+  ETIQUETA_ANCHO,
+  RINCON_NO_SE_BORRA,
+  tituloDeLaHoja,
+} from './textos.ts'
+
+/**
+ * La hoja de un cuerpo, sobre la pantalla 4.
+ *
+ * Viaja en `?cuerpo=<id>`, que existe desde el hito 0 y hasta hoy nunca se habia
+ * usado para lo que fue creado: el gesto de volver de iOS la cierra en vez de
+ * sacar a Fernando de la pantalla en la que estaba.
+ *
+ * Por ahora tiene dos cosas —el ancho, editable, y borrar— y en la 3.6 crece
+ * hasta ser la pantalla de contenido de ESPECIFICACION 6.5.
+ *
+ * Vive adentro de la pantalla 4 y no arriba en `App`, que es donde estaba el
+ * andamiaje del hito 0: lo que edita es el mueble que la pantalla tiene en la
+ * mano.
+ */
+export function HojaDeCuerpo({
+  mueble,
+  escrito,
+  alCambiarAncho,
+  alBorrar,
+}: {
+  mueble: MuebleGuardado
+  /** Lo que hay TIPEADO en el campo, que no siempre es un ancho valido. */
+  escrito: AnchoEscrito | null
+  alCambiarAncho: (cuerpoId: string, texto: string) => void
+  alBorrar: (cuerpoId: string) => void
+}) {
+  const [parametros] = useSearchParams()
+  const cuerpoId = parametros.get(PARAM_CUERPO)
+  if (!cuerpoId) return null
+
+  const ubicado = ubicarCuerpo(mueble, cuerpoId)
+  if (!ubicado) return null
+
+  const { cuerpo, indiceTramo } = ubicado
+
+  // El campo muestra lo TIPEADO mientras haya algo tipeado, y el ancho guardado
+  // cuando no. Sin esa distincion, borrar el ultimo digito seria imposible: el
+  // ancho guardado no cambia con un campo vacio —esa es la regla que salio del
+  // defecto de la 3.3— y el campo volveria a llenarse solo en cada tecla.
+  const valor = escrito?.cuerpoId === cuerpo.id ? escrito.texto : textoDeMedida(cuerpo.ancho)
+  const aviso = escrito?.cuerpoId === cuerpo.id ? avisoDelAncho(escrito.texto) : null
+
+  return (
+    <Hoja
+      parametro={PARAM_CUERPO}
+      valor={cuerpoId}
+      titulo={tituloDeLaHoja(cuerpo.tipo, indiceTramo, mueble.tramos.length)}
+    >
+      {(cerrar) => (
+        <div className="flex flex-col gap-4 pb-2">
+          {esEsquinero(cuerpo) ? (
+            <p className="text-sm text-tinta-2">{anchoDelRincon(mueble.profundidad)}</p>
+          ) : (
+            <Campo
+              etiqueta={ETIQUETA_ANCHO}
+              valor={valor}
+              alCambiar={(texto) => alCambiarAncho(cuerpo.id, texto)}
+              inputMode="numeric"
+              ayuda={aviso ?? undefined}
+              ayudaEsAviso
+            />
+          )}
+
+          <Borrar
+            esRincon={esEsquinero(cuerpo)}
+            alBorrar={() => {
+              alBorrar(cuerpo.id)
+              cerrar()
+            }}
+          />
+        </div>
+      )}
+    </Hoja>
+  )
+}
+
+/**
+ * Borrar, y lo que pasa cuando el cuerpo es el del rincon.
+ *
+ * El boton esta igual: se le dice que no se puede cuando lo intenta, no se le
+ * esconde la opcion. Un boton que no esta no explica nada, y Fernando se
+ * quedaria buscandolo.
+ */
+function Borrar({ esRincon, alBorrar }: { esRincon: boolean; alBorrar: () => void }) {
+  const [avisado, avisar] = useState(false)
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => (esRincon ? avisar(true) : alBorrar())}
+        className="tocable w-full rounded-xl border border-alerta bg-white text-base
+                   font-medium text-alerta"
+      >
+        {BORRAR}
+      </button>
+      {esRincon && avisado && <p className="mt-2 text-xs text-alerta">{RINCON_NO_SE_BORRA}</p>}
+    </div>
+  )
+}
