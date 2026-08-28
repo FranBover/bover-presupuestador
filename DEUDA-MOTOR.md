@@ -10,12 +10,14 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
-Estado hoy, al cerrar la tarea M1: **§1 a §13, §15, §16 y §18 resueltos**.
+Estado hoy, al cerrar la tarea 3.5: **§1 a §13, §15, §16 y §18 resueltos**.
 Quedan abiertos **§14**, que es la causa de fondo de §15 y **tiene que cerrarse
-antes de la calibración del hito 6**, **§17** (la dirección vive en el cliente) y
-**§19** (el zócalo y las puertas se pisan, que apareció haciendo §16). Los huecos
-de documentos del final se van cerrando a medida que aparecen. `npm test` da 543
-en verde.
+antes de la calibración del hito 6**, **§17** (la dirección vive en el cliente),
+**§19** (el zócalo y las puertas se pisan, que apareció haciendo §16) y **§20**
+(el escalón de media placa domina las decisiones de un panel y a veces las da
+vuelta, que apareció usando la pantalla 4). §14, §19 y §20 son todos del mismo
+lado: cómo se cobra la placa. Los huecos de documentos del final se van cerrando
+a medida que aparecen. `npm test` da 606 en verde.
 
 ---
 
@@ -421,6 +423,58 @@ de 10 cm × ancho del frente, en revestida, y el redondeo a media placa se la co
 en la mayoría de los casos —medido: entre 5 y 20 cm de zócalo el mueble de QTH no
 cambia de precio—. Pero hay que preguntarlo antes de que el PDF salga con una
 altura que no es.
+
+### 20 · El escalón de media placa domina las decisiones de un panel, y a veces las da vuelta
+
+> **SIN RESOLVER.** Encontrado en la tarea 3.5, usando la pantalla 4 despacio.
+> Anotado sin tocar: el arreglo es cómo se cobra el sobrante, y eso es
+> exactamente lo que el hito 6 calibra contra el cuaderno.
+
+Las placas se cobran de a media, **por material** (§5.4). Media placa son
+25.162 cm²; un lateral de 56 × 74 son 4.144. O sea que **poner o sacar un panel
+casi nunca mueve el precio**: seis de cada diez cambios medidos dan diferencia
+cero.
+
+Eso, solo, ya es un problema para la pantalla 4, cuya premisa es que Fernando
+toca y el cliente ve el número moverse. Pero hay algo peor.
+
+**Cambiar un panel de la placa cara a la barata puede hacer que el mueble salga
+más caro — y al revés.** Medido sobre la cocina en L de QTH, moviendo la punta
+izquierda del segundo tramo:
+
+| Punta izquierda del tramo 2 | Blanca | Revestida | Efectivo |
+|---|---|---|---|
+| Contra la pared (blanca) | 43.509 cm² → **1,5 placas** | 15.688 cm² → 1 placa | **842.050** |
+| A la vista (revestida) | 39.365 cm² → **1 placa** | 19.832 cm² → 1 placa | **714.175** |
+| Sin panel | 39.365 cm² → 1 placa | 15.688 cm² → 1 placa | **714.175** |
+
+El lateral pesa 4.144 cm². Sacándolo de la pila blanca, esa pila cae por debajo
+del escalón de 1,5 y se cobra 1. Metiéndolo en la revestida, esa pila no cruza
+ninguno, porque tenía lugar. Resultado: **la punta revestida sale 127.875 más
+barata que la blanca**, que es justo al revés de lo que dice §5.3.
+
+La pantalla 4 lo muestra tal cual, porque es lo que el modelo calcula, y ahí se
+lee como *"hacé esta punta a la vista y ahorrás 127.875"*. Es la clase de número
+que Fernando va a mirar dos veces, y con razón.
+
+**No es un error de cuenta.** Él compra placas de a media de verdad, y el
+sobrante vuelve al taller. Lo que está sin decidir es **quién se queda con el
+sobrante**: hoy lo paga entero el mueble que cruzó el escalón, así que el precio
+marginal de un panel es 0 o media placa, nunca lo que el panel realmente ocupa.
+
+Tres salidas posibles, y ninguna se elige sin los diez presupuestos del hito 6:
+
+1. **Dejarlo como está.** Es lo que Fernando factura hoy, si es que factura por
+   placas compradas. El precio marginal seguirá siendo errático.
+2. **Cobrar el sobrante a prorrata** entre los muebles del presupuesto. El precio
+   marginal se vuelve proporcional al área, pero el total deja de coincidir con
+   lo que se compra.
+3. **Cobrar por placa comprada y mostrar el sobrante aparte**, como un dato del
+   presupuesto. Es lo más parecido a lo que pasa en el taller.
+
+**Va antes del hito 6, o mejor dicho: se decide EN el hito 6.** Es la primera
+pregunta que hay que hacerle a los diez presupuestos, porque de la respuesta
+depende si la pantalla 4 puede prometer lo que promete.
 
 ---
 

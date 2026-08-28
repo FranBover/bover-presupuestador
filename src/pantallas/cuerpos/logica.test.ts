@@ -153,6 +153,19 @@ describe('el reparto de las uniones compartidas', () => {
     expect(centimetrosDeCadaCuerpo(t, PROFUNDIDAD)).toStrictEqual([89.1, 89.1])
   })
 
+  test('el rincón no pone su mitad: su ancho es la profundidad y no se negocia', () => {
+    // Apareció usando la pantalla despacio. Descontarle 0,9 al rincón dejaba la
+    // lista diciendo "Rincón, 55,1 cm" al lado de una hoja que dice que ocupa
+    // siempre lo mismo que la profundidad. El vecino se lleva el espesor entero.
+    const t = tramo(128, [cuerpo('e', PROFUNDIDAD, 'esquinero'), cuerpo('f', 72)], ['compartida'])
+    const cms = centimetrosDeCadaCuerpo(t, PROFUNDIDAD)
+
+    expect(cms[0]).toBe(PROFUNDIDAD)
+    expect(cms[1]).toBeCloseTo(70.2, 10)
+    // Y la suma sigue siendo la del motor: nadie miente.
+    expect(cms[0] + cms[1]).toBeCloseTo(anchoOcupado(t, PROFUNDIDAD), 10)
+  })
+
   test('la suma de los bloques da exactamente el ancho ocupado del motor', () => {
     // Esta es la que impide que la barra y el contador se contradigan.
     const t = tramo(

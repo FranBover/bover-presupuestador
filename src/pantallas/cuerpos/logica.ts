@@ -78,17 +78,34 @@ export interface BarraDeTramo {
  * `anchoOcupado`, o sea que la barra y el contador de abajo nunca se pueden
  * contradecir.
  *
- * En la 3.4 todas las uniones son dobles y el descuento es cero. Queda escrito
- * ahora porque las uniones tocables son la 3.5, y una barra que dejara de
- * cuadrar ese dia se descubriria mirando, no testeando.
+ * **El esquinero no pone su mitad.** Su ancho no es un ancho cargado: es la
+ * profundidad del mueble, y esa es toda la explicacion de por que no se edita
+ * —la hoja del rincon lo dice con esas palabras—. Descontarle 0,9 dejaba la
+ * lista diciendo "Rincon, 55,1 cm" al lado de una hoja que dice "ocupa siempre
+ * lo mismo que la profundidad, 56 cm". El vecino absorbe el espesor entero: la
+ * suma sigue dando `anchoOcupado` y ninguna de las dos pantallas miente.
+ *
+ * Aparecio usando la pantalla despacio, compartiendo el panel entre el rincon y
+ * la seccion de al lado en una cocina en L.
  */
 export function centimetrosDeCadaCuerpo(tramo: TramoGuardado, profundidad: number): number[] {
   const cms = tramo.cuerpos.map((c) => anchoUtilDe(c, profundidad))
+
   tramo.uniones.forEach((union, i) => {
     if (union !== 'compartida') return
-    cms[i] -= ESPESOR / 2
-    cms[i + 1] -= ESPESOR / 2
+
+    const izqEsRincon = esEsquinero(tramo.cuerpos[i])
+    const derEsRincon = esEsquinero(tramo.cuerpos[i + 1])
+
+    // Si uno de los dos es el rincon, el otro se lo lleva entero.
+    if (izqEsRincon && !derEsRincon) cms[i + 1] -= ESPESOR
+    else if (derEsRincon && !izqEsRincon) cms[i] -= ESPESOR
+    else {
+      cms[i] -= ESPESOR / 2
+      cms[i + 1] -= ESPESOR / 2
+    }
   })
+
   return cms.map((cm) => Math.max(0, cm))
 }
 

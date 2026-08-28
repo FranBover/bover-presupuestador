@@ -653,9 +653,18 @@ function TotalEnVivo({ intento }: { intento: Intento }) {
               {diferenciaDePrecio(movimiento)}
             </span>
           )}
+          {/* El color sigue a la DIRECCION, no al hecho de que se movio. Pintar
+              de verde una subida —que es lo que hacia hasta que se vio en la
+              pantalla— es decirle a Fernando que ahorro justo cuando gasto. */}
           <span
             className={`text-2xl font-semibold tabular-nums transition-colors duration-500 ${
-              falla ? 'text-tinta-3' : movimiento !== null ? 'text-verde' : 'text-tinta'
+              falla
+                ? 'text-tinta-3'
+                : movimiento === null
+                  ? 'text-tinta'
+                  : movimiento < 0
+                    ? 'text-verde'
+                    : 'text-alerta'
             }`}
           >
             {total === null ? '—' : `$${formatearPesos(total)}`}
