@@ -8,7 +8,8 @@ const SELLO_GAMA = {
   inferido: 'Gama supuesta',
   pendiente: 'Gama a confirmar',
 } as const
-import { Seccion, SelloConfianza, Tarjeta } from './piezas.tsx'
+import { Seccion, Tarjeta } from './piezas.tsx'
+import { SelloConfianza } from '../../componentes/SelloConfianza.tsx'
 
 /**
  * ESPECIFICACION 6.9 pone los acabados en esta misma pantalla, y por una razon:

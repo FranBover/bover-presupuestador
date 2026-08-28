@@ -1,0 +1,49 @@
+import type { Confianza } from '../../motor/motor.ts'
+
+// Los textos de la pantalla 3. La regla de DECISIONES-TECNICAS 0: si un texto
+// lleva una cantidad adentro, se arma en una funcion pura y se testea completo.
+
+export const TITULO = 'Mueble'
+
+export const ETIQUETAS = {
+  arquetipo: '¿Qué mueble es?',
+  nombre: 'Nombre del mueble',
+  alto: 'Alto (cm)',
+  profundidad: 'Profundidad (cm)',
+} as const
+
+export const CONTINUAR = 'Continuar'
+
+/** Lo que se lee abajo del boton mientras no eligio ninguna tarjeta. */
+export const SIN_ARQUETIPO = 'Elegí qué mueble es y se crea solo. Después podés cambiar todo.'
+
+/** El nombre viaja al PDF, y conviene decirlo donde se escribe. */
+export const AYUDA_NOMBRE = 'Es el título con el que sale en el presupuesto.'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El sello de los presets
+//
+// Mismo mecanismo que en la lista de precios: la palabra siempre, el color
+// nunca solo, y tocarlo revela de donde salio la medida.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const SELLO: Record<Confianza, string> = {
+  confirmado: 'Medidas de un presupuesto real',
+  inferido: 'Medidas sin confirmar',
+  pendiente: 'Sin medidas',
+}
+
+const EXPLICACION: Record<Confianza, string> = {
+  confirmado:
+    'Estas medidas salen de un presupuesto que ya hiciste. Igual las podés cambiar para este mueble.',
+  inferido: 'Estas medidas no las confirmó nadie. Si no son las tuyas, cambialas.',
+  pendiente: 'Para este mueble no hay medidas de ningún lado: las ponés vos.',
+}
+
+export function selloDePreset(confianza: Confianza): string {
+  return SELLO[confianza]
+}
+
+export function explicacionDePreset(confianza: Confianza): string {
+  return EXPLICACION[confianza]
+}

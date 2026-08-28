@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLoaderData, useNavigate } from 'react-router-dom'
 import { createStore, useStore } from 'zustand'
+import { Campo } from '../../componentes/Campo'
 import { Marco } from '../../componentes/Marco'
 import { db } from '../../datos/db.ts'
 import {
@@ -309,52 +310,6 @@ export function Cliente() {
         )}
       </div>
     </Marco>
-  )
-}
-
-interface PropsCampo {
-  etiqueta: string
-  valor: string
-  alCambiar: (valor: string) => void
-  tipo?: string
-  inputMode?: 'tel' | 'numeric'
-  autoCapitalize?: 'none' | 'words'
-  ayuda?: string
-  /** La ayuda es un aviso: se pinta en rojo. Nunca bloquea. */
-  ayudaEsAviso?: boolean
-}
-
-/** Etiqueta arriba y campo abajo, con el alto tocable de 44 px. */
-function Campo({
-  etiqueta,
-  valor,
-  alCambiar,
-  tipo = 'text',
-  inputMode,
-  autoCapitalize = 'none',
-  ayuda,
-  ayudaEsAviso = false,
-}: PropsCampo): ReactNode {
-  const id = useId()
-  return (
-    <div>
-      <label htmlFor={id} className="text-sm text-tinta-2">
-        {etiqueta}
-      </label>
-      <input
-        id={id}
-        type={tipo}
-        value={valor}
-        inputMode={inputMode}
-        autoCapitalize={autoCapitalize}
-        autoCorrect="off"
-        onChange={(e) => alCambiar(e.target.value)}
-        className="mt-1 h-11 w-full rounded-lg border border-linea bg-white px-3 text-base text-tinta"
-      />
-      {ayuda && (
-        <p className={`mt-1 text-xs ${ayudaEsAviso ? 'text-alerta' : 'text-tinta-3'}`}>{ayuda}</p>
-      )}
-    </div>
   )
 }
 
