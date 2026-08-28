@@ -46,6 +46,8 @@ export interface BloqueDeBarra {
 
 export interface BarraDeTramo {
   bloques: BloqueDeBarra[]
+  /** Las uniones, en orden: la i-esima va entre el bloque i y el i+1. */
+  uniones: Union[]
   /**
    * Contra que ancho se dibuja la barra entera, en centimetros.
    *
@@ -103,7 +105,7 @@ export function barraDeTramo(tramo: TramoGuardado, profundidad: number): BarraDe
   const escala = Math.max(pared, ocupado)
 
   if (escala <= 0) {
-    return { bloques: [], escala: 0, pared: 0, libre: 0 }
+    return { bloques: [], uniones: [], escala: 0, pared: 0, libre: 0 }
   }
 
   const cms = centimetrosDeCadaCuerpo(tramo, profundidad)
@@ -116,6 +118,7 @@ export function barraDeTramo(tramo: TramoGuardado, profundidad: number): BarraDe
 
   return {
     bloques,
+    uniones: [...tramo.uniones],
     escala,
     pared: (pared / escala) * 100,
     libre: (Math.max(0, pared - ocupado) / escala) * 100,
@@ -401,4 +404,158 @@ export function filasDeTramo(tramo: TramoGuardado, profundidad: number): FilaDeL
 
   filas.push({ clase: 'extremo', lado: 'der', estado: tramo.extremoDer })
   return filas
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las uniones y los extremos, con lo que cuesta cada opción
+//
+// Es el corazón de la pantalla. ESPECIFICACION 5.2: los laterales pertenecen a
+// la unión, no al cuerpo, así que compartir un panel ahorra un panel entero — y
+// además hace que el tramo ocupe 1,8 cm menos de pared. Las dos cosas son
+// consecuencias reales y las dos le importan a Fernando.
+//
+// Lo que la app sabe hacer es calcular lo que cuesta cada opción. Lo que no sabe
+// es si esas dos secciones tienen que ser dos cajas independientes, y eso es
+// carpintería, no aritmética. Por eso se muestran los dos precios y decide él:
+// es el principio de CLAUDE.md en su forma más literal.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Cuánto sale un mueble, o null si no se puede calcular. */
+export type Cotizador = (mueble: MuebleGuardado) => number | null
+
+export interface OpcionConPrecio<T> {
+  valor: T
+  /** El total del presupuesto entero si se eligiera esta. Null si no cotiza. */
+  total: number | null
+  /**
+   * Contra la opción que está puesta ahora. Negativo es más barato.
+   *
+   * Null cuando alguno de los dos no se puede calcular: una diferencia contra un
+   * número que no existe sería un número inventado.
+   */
+  diferencia: number | null
+  esActual: boolean
+}
+
+export const UNIONES: readonly Union[] = ['doble', 'compartida']
+export const EXTREMOS: readonly Extremo[] = ['visible', 'oculto', 'sin_lateral']
+
+/** El mueble con otra unión en el lugar que se le diga. */
+export function conUnion(
+  mueble: MuebleGuardado,
+  indiceTramo: number,
+  indiceUnion: number,
+  union: Union,
+): MuebleGuardado {
+  return conTramo(mueble, indiceTramo, (tramo) => ({
+    ...tramo,
+    uniones: tramo.uniones.map((u, i) => (i === indiceUnion ? union : u)),
+  }))
+}
+
+/** El mueble con otro estado en una de las puntas del tramo. */
+export function conExtremo(
+  mueble: MuebleGuardado,
+  indiceTramo: number,
+  lado: LadoDelTramo,
+  estado: Extremo,
+): MuebleGuardado {
+  return conTramo(mueble, indiceTramo, (tramo) =>
+    lado === 'izq' ? { ...tramo, extremoIzq: estado } : { ...tramo, extremoDer: estado },
+  )
+}
+
+function conTramo(
+  mueble: MuebleGuardado,
+  indice: number,
+  cambiar: (tramo: TramoGuardado) => TramoGuardado,
+): MuebleGuardado {
+  if (!mueble.tramos[indice]) return mueble
+  return {
+    ...mueble,
+    tramos: mueble.tramos.map((t, i) => (i === indice ? cambiar(t) : t)),
+  }
+}
+
+/**
+ * Cada opción con su precio y su diferencia contra la que está puesta.
+ *
+ * Genérica sobre las dos: una unión tiene dos opciones y un extremo tres, y lo
+ * único que cambia es cómo se aplica cada una al mueble.
+ *
+ * El precio es el del PRESUPUESTO entero, igual que el de la barra: es el número
+ * que el cliente escucha, y mostrar acá el del mueble solo obligaría a Fernando
+ * a hacer la resta de cabeza para saber qué le va a decir.
+ */
+export function opcionesConPrecio<T>(
+  opciones: readonly T[],
+  actual: T,
+  aplicar: (valor: T) => MuebleGuardado,
+  cotizar: Cotizador,
+): OpcionConPrecio<T>[] {
+  const totalActual = cotizar(aplicar(actual))
+
+  return opciones.map((valor) => {
+    const total = valor === actual ? totalActual : cotizar(aplicar(valor))
+    return {
+      valor,
+      total,
+      diferencia: total === null || totalActual === null ? null : total - totalActual,
+      esActual: valor === actual,
+    }
+  })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Qué hoja está abierta
+//
+// El parámetro de la URL lleva el tramo adentro: con la cocina en L hay dos
+// tramos y un índice solo no dice cuál.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface UnionAbierta {
+  indiceTramo: number
+  indiceUnion: number
+}
+
+export interface ExtremoAbierto {
+  indiceTramo: number
+  lado: LadoDelTramo
+}
+
+export function claveDeUnion(indiceTramo: number, indiceUnion: number): string {
+  return `${indiceTramo}-${indiceUnion}`
+}
+
+export function claveDeExtremo(indiceTramo: number, lado: LadoDelTramo): string {
+  return `${indiceTramo}-${lado}`
+}
+
+/** Lee `0-1`. Devuelve null si el parámetro no apunta a una unión que exista. */
+export function leerUnion(clave: string | null, mueble: MuebleGuardado): UnionAbierta | null {
+  const partes = clave?.split('-')
+  if (!partes || partes.length !== 2) return null
+
+  const indiceTramo = Number(partes[0])
+  const indiceUnion = Number(partes[1])
+  if (!Number.isInteger(indiceTramo) || !Number.isInteger(indiceUnion)) return null
+
+  const tramo = mueble.tramos[indiceTramo]
+  if (!tramo || indiceUnion < 0 || indiceUnion >= tramo.uniones.length) return null
+
+  return { indiceTramo, indiceUnion }
+}
+
+/** Lee `0-izq`. Devuelve null si el parámetro no apunta a un tramo que exista. */
+export function leerExtremo(clave: string | null, mueble: MuebleGuardado): ExtremoAbierto | null {
+  const partes = clave?.split('-')
+  if (!partes || partes.length !== 2) return null
+
+  const indiceTramo = Number(partes[0])
+  const lado = partes[1]
+  if (!Number.isInteger(indiceTramo)) return null
+  if (lado !== 'izq' && lado !== 'der') return null
+  if (!mueble.tramos[indiceTramo]) return null
+
+  return { indiceTramo, lado }
 }

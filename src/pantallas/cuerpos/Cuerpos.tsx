@@ -1,25 +1,34 @@
-import { useMemo, useRef } from 'react'
+import { Fragment, useMemo, useRef } from 'react'
 import { useLoaderData, useNavigate, useSearchParams } from 'react-router-dom'
 import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import type { Extremo, Union } from '../../motor/motor.ts'
+import { exteriorEsRevestido } from '../../datos/conversion.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { avisoDeFalla, formatearPesos } from '../../formato.ts'
-import { PARAM_CUERPO, rutas } from '../../rutas/rutas'
+import { PARAM_CUERPO, PARAM_EXTREMO, PARAM_UNION, rutas } from '../../rutas/rutas'
 import type { DatosDeCuerpos } from './cargador.ts'
 import { HojaDeCuerpo } from './HojaDeCuerpo.tsx'
+import { HojaDeExtremo } from './HojaDeExtremo.tsx'
+import { HojaDeUnion } from './HojaDeUnion.tsx'
 import {
   alEscribirAncho,
   barraDeTramo,
+  claveDeExtremo,
+  claveDeUnion,
   conCuerpoAgregado,
   conCuerpoBorrado,
+  conExtremo,
+  conUnion,
   estadoDelTramo,
   filasDeTramo,
   type AnchoEscrito,
   type BloqueDeBarra,
   type FilaDeLista,
+  type LadoDelTramo,
 } from './logica.ts'
 import {
   AGREGAR,
@@ -29,7 +38,9 @@ import {
   enCentimetros,
   ESTADO_DE_EXTREMO,
   ESTADO_DE_UNION,
+  ETIQUETA_DE_UNION,
   etiquetaDeBloque,
+  etiquetaDeExtremo,
   ETIQUETA_TOTAL,
   NOMBRE_DE_LADO,
   NOMBRE_DE_TIPO,
@@ -111,9 +122,40 @@ export function Cuerpos() {
 
   /** Tocar un bloque abre su hoja. En la 3.6 esa hoja es la de contenido. */
   function abrirCuerpo(cuerpoId: string) {
+    abrir(PARAM_CUERPO, cuerpoId)
+  }
+
+  function abrir(parametro: string, valor: string) {
     const siguiente = new URLSearchParams(parametros)
-    siguiente.set(PARAM_CUERPO, cuerpoId)
+    siguiente.set(parametro, valor)
     ponerParametros(siguiente)
+  }
+
+  function elegirUnion(indiceTramo: number, indiceUnion: number, union: Union) {
+    store.setState({ mueble: conUnion(store.getState().mueble, indiceTramo, indiceUnion, union) })
+  }
+
+  function elegirExtremo(indiceTramo: number, lado: LadoDelTramo, estado: Extremo) {
+    store.setState({ mueble: conExtremo(store.getState().mueble, indiceTramo, lado, estado) })
+  }
+
+  /**
+   * Cuanto sale el presupuesto con este mueble adentro.
+   *
+   * Es lo que usan las hojas para ponerle precio a cada opcion. Sale del mismo
+   * lugar que el total de la barra —el motor, en memoria— asi que el numero de
+   * la opcion que elige y el que despues aparece arriba son el mismo.
+   */
+  const cotizar = (candidato: MuebleGuardado): number | null => {
+    const intento = intentarTotalEfectivo(
+      {
+        ...presupuesto,
+        muebles: presupuesto.muebles.map((m) => (m.id === candidato.id ? candidato : m)),
+      },
+      comoListaDelMotor(lista),
+      acabados,
+    )
+    return intento.ok ? intento.total : null
   }
 
   const tramos = estado.mueble.tramos
@@ -201,6 +243,8 @@ export function Cuerpos() {
             cantidad={tramos.length}
             profundidad={estado.mueble.profundidad}
             alTocar={abrirCuerpo}
+            alTocarUnion={(indiceUnion) => abrir(PARAM_UNION, claveDeUnion(i, indiceUnion))}
+            alTocarExtremo={(lado) => abrir(PARAM_EXTREMO, claveDeExtremo(i, lado))}
           />
         ))}
       </div>
@@ -210,6 +254,14 @@ export function Cuerpos() {
         escrito={estado.anchoEscrito}
         alCambiarAncho={escribirAncho}
         alBorrar={borrarCuerpo}
+      />
+
+      <HojaDeUnion mueble={estado.mueble} cotizar={cotizar} alElegir={elegirUnion} />
+      <HojaDeExtremo
+        mueble={estado.mueble}
+        exteriorRevestido={exteriorEsRevestido(estado.mueble, acabados)}
+        cotizar={cotizar}
+        alElegir={elegirExtremo}
       />
     </Marco>
   )
@@ -228,12 +280,16 @@ function Tramo({
   cantidad,
   profundidad,
   alTocar,
+  alTocarUnion,
+  alTocarExtremo,
 }: {
   tramo: TramoGuardado
   indice: number
   cantidad: number
   profundidad: number
   alTocar: (cuerpoId: string) => void
+  alTocarUnion: (indiceUnion: number) => void
+  alTocarExtremo: (lado: LadoDelTramo) => void
 }) {
   const barra = barraDeTramo(tramo, profundidad)
   const { titulo, aclaracion } = tituloDeTramo(indice, cantidad, tramo.anchoEspacio)
@@ -246,12 +302,23 @@ function Tramo({
     <section>
       <h2 className="text-sm font-medium text-tinta">{titulo}</h2>
       {aclaracion && <p className="text-xs text-tinta-3">{aclaracion}</p>}
-      <BarraProporcional barra={barra} alTocar={alTocar} />
+      <BarraProporcional
+        barra={barra}
+        extremos={{ izq: tramo.extremoIzq, der: tramo.extremoDer }}
+        alTocar={alTocar}
+        alTocarUnion={alTocarUnion}
+        alTocarExtremo={alTocarExtremo}
+      />
       <p className={`mt-1 text-xs ${contador.esAviso ? 'text-alerta' : 'text-tinta-2'}`}>
         {contador.texto}
       </p>
       {tramo.cuerpos.length > 0 && (
-        <ListaDeLaPared filas={filasDeTramo(tramo, profundidad)} alTocarCuerpo={alTocar} />
+        <ListaDeLaPared
+          filas={filasDeTramo(tramo, profundidad)}
+          alTocarCuerpo={alTocar}
+          alTocarUnion={alTocarUnion}
+          alTocarExtremo={alTocarExtremo}
+        />
       )}
     </section>
   )
@@ -270,9 +337,13 @@ function Tramo({
 function ListaDeLaPared({
   filas,
   alTocarCuerpo,
+  alTocarUnion,
+  alTocarExtremo,
 }: {
   filas: FilaDeLista[]
   alTocarCuerpo: (cuerpoId: string) => void
+  alTocarUnion: (indiceUnion: number) => void
+  alTocarExtremo: (lado: LadoDelTramo) => void
 }) {
   return (
     <div className="mt-3">
@@ -294,20 +365,34 @@ function ListaDeLaPared({
             )
           }
 
-          const clave = fila.clase === 'extremo' ? `e-${fila.lado}` : `u-${fila.indice}`
-          const titulo =
-            fila.clase === 'extremo' ? NOMBRE_DE_LADO[fila.lado] : tituloDeUnion(fila.indice)
-          const estado =
-            fila.clase === 'extremo'
-              ? ESTADO_DE_EXTREMO[fila.estado].nombre
-              : ESTADO_DE_UNION[fila.union].nombre
+          if (fila.clase === 'union') {
+            return (
+              <li
+                key={`u-${fila.indice}`}
+                className="border-b border-linea bg-papel last:border-b-0"
+              >
+                <button
+                  type="button"
+                  onClick={() => alTocarUnion(fila.indice)}
+                  className="tocable min-h-11 w-full justify-between px-3 text-left"
+                >
+                  <span className="text-sm text-tinta-2">{tituloDeUnion(fila.indice)}</span>
+                  <span className="text-sm text-tinta">{ESTADO_DE_UNION[fila.union].nombre}</span>
+                </button>
+              </li>
+            )
+          }
 
           return (
-            <li key={clave} className="border-b border-linea last:border-b-0 bg-papel">
-              <div className="tocable min-h-11 w-full justify-between px-3">
-                <span className="text-sm text-tinta-2">{titulo}</span>
-                <span className="text-sm text-tinta">{estado}</span>
-              </div>
+            <li key={`e-${fila.lado}`} className="border-b border-linea bg-papel last:border-b-0">
+              <button
+                type="button"
+                onClick={() => alTocarExtremo(fila.lado)}
+                className="tocable min-h-11 w-full justify-between px-3 text-left"
+              >
+                <span className="text-sm text-tinta-2">{NOMBRE_DE_LADO[fila.lado]}</span>
+                <span className="text-sm text-tinta">{ESTADO_DE_EXTREMO[fila.estado].nombre}</span>
+              </button>
             </li>
           )
         })}
@@ -328,10 +413,16 @@ function ListaDeLaPared({
  */
 function BarraProporcional({
   barra,
+  extremos,
   alTocar,
+  alTocarUnion,
+  alTocarExtremo,
 }: {
   barra: ReturnType<typeof barraDeTramo>
+  extremos: { izq: Extremo; der: Extremo }
   alTocar: (cuerpoId: string) => void
+  alTocarUnion: (indiceUnion: number) => void
+  alTocarExtremo: (lado: LadoDelTramo) => void
 }) {
   const seExcedio = barra.pared < 100
 
@@ -347,8 +438,18 @@ function BarraProporcional({
   return (
     <div className="relative mt-2 h-14 overflow-hidden rounded-lg border border-linea bg-white">
       <div className="flex h-full">
-        {barra.bloques.map((bloque) => (
-          <Bloque key={bloque.cuerpoId} bloque={bloque} alTocar={alTocar} />
+        {barra.bloques.map((bloque, i) => (
+          <Fragment key={bloque.cuerpoId}>
+            {/* La linea ENTRE dos bloques es el panel, literalmente
+                (ESPECIFICACION 6.4). No esta a escala y no puede estarlo: 1,8 cm
+                en una pared de 300 es medio punto porcentual, o sea invisible.
+                Es simbolica pero consistente — la doble mide exactamente el
+                doble de la simple, porque eso es lo que es. */}
+            {i > 0 && (
+              <LineaDeUnion union={barra.uniones[i - 1]} alTocar={() => alTocarUnion(i - 1)} />
+            )}
+            <Bloque bloque={bloque} alTocar={alTocar} />
+          </Fragment>
         ))}
         {barra.libre > 0 && (
           // Lo libre no es un bloque: es la pared que se ve entre lo cargado y
@@ -360,6 +461,16 @@ function BarraProporcional({
           />
         )}
       </div>
+
+      {/* Las dos puntas del mueble. Van posicionadas encima de los bloques y no
+          adentro de la fila, para no comerle ancho a la proporcion: la barra
+          tiene que seguir diciendo la verdad sobre cuanta pared queda. */}
+      {barra.bloques.length > 0 && (
+        <>
+          <PuntaDelMueble lado="izq" estado={extremos.izq} alTocar={alTocarExtremo} />
+          <PuntaDelMueble lado="der" estado={extremos.der} alTocar={alTocarExtremo} />
+        </>
+      )}
 
       {seExcedio && (
         // Lo que se paso de la pared, teñido. La linea sola se lee como una
@@ -381,6 +492,71 @@ function BarraProporcional({
         />
       )}
     </div>
+  )
+}
+
+/**
+ * Una punta del mueble, en la barra.
+ *
+ * Los tres estados se distinguen a la vista, que es de lo que se trata:
+ * **revestido** va lleno y oscuro —es la placa cara—, **blanco** va claro con
+ * borde, y **sin panel** no dibuja panel: queda la marca punteada de donde
+ * estaria. Esa tercera es la que ESPECIFICACION 5.3 llama abaratar sin perder
+ * el aspecto, y es la unica de las tres que no genera pieza.
+ */
+function PuntaDelMueble({
+  lado,
+  estado,
+  alTocar,
+}: {
+  lado: LadoDelTramo
+  estado: Extremo
+  alTocar: (lado: LadoDelTramo) => void
+}) {
+  const pinta: Record<Extremo, string> = {
+    visible: 'bg-marron',
+    oculto: 'bg-white border border-tinta-3',
+    sin_lateral: 'border border-dashed border-tinta-3',
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => alTocar(lado)}
+      aria-label={etiquetaDeExtremo(lado, estado)}
+      className={`absolute inset-y-0 z-10 w-4 ${lado === 'izq' ? 'left-0' : 'right-0'}`}
+    >
+      <span className={`block h-full w-full ${pinta[estado]}`} aria-hidden />
+    </button>
+  )
+}
+
+/**
+ * El panel entre dos secciones, en la barra.
+ *
+ * Ancho fijo y no proporcional, a proposito: 1,8 cm de una pared de 300 es medio
+ * punto porcentual y no se veria. Lo que si se respeta es la proporcion ENTRE
+ * las dos opciones — la doble mide el doble que la compartida— porque eso es
+ * exactamente lo que las diferencia: dos paneles contra uno.
+ *
+ * El area tocable es mas ancha que el dibujo. Es la unica forma de que una linea
+ * de 4 px se pueda tocar con el dedo, y por eso la misma union tambien esta en
+ * la lista de abajo, a ancho completo.
+ */
+function LineaDeUnion({ union, alTocar }: { union: Union; alTocar: () => void }) {
+  const doble = union === 'doble'
+  return (
+    <button
+      type="button"
+      onClick={alTocar}
+      aria-label={ETIQUETA_DE_UNION[union]}
+      className="relative z-10 -mx-2 flex h-full w-4 shrink-0 items-center justify-center"
+    >
+      <span
+        className={`h-full bg-tinta-2 ${doble ? 'w-2' : 'w-1'}`}
+        style={doble ? { boxShadow: 'inset 0 0 0 1px var(--color-papel)' } : undefined}
+        aria-hidden
+      />
+    </button>
   )
 }
 

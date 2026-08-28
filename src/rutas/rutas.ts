@@ -87,6 +87,19 @@ export function dondeQuedo(presupuesto: {
  * Fernando de la pantalla en la que estaba.
  */
 export const PARAM_CUERPO = 'cuerpo'
+
+/**
+ * La union y el extremo que estan abiertos, en la pantalla 4.
+ *
+ * Viajan igual que el cuerpo, y por el mismo motivo: son hojas, y el gesto de
+ * volver de iOS tiene que cerrarlas en vez de sacar a Fernando de la pantalla.
+ *
+ * El valor lleva el tramo adentro —`0-1` es la segunda union del primer tramo,
+ * `0-izq` la punta izquierda del primero— porque con la cocina en L hay dos
+ * tramos y un indice solo no alcanza para decir cual.
+ */
+export const PARAM_UNION = 'union'
+export const PARAM_EXTREMO = 'extremo'
 export const PARAM_VISTA = 'vista'
 export const VISTA_3D = '3d'
 

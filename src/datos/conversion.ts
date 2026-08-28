@@ -42,6 +42,21 @@ export interface Conversion {
 // acabados y no los tiene que conocer.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Si el exterior del mueble va en placa revestida.
+ *
+ * Sale de `aMuebleDelMotor` para no escribir la regla dos veces, incluida la
+ * parte importante: sin acabado conocido se asume revestida, que es la opcion
+ * cara. Lo necesita la pantalla 4 para poder explicar por que un extremo a la
+ * vista y uno contra la pared pueden costar exactamente lo mismo: con el
+ * exterior blanco salen los dos de la misma placa (ESPECIFICACION 5.3), y sin
+ * decirlo la pantalla parece rota.
+ */
+export function exteriorEsRevestido(guardado: MuebleGuardado, acabados: Acabado[]): boolean {
+  const exterior = acabados.find((a) => a.id === guardado.acabadoExterior)
+  return exterior ? !exterior.esBlanco : true
+}
+
 export function aMuebleDelMotor(guardado: MuebleGuardado, acabados: Acabado[]): Conversion {
   const avisos: AvisoConversion[] = []
   const porId = new Map(acabados.map((a) => [a.id, a]))
@@ -59,7 +74,7 @@ export function aMuebleDelMotor(guardado: MuebleGuardado, acabados: Acabado[]): 
   // Sin acabado exterior conocido se asume revestida. Es la opcion cara a
   // proposito: equivocarse de mas es un presupuesto que se discute, y de menos
   // es un mueble que se hace perdiendo plata.
-  const exteriorRevestido = exterior ? !exterior.esBlanco : true
+  const exteriorRevestido = exteriorEsRevestido(guardado, acabados)
 
   const interior = porId.get(guardado.acabadoInterior)
   if (!interior) {

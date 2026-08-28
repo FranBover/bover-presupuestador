@@ -1,5 +1,5 @@
 import { ESPESOR, type Extremo, type TipoCuerpo, type Union } from '../../motor/motor.ts'
-import { interpretarMedida } from '../../formato.ts'
+import { formatearPesos, interpretarMedida } from '../../formato.ts'
 import type { EstadoDelTramo, LadoDelTramo } from './logica.ts'
 
 /** Lo que se comen los dos laterales. Es el minimo que pide `validarMueble`. */
@@ -289,7 +289,107 @@ export const ESTADO_DE_UNION: Record<Union, { nombre: string; que: string }> = {
   },
 }
 
+/**
+ * Cómo se nombra la línea de la barra para quien no la ve.
+ *
+ * La línea es un dibujo de 4 u 8 px: sin esto, el botón no tiene ningún nombre.
+ */
+export const ETIQUETA_DE_UNION: Record<Union, string> = {
+  doble: 'El panel del medio: dos paneles',
+  compartida: 'El panel del medio: un panel compartido',
+}
+
+/** Cómo se nombra la punta en la barra, donde es un dibujo de 8 px. */
+export function etiquetaDeExtremo(lado: LadoDelTramo, estado: Extremo): string {
+  return `${NOMBRE_DE_LADO[lado]}: ${ESTADO_DE_EXTREMO[estado].nombre.toLowerCase()}`
+}
+
 /** Lo que se lee en la fila de una unión, que está entre dos secciones. */
 export function tituloDeUnion(indice: number): string {
   return `Entre la ${indice + 1} y la ${indice + 2}`
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las hojas de la unión y del extremo
+//
+// Las dos muestran lo mismo: cada opción con su precio y con la diferencia
+// contra la que está puesta. Eso es lo que le permite a Fernando decidir, y sin
+// eso ESPECIFICACION 5.3 —"esto es lo que le permite al cliente abaratar el
+// mueble sin perder el aspecto"— es una frase que no se puede aprovechar.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const AHORA = 'Ahora'
+export const IGUAL_PRECIO = 'Igual precio'
+export const SIN_PRECIO = 'Sin precio'
+
+/**
+ * La diferencia de precio de una opción contra la que está puesta.
+ *
+ * Con signo, siempre: `−$68.200` y `+$168.025` se leen en un vistazo y
+ * `$68.200 menos` no. Cuando la diferencia es cero no se escribe `$0`, que
+ * parecería un precio: se dice que cuesta lo mismo, que es lo que significa.
+ *
+ * Cero pasa seguido y no es un defecto: las placas se cobran de a media, así que
+ * ahorrar un panel puede no bajar de media placa y no mover un peso.
+ */
+export function diferenciaDePrecio(diferencia: number | null): string {
+  if (diferencia === null) return SIN_PRECIO
+  if (diferencia === 0) return IGUAL_PRECIO
+  return `${diferencia < 0 ? '−' : '+'}$${formatearPesos(Math.abs(diferencia))}`
+}
+
+/** El total de una opción, o el guion cuando no se puede calcular. */
+export function totalDeOpcion(total: number | null): string {
+  return total === null ? '—' : `$${formatearPesos(total)}`
+}
+
+export const TITULO_HOJA_UNION = 'El panel del medio'
+export const TITULO_HOJA_EXTREMO = 'La punta del mueble'
+
+/**
+ * De qué se está hablando, arriba de las opciones de una unión.
+ *
+ * §6.4 dice que la línea entre dos cuerpos ES el panel, literalmente. Vale la
+ * pena decirlo con palabras también: es la idea que hace que la pantalla se
+ * entienda, y no se deduce sola de mirar dos rayas.
+ */
+export function encabezadoDeUnion(indice: number): string {
+  return `El panel que va entre la sección ${indice + 1} y la ${indice + 2}. Podés poner uno para cada una o compartir el mismo.`
+}
+
+/** De qué se está hablando, arriba de las opciones de un extremo. */
+export function encabezadoDeExtremo(lado: LadoDelTramo): string {
+  const punta = lado === 'izq' ? 'izquierda' : 'derecha'
+  return `El panel de la punta ${punta} del mueble. Lo que cambia es de qué placa sale, y si hace falta.`
+}
+
+/**
+ * Por qué todas las opciones cuestan lo mismo, cuando cuestan lo mismo.
+ *
+ * Pasa seguido y no es un defecto: las placas se cobran **de a media**
+ * (ESPECIFICACION 5.4), y media placa son 25.162 cm² mientras un lateral de
+ * 56 × 74 son 4.144. Sacar un panel casi nunca alcanza para bajar medio.
+ *
+ * Sin esta línea, tres precios idénticos hacen parecer que la app no calculó
+ * nada. Con ella, dicen algo cierto: que ahí no hay plata en juego, y que la
+ * decisión es de carpintería y no de precio.
+ *
+ * Devuelve null cuando sí hay diferencia, que es cuando el número habla solo.
+ */
+export function notaDeIgualPrecio(opciones: { diferencia: number | null }[]): string | null {
+  if (opciones.length < 2) return null
+  if (!opciones.every((o) => o.diferencia === 0)) return null
+
+  const cuantas = opciones.length === 2 ? 'Las dos' : 'Las tres'
+  return `${cuantas} cuestan lo mismo. Las placas se compran de a media, y este panel solo no llega a mover media placa: elegí por cómo se arma, no por el precio.`
+}
+
+/**
+ * Por qué "a la vista" y "contra la pared" pueden costar igual.
+ *
+ * ESPECIFICACION 5.3: el material sale de `visible && exterior revestido`. Con
+ * el exterior blanco, las dos salen de la misma placa y la diferencia de precio
+ * es exactamente cero — no por redondeo, sino porque son lo mismo.
+ */
+export const EXTERIOR_BLANCO =
+  'Este mueble es blanco por fuera, así que a la vista y contra la pared salen de la misma placa. La diferencia entre las dos aparece cuando el exterior es revestido.'
