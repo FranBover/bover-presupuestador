@@ -7,7 +7,10 @@ import {
   RECARGO_TARJETA,
   RECARGO_50_50,
   ALTO_PUERTA_TRES_BISAGRAS,
+  ALTURA_ZOCALO,
   HOLGURA_FRENTE,
+  PLACA_ALTO,
+  KERF,
   type Cuerpo,
   type Tramo,
   type Mueble,
@@ -220,7 +223,62 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
     x += anchoUtil - (compartida ? ESPESOR : 0)
   })
 
+  piezas.push(...piezasDeZocalo(tramo, mueble))
+
   return piezas
+}
+
+/**
+ * El zocalo del tramo. DEUDA-MOTOR 16.
+ *
+ * Fernando contesto las dos preguntas que lo dejaban indefinido: **lo corta de
+ * la misma placa** —asi que no es una linea de precio, es una pieza que entra al
+ * plan de corte y cambia el conteo— y **corre solo por el frente**, que es lo
+ * que hace que su largo sea el ancho OCUPADO del tramo y no el perimetro. Con
+ * eso queda determinado sin ningun dato mas:
+ *
+ *     zocalo = anchoOcupado(tramo) x alturaZocalo
+ *
+ * Es **visible**: se ve con las puertas cerradas, asi que sigue la regla de
+ * ESPECIFICACION 5.3 y va en revestida cuando el exterior es revestido.
+ *
+ * La veta va **a lo largo de la tira**, o sea horizontal. Es una suposicion
+ * nuestra y no esta en ningun documento: una tira de diez centimetros de alto
+ * cortada con la veta vertical es rara de ver y ademas desperdicia placa, porque
+ * obliga a pararla contra el lado corto. Va a PREGUNTAS-FERNANDO.
+ *
+ * **Por que puede salir en mas de una pieza.** Una pared de tres metros tiene un
+ * zocalo de tres metros, y una tira de 300 cm no sale de una placa de 275: se
+ * hace con dos tramos de tira, que es lo que cualquiera hace con un zocalo. Es
+ * distinto de un estante de 300 —ahi hay que partir la seccion, porque partir el
+ * estante cambia el mueble— y por eso el zocalo se parte solo y los demas no.
+ * Sin esto, cualquier cocina de mas de 2,75 m dejaria de cotizar.
+ */
+function piezasDeZocalo(tramo: Tramo, mueble: Mueble): Pieza[] {
+  if (!mueble.llevaZocalo) return []
+
+  const alto = mueble.alturaZocalo ?? ALTURA_ZOCALO
+  const largoTotal = anchoOcupado(tramo, mueble.profundidad)
+  if (alto <= 0 || largoTotal <= 0) return []
+
+  // Lo mas largo que puede medir una tira: el lado largo de la placa menos lo
+  // que se lleva el corte. Sale de las constantes, no de un numero a mano.
+  const largoMaximo = PLACA_ALTO - KERF
+  const cuantas = Math.max(1, Math.ceil(largoTotal / largoMaximo))
+  const largo = largoTotal / cuantas
+
+  const material: Material = mueble.exteriorRevestido ? 'revestida' : 'blanca'
+
+  return Array.from({ length: cuantas }, (_, i) => ({
+    tipo: 'zocalo' as const,
+    cuerpoId: tramo.cuerpos[0]?.id ?? '',
+    caja: { x: i * largo, y: 0, z: mueble.profundidad, w: largo, h: alto, d: ESPESOR },
+    espesorEje: 'z' as const,
+    visible: true,
+    // A lo largo de la tira. Ver arriba: es una suposicion nuestra.
+    vetaVertical: false,
+    material,
+  }))
 }
 
 export function piezasDeMueble(mueble: Mueble): Pieza[] {
@@ -692,6 +750,7 @@ export type { ResultadoCorte, PlacaCortada } from './corte.ts'
 export {
   ESPESOR,
   FONDO_ESPESOR,
+  ALTURA_ZOCALO,
   PLACA_ANCHO,
   PLACA_ALTO,
   KERF,

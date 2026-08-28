@@ -78,35 +78,6 @@ export function aMuebleDelMotor(guardado: MuebleGuardado, acabados: Acabado[]): 
     })
   }
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // El zocalo se guarda, se va a imprimir, y no esta en la cuenta.
-  //
-  // llevaZocalo y alturaZocalo estan en MuebleGuardado y Fernando los va a poder
-  // marcar en la pantalla de terminaciones, pero cotizarMueble no cotiza el
-  // zocalo por ningun lado: ni como linea de precio ni como pieza del plan de
-  // corte. Un mueble con zocalo sale mas barato de lo que cuesta, en silencio.
-  //
-  // Fernando ya contesto las dos preguntas que faltaban: lo corta de la misma
-  // placa y corre solo por el frente. O sea que no es una linea de precio: es
-  // una Pieza de anchoOcupado x alturaZocalo que entra al plan de corte y
-  // cambia el conteo de placas. Eso es trabajo de motor y va aparte, apenas
-  // cierre el hito 3 y antes de la calibracion del hito 6: calibrar el conteo
-  // contra el cuaderno sin el zocalo seria calibrar contra un despiece
-  // incompleto. Esta en DEUDA-MOTOR 16.
-  //
-  // Mientras tanto el aviso corta la perdida silenciosa: sale del mismo
-  // mecanismo que el acabado interior que no se cobra, que es exactamente el
-  // mismo problema.
-  // ───────────────────────────────────────────────────────────────────────────
-  if (guardado.llevaZocalo) {
-    avisos.push({
-      codigo: 'zocalo_no_se_cobra',
-      gravedad: 'aviso',
-      mensaje: `El mueble "${guardado.nombre}" lleva zócalo y el zócalo no se está cobrando: sale de la misma placa y todavía no entra en el plan de corte, así que las placas están contadas de menos.`,
-      muebleId: guardado.id,
-    })
-  }
-
   const mueble: Mueble = {
     nombre: guardado.nombre,
     alto: guardado.alto,
@@ -117,6 +88,11 @@ export function aMuebleDelMotor(guardado: MuebleGuardado, acabados: Acabado[]): 
     cierreSuaveCajones: guardado.cierreSuaveCajones,
     llevaManijas: guardado.llevaManijas,
     multiplicadorManoObra: guardado.multiplicadorManoObra,
+    // El zocalo ya no es un aviso de perdida silenciosa: desde M1 es una pieza
+    // del despiece, entra al plan de corte y cambia el conteo de placas.
+    // DEUDA-MOTOR 16. `alturaZocalo` puede no estar; el motor pone la suya.
+    llevaZocalo: guardado.llevaZocalo,
+    alturaZocalo: guardado.alturaZocalo,
   }
 
   return { mueble, avisos }

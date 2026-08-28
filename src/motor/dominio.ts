@@ -40,10 +40,23 @@ export const HOLGURA_FRENTE = 0
 // sugiera algo, no un dato del cuaderno.
 export const ALTO_PUERTA_TRES_BISAGRAS = 100
 
+// PROVISIONAL. Fernando contesto las dos preguntas que hacian falta para
+// modelar el zocalo —lo saca de la misma placa y corre solo por el frente— pero
+// no dijo cuanto mide de alto, y no aparece en ninguna hoja del cuaderno ni en
+// los dos PDF. Diez centimetros es lo habitual en un bajo mesada, pero es una
+// suposicion nuestra y esta marcada como tal, igual que las medidas de la
+// alacena y de la comoda. Va a PREGUNTAS-FERNANDO.
+//
+// A diferencia de HOLGURA_FRENTE, esta NO puede ir en cero: un zocalo de cero
+// no genera pieza y volveriamos a cotizar por debajo del costo, que es
+// justamente lo que DEUDA-MOTOR 16 vino a arreglar. Entre inventar diez y
+// perder la pieza, diez.
+export const ALTURA_ZOCALO = 10
+
 export type Material = 'blanca' | 'revestida' | 'fondo'
 
 export type TipoPieza =
-  'lateral' | 'piso' | 'techo' | 'estante' | 'frente_puerta' | 'frente_cajon' | 'fondo'
+  'lateral' | 'piso' | 'techo' | 'estante' | 'frente_puerta' | 'frente_cajon' | 'fondo' | 'zocalo'
 
 export type Eje = 'x' | 'y' | 'z'
 
@@ -118,6 +131,16 @@ export interface Mueble {
   // Editable por mueble, ESPECIFICACION 5.6. Si no viene, manda
   // MULTIPLICADOR_MANO_OBRA.
   multiplicadorManoObra?: number
+  /**
+   * El zocalo, que no es una linea de precio: es una pieza mas del despiece.
+   *
+   * Fernando lo corta de la misma placa y corre solo por el frente, asi que su
+   * largo es el ancho ocupado del tramo y no el perimetro. Sale al plan de
+   * corte con las demas y cambia el conteo de placas. DEUDA-MOTOR 16.
+   */
+  llevaZocalo?: boolean
+  /** Si no viene, manda ALTURA_ZOCALO, que es una suposicion sin confirmar. */
+  alturaZocalo?: number
 }
 
 export type Gravedad = 'error' | 'aviso'

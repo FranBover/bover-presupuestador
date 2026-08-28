@@ -145,15 +145,6 @@ export const LISTA_CUADERNO: ListaPrecios = {
       'pendiente',
       'Foto 3: 1 kit = 100.000. Aparece una sola vez y no se sabe que incluye. Preguntado a Fernando',
     ),
-    zocalo: item(
-      'zocalo',
-      'Zocalo',
-      'metro',
-      'otros',
-      0,
-      'pendiente',
-      'No aparece desglosado en el cuaderno',
-    ),
     tapacantos: item(
       'tapacantos',
       'Tapacantos',

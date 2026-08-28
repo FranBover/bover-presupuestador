@@ -68,16 +68,64 @@ export function acabadosSemilla(): Omit<Acabado, 'id'>[] {
  * Deja la base usable la primera vez. Si ya hay datos no toca nada.
  * Devuelve que se sembro, para poder afirmarlo en un test.
  */
+/**
+ * Items que salieron del catalogo, y por que.
+ *
+ * `zocalo` estaba en la lista a 0, con confianza `pendiente`, esperando un
+ * precio por metro. La tarea M1 destapo que ese precio **no existe**: el zocalo
+ * no se compra, se corta de la misma placa que el resto del mueble, asi que
+ * entra por el plan de corte y no por una linea de precio. DEUDA-MOTOR 16.
+ *
+ * Sacarlo no pierde nada —precio 0, nunca entro en ninguna cotizacion— y saca
+ * de la pantalla 9 un item en rojo permanente pidiendo un dato que nunca iba a
+ * llegar. Eso era ruido apuntando al sello equivocado: el rojo tiene que
+ * significar "falta un precio de verdad".
+ */
+export const ITEMS_RETIRADOS: readonly string[] = ['zocalo']
+
+/**
+ * Saca de una lista los items retirados.
+ *
+ * Se aplica tambien a las versiones viejas, incluidas las de presupuestos
+ * congelados, y es seguro: los retirados estan en 0 y ninguna cotizacion los
+ * pidio nunca, asi que ningun total se mueve. Lo que se evita es que el
+ * historial siga mostrando un item que ya no es parte del modelo.
+ */
+export function sinItemsRetirados(items: ListaPreciosGuardada['items']): {
+  items: ListaPreciosGuardada['items']
+  saco: boolean
+} {
+  const limpios = { ...items }
+  let saco = false
+  for (const codigo of ITEMS_RETIRADOS) {
+    if (codigo in limpios) {
+      delete limpios[codigo]
+      saco = true
+    }
+  }
+  return { items: limpios, saco }
+}
+
 export async function sembrar(db: BaseBover): Promise<{
   listaPrecios: boolean
   acabados: boolean
+  listasLimpiadas: number
 }> {
-  const sembrado = { listaPrecios: false, acabados: false }
+  const sembrado = { listaPrecios: false, acabados: false, listasLimpiadas: 0 }
 
   await db.transaction('rw', db.listasPrecios, db.acabados, async () => {
     if ((await db.listasPrecios.count()) === 0) {
       await db.listasPrecios.add({ id: nuevoId(), ...listaSemilla() })
       sembrado.listaPrecios = true
+    } else {
+      // Las listas que ya estaban guardadas antes de M1 todavia tienen el
+      // zocalo adentro. Es idempotente: la segunda vuelta no encuentra nada.
+      for (const lista of await db.listasPrecios.toArray()) {
+        const { items, saco } = sinItemsRetirados(lista.items)
+        if (!saco) continue
+        await db.listasPrecios.put({ ...lista, items })
+        sembrado.listasLimpiadas++
+      }
     }
     if ((await db.acabados.count()) === 0) {
       await db.acabados.bulkAdd(acabadosSemilla().map((a) => ({ id: nuevoId(), ...a })))

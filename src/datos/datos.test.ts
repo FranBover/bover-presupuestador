@@ -47,7 +47,13 @@ import { abrirPresupuestoDesdeLaBase } from '../estado/abrirPresupuesto.ts'
 import { contiene, normalizar } from './texto.ts'
 import { comoListaDelMotor, intentarTotalEfectivo } from './totales.ts'
 import { origenAMano } from '../pantallas/precios/textos.ts'
-import { cotizarMueble, cuerpoVacio, piezasDeMueble, validarMueble } from '../motor/motor.ts'
+import {
+  consumoPlacas,
+  cotizarMueble,
+  cuerpoVacio,
+  piezasDeMueble,
+  validarMueble,
+} from '../motor/motor.ts'
 import { sembrar } from './semillas.ts'
 import { LISTA_CUADERNO, pendientes } from '../motor/motor.ts'
 
@@ -93,13 +99,15 @@ describe('esquema', () => {
 describe('semillas', () => {
   test('siembra la lista del cuaderno como version 1 y los cuatro acabados', async () => {
     const hecho = await sembrar(db)
-    expect(hecho).toStrictEqual({ listaPrecios: true, acabados: true })
+    expect(hecho).toStrictEqual({ listaPrecios: true, acabados: true, listasLimpiadas: 0 })
 
     const listas = await db.listasPrecios.toArray()
     expect(listas.length).toBe(1)
     expect(listas[0].version).toBe(1)
     expect(listas[0].vigenteDesde).toBe('2025-06-01')
-    expect(Object.keys(listas[0].items).length).toBe(13)
+    // Doce desde M1: el zocalo se retiro del catalogo. No se compra, se corta.
+    expect(Object.keys(listas[0].items).length).toBe(12)
+    expect(listas[0].items.zocalo).toBeUndefined()
 
     const acabados = await db.acabados.toArray()
     expect(acabados.map((a) => a.nombre).sort()).toStrictEqual([
@@ -120,7 +128,7 @@ describe('semillas', () => {
     })
 
     const segunda = await sembrar(db)
-    expect(segunda).toStrictEqual({ listaPrecios: false, acabados: false })
+    expect(segunda).toStrictEqual({ listaPrecios: false, acabados: false, listasLimpiadas: 0 })
 
     expect(await db.listasPrecios.count()).toBe(1)
     expect(await db.acabados.count()).toBe(4)
@@ -139,7 +147,7 @@ describe('semillas', () => {
     await sembrar(db)
     const fila = await db.listasPrecios.toCollection().first()
     const items = Object.values(fila?.items ?? {})
-    expect(items.length).toBe(13)
+    expect(items.length).toBe(12)
     for (const i of items) {
       expect(i.actualizadoEn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(['confirmado', 'inferido', 'pendiente']).toContain(i.confianza)
@@ -153,19 +161,49 @@ describe('semillas', () => {
     expect(fila?.items.kit.confianza).toBe('pendiente')
   })
 
-  test('el conteo de confianza es 2 confirmados, 8 inferidos y 3 pendientes', async () => {
+  test('el conteo de confianza es 2 confirmados, 8 inferidos y 2 pendientes', async () => {
     await sembrar(db)
     const fila = await db.listasPrecios.toCollection().first()
     const items = Object.values(fila?.items ?? {})
     const cuenta = (c: string) => items.filter((i) => i.confianza === c).length
-    expect([cuenta('confirmado'), cuenta('inferido'), cuenta('pendiente')]).toStrictEqual([2, 8, 3])
-    // De los tres pendientes, dos estan en 0: zocalo y tapacantos.
+    expect([cuenta('confirmado'), cuenta('inferido'), cuenta('pendiente')]).toStrictEqual([2, 8, 2])
+    // Desde M1 el unico item en 0 es el tapacantos, y esta en 0 a proposito: va
+    // dentro del 10 % de varios. El zocalo se retiro porque no se compra.
     expect(
       items
         .filter((i) => i.precio === 0)
         .map((i) => i.codigo)
         .sort(),
-    ).toStrictEqual(['tapacantos', 'zocalo'])
+    ).toStrictEqual(['tapacantos'])
+  })
+
+  test('el zocalo ya no esta en el catalogo, ni en una lista vieja', async () => {
+    // No se compra: se corta de la misma placa. Un item en 0 esperando un precio
+    // que no existe era ruido en rojo permanente en la pantalla 9.
+    await sembrar(db)
+    const vigente = await listaVigente(db)
+    expect(vigente?.items.zocalo).toBeUndefined()
+
+    // Y si ya habia una lista guardada de antes, se limpia al sembrar.
+    await db.listasPrecios.put({
+      ...vigente!,
+      items: {
+        ...vigente!.items,
+        zocalo: {
+          codigo: 'zocalo',
+          descripcion: 'Zocalo',
+          unidad: 'metro',
+          categoria: 'otros',
+          precio: 0,
+          actualizadoEn: '2025-06-01',
+          confianza: 'pendiente',
+          origen: 'de antes de M1',
+        },
+      },
+    })
+    const hecho = await sembrar(db)
+    expect(hecho.listasLimpiadas).toBe(1)
+    expect((await listaVigente(db))?.items.zocalo).toBeUndefined()
   })
 
   test('los acabados dicen cuanto de su precio es suposicion', async () => {
@@ -319,7 +357,7 @@ describe('ajuste general por porcentaje', () => {
     await ajustarPorcentaje(db, 15, '2026-08-25')
     const despues = await listaVigente(db)
 
-    for (const codigo of ['zocalo', 'tapacantos']) {
+    for (const codigo of ['tapacantos']) {
       expect(despues?.items[codigo].precio).toBe(0)
       // Lo que importa: siguen viejos, asi que la pantalla 9 los sigue
       // mostrando en rojo. Un aumento general no los vuelve datos frescos.
@@ -671,35 +709,51 @@ describe('conversion de MuebleGuardado al Mueble del motor', () => {
     expect(avisos[0].mensaje).toContain('Nogal')
   })
 
-  test('avisa cuando el mueble lleva zocalo, porque el zocalo no se cotiza', () => {
+  test('el zocalo ya no lleva aviso: desde M1 se cobra', () => {
+    // El aviso `zocalo_no_se_cobra` existia para cortar una perdida silenciosa.
+    // Ahora el zocalo es una pieza del despiece, asi que el aviso mentiria.
     const blanco = buscar('Blanco liso')
     const roble = buscar('Roble dakar')
     const { avisos } = aMuebleDelMotor(
       muebleGuardado(blanco.id, roble.id, { llevaZocalo: true, alturaZocalo: 10 }),
       catalogo,
     )
-    expect(avisos.map((a) => a.codigo)).toStrictEqual(['zocalo_no_se_cobra'])
-    expect(avisos[0].gravedad).toBe('aviso')
-    expect(avisos[0].muebleId).toBe('m1')
-  })
-
-  test('sin zocalo no dice nada del zocalo', () => {
-    const blanco = buscar('Blanco liso')
-    const roble = buscar('Roble dakar')
-    const { avisos } = aMuebleDelMotor(muebleGuardado(blanco.id, roble.id), catalogo)
     expect(avisos.map((a) => a.codigo)).not.toContain('zocalo_no_se_cobra')
   })
 
-  test('el zocalo no mueve el total: el aviso es lo unico que hay', () => {
-    // Si algun dia el total cambia, este test se cae y es la senal de que el
-    // aviso ya no corresponde. Hasta entonces, lo que dice es cierto.
+  test('el zocalo cruza el puente: llega al motor con su altura', () => {
+    const blanco = buscar('Blanco liso')
+    const { mueble } = aMuebleDelMotor(
+      muebleGuardado(blanco.id, blanco.id, { llevaZocalo: true, alturaZocalo: 12 }),
+      catalogo,
+    )
+    expect(mueble.llevaZocalo).toBe(true)
+    expect(mueble.alturaZocalo).toBe(12)
+  })
+
+  test('el zocalo entra al despiece y suma area, y nunca abarata', () => {
+    // Este test decia que el zocalo NO movia el total, y estaba puesto para
+    // caerse el dia que entrara a la cuenta. Quedo dado vuelta.
+    //
+    // Lo que NO se puede afirmar es que el total suba siempre: las placas se
+    // cobran de a media, asi que una tira de 178 x 10 puede caber en el
+    // sobrante de la ultima y no mover un peso. Lo que no puede es bajar.
     const blanco = buscar('Blanco liso')
     const sin = aMuebleDelMotor(muebleGuardado(blanco.id, blanco.id), catalogo).mueble
     const con = aMuebleDelMotor(
       muebleGuardado(blanco.id, blanco.id, { llevaZocalo: true, alturaZocalo: 10 }),
       catalogo,
     ).mueble
-    expect(cotizarMueble(con, LISTA_CUADERNO).efectivo).toBe(
+
+    const piezas = piezasDeMueble(con)
+    expect(piezas.filter((p) => p.tipo === 'zocalo')).toHaveLength(1)
+    expect(piezasDeMueble(sin).filter((p) => p.tipo === 'zocalo')).toHaveLength(0)
+
+    const areaDe = (m: typeof con) =>
+      consumoPlacas(piezasDeMueble(m)).reduce((a, c) => a + c.areaCm2, 0)
+    expect(areaDe(con)).toBeGreaterThan(areaDe(sin))
+
+    expect(cotizarMueble(con, LISTA_CUADERNO).efectivo).toBeGreaterThanOrEqual(
       cotizarMueble(sin, LISTA_CUADERNO).efectivo,
     )
   })
@@ -1371,7 +1425,7 @@ describe('abrir un presupuesto y la lista de precios', () => {
 })
 
 describe('categoria de los items de precio', () => {
-  test('los trece items estan categorizados, y cada uno donde va', async () => {
+  test('los doce items estan categorizados, y cada uno donde va', async () => {
     await sembrar(db)
     const fila = await listaVigente(db)
     const items = fila?.items ?? {}
@@ -1387,7 +1441,6 @@ describe('categoria de los items de precio', () => {
       corredera_suave: 'herrajes',
       manija: 'herrajes',
       perfil_aluminio: 'herrajes',
-      zocalo: 'otros',
       tapacantos: 'otros',
       kit: 'otros',
     }
@@ -1398,12 +1451,12 @@ describe('categoria de los items de precio', () => {
     }
   })
 
-  test('el reparto por categoria es 4 placas, 6 herrajes y 3 otros', async () => {
+  test('el reparto por categoria es 4 placas, 6 herrajes y 2 otros', async () => {
     await sembrar(db)
     const fila = await listaVigente(db)
     const items = Object.values(fila?.items ?? {})
     const cuenta = (c: string) => items.filter((i) => i.categoria === c).length
-    expect([cuenta('placas'), cuenta('herrajes'), cuenta('otros')]).toStrictEqual([4, 6, 3])
+    expect([cuenta('placas'), cuenta('herrajes'), cuenta('otros')]).toStrictEqual([4, 6, 2])
   })
 
   test('el ajuste general conserva la categoria', async () => {
@@ -1479,7 +1532,7 @@ describe('la confianza de un precio', () => {
     // Los que importan, uno por uno.
     expect(despues?.items.placa_blanca.confianza).toBe('inferido')
     expect(despues?.items.manija.confianza).toBe('confirmado')
-    expect(despues?.items.zocalo.confianza).toBe('pendiente')
+    expect(despues?.items.tapacantos.confianza).toBe('pendiente')
   })
 
   test('el ajuste tampoco toca el origen', async () => {
@@ -1495,8 +1548,8 @@ describe('la confianza de un precio', () => {
 
     // Lo que hace la pantalla al editar: precio, fecha, confianza y origen.
     const editados = structuredClone(v1.items)
-    editados.zocalo = {
-      ...editados.zocalo,
+    editados.tapacantos = {
+      ...editados.tapacantos,
       precio: 8000,
       actualizadoEn: '2026-08-26',
       confianza: 'confirmado',
@@ -1505,13 +1558,14 @@ describe('la confianza de un precio', () => {
     await guardarVersion(db, editados, 'Edicion a mano · 1 precio')
 
     const vigente = await listaVigente(db)
-    expect(vigente?.items.zocalo).toMatchObject({
+    expect(vigente?.items.tapacantos).toMatchObject({
       precio: 8000,
       confianza: 'confirmado',
       origen: 'Cargado a mano el 2026-08-26',
     })
-    // Y deja de contar como pendiente y como sin cargar.
-    expect(pendientes({ id: 'x', vigenteDesde: 'x', items: vigente?.items ?? {} }).length).toBe(10)
+    // Y deja de contar como pendiente y como sin cargar. Doce items desde M1,
+    // menos los dos confirmados de siempre, menos este que se acaba de cargar.
+    expect(pendientes({ id: 'x', vigenteDesde: 'x', items: vigente?.items ?? {} }).length).toBe(9)
   })
 })
 

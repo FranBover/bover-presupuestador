@@ -20,6 +20,7 @@ import { LISTA_CUADERNO } from './precios.ts'
 import {
   cuerpoVacio,
   cuerpoPorDefecto,
+  ALTURA_ZOCALO,
   HOLGURA_FRENTE,
   type Cuerpo,
   type Mueble,
@@ -659,6 +660,148 @@ describe('una pieza que no entra en la placa', () => {
 
     expect(entraEnLaPlaca(puertaDe(revestido))).toBe(false)
     expect(entraEnLaPlaca(puertaDe(blanco))).toBe(true)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El zocalo · DEUDA-MOTOR 16
+//
+// Fernando contesto las dos preguntas: lo corta de la misma placa y corre solo
+// por el frente. Con eso deja de ser una linea de precio que no existia y pasa
+// a ser una pieza del despiece.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('el zocalo', () => {
+  const conZocalo = (extra: Partial<Mueble> = {}): Mueble => ({
+    nombre: 'Prueba',
+    alto: 74,
+    profundidad: 56,
+    exteriorRevestido: true,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: true,
+    llevaZocalo: true,
+    tramos: [
+      {
+        cuerpos: [cuerpoPorDefecto('a', 'puertas', 120), cuerpoPorDefecto('b', 'cajones', 60)],
+        uniones: ['doble'],
+        extremoIzq: 'oculto',
+        extremoDer: 'visible',
+      },
+    ],
+    ...extra,
+  })
+
+  const zocalosDe = (m: Mueble) => piezasDeMueble(m).filter((p) => p.tipo === 'zocalo')
+
+  test('sin zocalo no hay pieza', () => {
+    expect(zocalosDe(conZocalo({ llevaZocalo: false }))).toStrictEqual([])
+    expect(zocalosDe(conZocalo({ llevaZocalo: undefined }))).toStrictEqual([])
+  })
+
+  test('una por tramo, de anchoOcupado x alturaZocalo', () => {
+    const m = conZocalo({ alturaZocalo: 10 })
+    const zocalos = zocalosDe(m)
+
+    expect(zocalos).toHaveLength(1)
+    expect(zocalos[0].caja.w).toBe(anchoOcupado(m.tramos[0], 56))
+    expect(zocalos[0].caja.w).toBe(180)
+    expect(zocalos[0].caja.h).toBe(10)
+  })
+
+  test('corre solo por el frente: el largo es el ancho ocupado, no el perimetro', () => {
+    // Si contara los costados a la vista, el largo seria 180 + 56 + 56.
+    const m = conZocalo({ alturaZocalo: 10 })
+    expect(zocalosDe(m)[0].caja.w).toBe(180)
+  })
+
+  test('una union compartida le descuenta el espesor, igual que al tramo', () => {
+    const m = conZocalo({ alturaZocalo: 10 })
+    m.tramos[0].uniones = ['compartida']
+    expect(zocalosDe(m)[0].caja.w).toBeCloseTo(178.2, 10)
+    expect(zocalosDe(m)[0].caja.w).toBeCloseTo(anchoOcupado(m.tramos[0], 56), 10)
+  })
+
+  test('sin altura cargada manda ALTURA_ZOCALO, que es una suposicion nuestra', () => {
+    expect(zocalosDe(conZocalo())[0].caja.h).toBe(ALTURA_ZOCALO)
+    expect(ALTURA_ZOCALO).toBe(10)
+  })
+
+  test('es visible, asi que va en revestida cuando el exterior es revestido', () => {
+    expect(zocalosDe(conZocalo({ exteriorRevestido: true }))[0].visible).toBe(true)
+    expect(zocalosDe(conZocalo({ exteriorRevestido: true }))[0].material).toBe('revestida')
+    expect(zocalosDe(conZocalo({ exteriorRevestido: false }))[0].material).toBe('blanca')
+  })
+
+  test('la veta corre a lo largo de la tira', () => {
+    // Suposicion nuestra, no esta en ningun documento: una tira de 10 cm de
+    // alto con la veta vertical es rara y ademas desperdicia placa.
+    const zocalo = zocalosDe(conZocalo())[0]
+    expect(zocalo.vetaVertical).toBe(false)
+  })
+
+  test('en la esquina hay uno por cada brazo', () => {
+    const m = conZocalo({ alturaZocalo: 10 })
+    m.tramos = [
+      {
+        cuerpos: [cuerpoVacio('e', 'esquinero', 56), cuerpoPorDefecto('f', 'puertas', 72)],
+        uniones: ['doble'],
+        extremoIzq: 'oculto',
+        extremoDer: 'visible',
+      },
+      {
+        cuerpos: [cuerpoPorDefecto('g', 'puertas', 28)],
+        uniones: [],
+        extremoIzq: 'oculto',
+        extremoDer: 'visible',
+      },
+    ]
+    expect(zocalosDe(m).map((z) => z.caja.w)).toStrictEqual([128, 28])
+  })
+
+  test('una pared larga sale en varias tiras, no deja de cotizar', () => {
+    // Una tira de 300 cm no sale de una placa de 275, pero un zocalo se hace
+    // con dos tramos de tira y nadie lo discute. Es distinto de un estante de
+    // 300: ahi hay que partir la seccion, porque partirla cambia el mueble.
+    const m = conZocalo({ alturaZocalo: 10 })
+    m.tramos[0].cuerpos = [
+      cuerpoPorDefecto('a', 'puertas', 150),
+      cuerpoPorDefecto('b', 'puertas', 150),
+    ]
+
+    const zocalos = zocalosDe(m)
+    expect(zocalos).toHaveLength(2)
+    expect(zocalos.reduce((a, z) => a + z.caja.w, 0)).toBe(300)
+    expect(zocalos.every((z) => entraEnLaPlaca(z))).toBe(true)
+    // Y el mueble cotiza: no lo frena el zocalo.
+    expect(cotizarMueble(m, LISTA_CUADERNO).efectivo).toBeGreaterThan(0)
+  })
+
+  test('el zocalo entra al plan de corte y puede subir de placas', () => {
+    const sin = conZocalo({ llevaZocalo: false, exteriorRevestido: true })
+    const con = conZocalo({ alturaZocalo: 10, exteriorRevestido: true })
+
+    const revestidaDe = (m: Mueble) =>
+      consumoPlacas(piezasDeMueble(m)).find((c) => c.material === 'revestida')
+
+    expect(revestidaDe(con)!.areaCm2).toBeGreaterThan(revestidaDe(sin)!.areaCm2)
+    expect(revestidaDe(con)!.placas).toBeGreaterThanOrEqual(revestidaDe(sin)!.placas)
+    expect(cotizarMueble(con, LISTA_CUADERNO).efectivo).toBeGreaterThanOrEqual(
+      cotizarMueble(sin, LISTA_CUADERNO).efectivo,
+    )
+  })
+
+  test('un zocalo alto cambia el precio: ya no es un dato decorativo', () => {
+    const bajo = conZocalo({ alturaZocalo: 5, exteriorRevestido: true })
+    const alto = conZocalo({ alturaZocalo: 60, exteriorRevestido: true })
+    expect(cotizarMueble(alto, LISTA_CUADERNO).efectivo).toBeGreaterThan(
+      cotizarMueble(bajo, LISTA_CUADERNO).efectivo,
+    )
+  })
+
+  test('el item de precio del zocalo ya no existe: no se compra, se corta', () => {
+    expect(LISTA_CUADERNO.items.zocalo).toBeUndefined()
+    expect(Object.keys(LISTA_CUADERNO.items)).toHaveLength(12)
   })
 })
 

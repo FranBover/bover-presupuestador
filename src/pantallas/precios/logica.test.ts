@@ -77,7 +77,7 @@ describe('antiguedad de un precio', () => {
   })
 })
 
-describe('categorias de los trece items', () => {
+describe('categorias de los doce items', () => {
   test('cada item cae en la categoria que le corresponde', () => {
     const esperado: Record<string, string> = {
       placa_blanca: 'placas',
@@ -90,11 +90,10 @@ describe('categorias de los trece items', () => {
       corredera_suave: 'herrajes',
       manija: 'herrajes',
       perfil_aluminio: 'herrajes',
-      zocalo: 'otros',
       tapacantos: 'otros',
       kit: 'otros',
     }
-    expect(Object.keys(items).length).toBe(13)
+    expect(Object.keys(items).length).toBe(12)
     for (const [codigo, categoria] of Object.entries(esperado)) {
       expect(items[codigo].categoria).toBe(categoria)
     }
@@ -103,11 +102,11 @@ describe('categorias de los trece items', () => {
   test('agrupa en tres grupos, en orden, sin perder ni repetir items', () => {
     const grupos = agruparPorCategoria(items)
     expect(grupos.map((g) => g.clave)).toStrictEqual(['placas', 'herrajes', 'otros'])
-    expect(grupos.map((g) => g.items.length)).toStrictEqual([4, 6, 3])
+    expect(grupos.map((g) => g.items.length)).toStrictEqual([4, 6, 2])
 
     const codigos = grupos.flatMap((g) => g.items.map((i) => i.codigo))
-    expect(codigos.length).toBe(13)
-    expect(new Set(codigos).size).toBe(13)
+    expect(codigos.length).toBe(12)
+    expect(new Set(codigos).size).toBe(12)
   })
 
   test('un grupo vacio no aparece', () => {
@@ -176,7 +175,7 @@ describe('cambios entre dos versiones', () => {
         i.precio === 0 ? i : { ...i, precio: Math.round(i.precio * 1.15) },
       ]),
     )
-    // 13 items, 2 en cero (zocalo y tapacantos).
+    // 12 items, 1 en cero: el tapacantos. El zocalo se retiro en M1.
     expect(contarCambios(antes, despues)).toBe(11)
   })
 })
@@ -185,7 +184,7 @@ describe('resumen del ajuste general', () => {
   test('dice cuantos se ajustan y cuantos quedan en cero', () => {
     const r = resumirAjuste(items, 15)
     expect(r.seAjustan).toBe(11)
-    expect(r.enCero).toBe(2)
+    expect(r.enCero).toBe(1)
   })
 
   test('el ejemplo sale del item mas caro, que es donde mas se nota un error', () => {

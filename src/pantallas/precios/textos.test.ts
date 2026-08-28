@@ -134,7 +134,7 @@ describe('confirmación del ajuste', () => {
     expect(m.pregunta).toBe('¿Ajustar 11 precios +10 %?')
     expect(m.detalle).toStrictEqual([
       'Placa MDF revestida gama B 18mm: de $138.300 a $152.130.',
-      '2 ítems sin precio cargado quedan como están, en cero.',
+      '1 ítem sin precio cargado queda como está, en cero.',
       'Se crea una versión nueva de la lista.',
     ])
     expect(m.confirmar).toBe('Sí, ajustar')
