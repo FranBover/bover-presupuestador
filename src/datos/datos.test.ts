@@ -570,9 +570,9 @@ function muebleGuardado(
     arquetipo: 'bajo_mesada',
     alto: 74,
     profundidad: 56,
-    anchoEspacio: 200,
     tramos: [
       {
+        anchoEspacio: 200,
         cuerpos: [
           { ...cuerpoVacio('a', 'puertas', 120), puertas: 2, estantes: 1 },
           { ...cuerpoVacio('b', 'cajones', 60), cajones: 4 },

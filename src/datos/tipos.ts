@@ -22,19 +22,41 @@ export interface Cliente {
 
 export type Arquetipo = 'placard' | 'bajo_mesada' | 'alacena' | 'comoda' | 'cajonera' | 'estanteria'
 
+/**
+ * El tramo como lo guarda la aplicacion: el del motor mas el ancho de la pared.
+ *
+ * `anchoEspacio` estaba en el mueble (ESPECIFICACION 4.2) y estaba mal. Un
+ * mueble en esquina tiene DOS paredes con dos anchos distintos, y la pantalla 4
+ * muestra cuanto se ocupo del ancho disponible y cuanto falta, que es una
+ * cuenta por tramo. Con un ancho por mueble, ese contador no se puede escribir
+ * para la cocina en L, que es el caso mas comun del cuaderno.
+ *
+ * Vive aca y no en el `Tramo` del motor porque el motor no lo usa para nada:
+ * calcula el ancho OCUPADO —`anchoOcupado`— y el de la pared es un dato de la
+ * aplicacion. Meterselo al motor seria empezar a mezclar la aplicacion adentro,
+ * que es justo lo que DECISIONES-TECNICAS 5 evita con el puente entre `Mueble`
+ * y `MuebleGuardado`. Un `TramoGuardado` es un `Tramo` valido, asi que la
+ * conversion sigue pasando los tramos tal cual, sin traducir nada.
+ *
+ * Entro sin migracion, igual que `totalEfectivo`: es un campo sin indexar, y
+ * `stores()` de Dexie declara indices, no la forma de los objetos.
+ */
+export interface TramoGuardado extends Tramo {
+  /** Ancho de la pared disponible para este tramo, no el ocupado. */
+  anchoEspacio: number
+}
+
 // El mueble como lo guarda la aplicacion. No es el Mueble del motor: este tiene
-// id, arquetipo, anchoEspacio y los acabados por codigo, y el del motor tiene
-// exteriorRevestido. La unificacion de esos dos modelos esta abierta y es de la
-// tarea 2.2; ver DECISIONES-TECNICAS 5.
+// id, arquetipo, los anchos de pared y los acabados por codigo, y el del motor
+// tiene exteriorRevestido. La unificacion de esos dos modelos esta abierta y es
+// de la tarea 2.2; ver DECISIONES-TECNICAS 5.
 export interface MuebleGuardado {
   id: string
   nombre: string
   arquetipo: Arquetipo
   alto: number
   profundidad: number
-  /** Ancho de la pared disponible, no el ocupado. */
-  anchoEspacio: number
-  tramos: Tramo[]
+  tramos: TramoGuardado[]
   acabadoInterior: string
   acabadoExterior: string
   cierreSuavePuertas: boolean

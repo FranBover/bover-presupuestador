@@ -369,7 +369,8 @@ unificaron en un tipo: se separaron en dos, con un puente explícito en el medio
 | | |
 |---|---|
 | `Mueble` de `src/motor/dominio.ts` | lo que el motor sabe calcular. `exteriorRevestido: boolean` |
-| `MuebleGuardado` de `src/datos/tipos.ts` | lo que se guarda y se imprime. `id`, `arquetipo`, `anchoEspacio`, `acabadoInterior`, `acabadoExterior`, `llevaZocalo` |
+| `MuebleGuardado` de `src/datos/tipos.ts` | lo que se guarda y se imprime. `id`, `arquetipo`, `acabadoInterior`, `acabadoExterior`, `llevaZocalo` |
+| `TramoGuardado` de `src/datos/tipos.ts` | el `Tramo` del motor más `anchoEspacio`, el ancho de la pared |
 | `src/datos/conversion.ts` | el puente. Funciones puras que reciben el catálogo de acabados como parámetro |
 
 **Por qué separados y no unificados.** Un tipo único obligaba a una de dos cosas:
@@ -379,6 +380,19 @@ se queda con el booleano, y entonces el acabado no se puede ni mostrar ni
 imprimir. Las dos son peores que un puente de cuarenta líneas.
 
 El puente resuelve el exterior con `exteriorRevestido = !acabado.esBlanco`.
+
+**El tramo se separó igual, y en la tarea 3.3.** `anchoEspacio` estaba en el
+mueble y se mudó al tramo, porque un mueble en esquina tiene dos paredes con dos
+anchos distintos y el contador de la pantalla 4 es una cuenta por tramo. Al
+mudarlo había dos lugares donde ponerlo, y se eligió el de la aplicación: el
+motor **no lee el ancho de la pared**, calcula el ocupado con `anchoOcupado` y
+nada más. Un campo que el motor no usa, adentro del motor, es la primera grieta
+por donde se cuela la aplicación. `TramoGuardado extends Tramo`, así que la
+conversión sigue pasando los tramos tal cual y ni se entera.
+
+De paso: ponerlo en el `Tramo` del motor obligaba a tocar los dieciséis literales
+de tramo de `motor.test.ts` para agregarles un campo que ninguno de esos tests
+mira. Eso no es el argumento, pero es una señal de que el campo no pertenece ahí.
 
 **El acabado interior no llega al cálculo, y hay que saberlo.** El motor elige el
 material con `visible && exteriorRevestido`, así que todo lo oculto se cobra como

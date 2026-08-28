@@ -61,9 +61,9 @@ async function unMueble(): Promise<MuebleGuardado> {
     arquetipo: 'bajo_mesada',
     alto: 74,
     profundidad: 56,
-    anchoEspacio: 200,
     tramos: [
       {
+        anchoEspacio: 200,
         cuerpos: [{ ...cuerpoPorDefecto('c1', 'puertas', 120) }],
         uniones: [],
         extremoIzq: 'visible',

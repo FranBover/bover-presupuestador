@@ -96,7 +96,6 @@ interface Mueble {
   arquetipo: 'placard' | 'bajo_mesada' | 'alacena' | 'comoda' | 'cajonera' | 'estanteria'
   alto: number                // cm
   profundidad: number         // cm
-  anchoEspacio: number        // ancho de la pared disponible
   tramos: Tramo[]
   // terminaciones
   acabadoInterior: string     // código de acabado
@@ -111,6 +110,7 @@ interface Mueble {
 }
 
 interface Tramo {
+  anchoEspacio: number        // ancho de la pared disponible para ESTE tramo
   cuerpos: Cuerpo[]
   uniones: ('doble' | 'compartida')[]   // largo = cuerpos.length - 1
   extremoIzq: 'visible' | 'oculto' | 'sin_lateral'
@@ -141,6 +141,19 @@ interface Pieza {
   vetaVertical: boolean
 }
 ```
+
+**`anchoEspacio` es del tramo y no del mueble.** Estaba en `Mueble` y estaba
+mal: un mueble en esquina tiene dos paredes, con dos anchos distintos, y la
+pantalla 4 muestra cuánto se ocupó del ancho disponible y cuánto falta, que es
+una cuenta por tramo. Con un solo ancho por mueble, el contador de la pantalla 4
+no se puede escribir para la cocina en L, que es el caso más común del cuaderno.
+Se corrigió en la tarea 3.3.
+
+En el código el campo vive en `TramoGuardado` (`src/datos/tipos.ts`) y no en el
+`Tramo` del motor: el motor nunca lee el ancho de la pared —calcula el ocupado y
+nada más— y meterle un dato que no usa sería empezar a mezclar la aplicación
+adentro del motor. Es el mismo puente que separa `Mueble` de `MuebleGuardado`,
+descripto en `DECISIONES-TECNICAS.md` §5.
 
 ### 4.3 Sistema de coordenadas
 
@@ -337,9 +350,46 @@ Seis arquetipos como tarjetas. Al elegir uno quedan puestos alto y profundidad p
 | Cajonera | 74 | 56 | |
 | Estantería | — | — | sin preset |
 
-Después el ancho del espacio, que es el ancho de la pared y no necesariamente el del mueble.
+Después el ancho del espacio, que es el ancho de la pared y no necesariamente el
+del mueble. **Se guarda en el tramo, no en el mueble** (§4.2): un mueble en
+esquina tiene dos paredes y dos anchos, y el contador de la pantalla 4 es una
+cuenta por tramo.
 
-Ubicación: entre paredes, contra una pared, suelto, o en esquina. Define los extremos por defecto. Si elige esquina, pide los dos brazos desde el vértice y crea el cuerpo esquinero automáticamente.
+Ubicación: entre paredes, contra una pared, suelto, o en esquina. Define los
+extremos por defecto del tramo:
+
+| Ubicación | Extremo izquierdo | Extremo derecho |
+|---|---|---|
+| Entre paredes | oculto | oculto |
+| Contra una pared | según de qué lado esté la pared | el otro, visible |
+| Suelto | visible | visible |
+| En esquina | oculto, que es el vértice | visible, en los dos tramos |
+
+`sin_lateral` no es el valor por defecto de ninguna ubicación. Es una decisión de
+Fernando para ahorrarse un panel resolviendo con el fondo, y se elige tocando el
+extremo en la pantalla 4. La ubicación dice si el extremo **se ve**, no si
+existe.
+
+Si elige esquina, pide los dos brazos desde el vértice y crea el cuerpo esquinero
+automáticamente. Se crean **dos tramos**, y el cuerpo esquinero vive en el
+primero ocupando la profundidad a lo largo de él:
+
+```
+tramo 1 · anchoEspacio = brazoA
+          empieza con el cuerpo esquinero, que ocupa profundidad
+          quedan brazoA − profundidad para el resto
+
+tramo 2 · anchoEspacio = brazoB − profundidad
+          arranca vacío
+```
+
+Los brazos se miden desde el vértice y se solapan en la esquina, así que el
+frente útil real es `brazoA + brazoB − profundidad` (§5.2). Con los números del
+mueble en L de QTH —brazoA 128, brazoB 84, profundidad 56— los dos tramos quedan
+en 128 y 28, y el frente útil en 156.
+
+Si algún brazo es menor o igual a la profundidad, el cuerpo esquinero no entra y
+la pantalla lo dice con los dos números.
 
 ### 6.4 Cuerpos
 
