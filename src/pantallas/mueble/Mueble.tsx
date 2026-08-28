@@ -1,17 +1,30 @@
-import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useLoaderData, useNavigate } from 'react-router-dom'
 import { createStore, useStore } from 'zustand'
 import { Campo } from '../../componentes/Campo'
 import { Marco } from '../../componentes/Marco'
 import { SelloConfianza } from '../../componentes/SelloConfianza'
+import { db, nuevoId } from '../../datos/db.ts'
+import { guardarPresupuesto } from '../../datos/repositorios.ts'
 import type { Arquetipo } from '../../datos/tipos.ts'
+import {
+  cicloDelNavegador,
+  iniciarAutoguardado,
+  type Autoguardado,
+} from '../../estado/autoguardado.ts'
+import { rutas } from '../../rutas/rutas'
+import type { DatosDeMueble } from './cargador.ts'
 import {
   aplicarPreset,
   ARQUETIPOS,
   esquinaDelFormulario,
   extremosDe,
   formularioDe,
+  hayArquetipo,
   laEsquinaEntra,
+  mismosCampos,
+  muebleDelFormulario,
+  muebleVacio,
   presetDe,
   type FormularioMueble,
   type LadoPared,
@@ -38,35 +51,123 @@ import {
   UBICACIONES,
 } from './textos.ts'
 
+/** Lo escrito, mas que mueble del presupuesto es. */
+interface EstadoDeLaPantalla extends FormularioMueble {
+  muebleId: string | null
+}
+
 /**
  * Pantalla 3 · Mueble.
  *
  * Define QUE mueble se esta cargando: arquetipo, medidas, espacio y ubicacion.
  * Es corta salvo por el caso de esquina.
  *
- * El mueble se crea apenas se elige una tarjeta, y de ahi en mas el mismo
- * autoguardado que ya corre en la pantalla 2.
+ * La misma pantalla con y sin `:idMueble`: sin id crea, con id edita. El mueble
+ * se da de alta apenas se elige una tarjeta, y de ahi en mas escribe solo, con
+ * el mismo autoguardado que ya corre en la pantalla 2.
  */
 export function Mueble() {
-  const { idPresupuesto } = useParams()
+  const { presupuesto, mueble, terminaciones } = useLoaderData() as DatosDeMueble
+  const navegar = useNavigate()
 
-  // Un store propio de la pantalla, igual que en la pantalla 2: iniciarAutoguardado
-  // pide getState y subscribe, que el estado de React no da.
-  const [store] = useState(() => createStore<FormularioMueble>(() => formularioDe(null)))
+  // Un store propio de la pantalla, igual que en la pantalla 2:
+  // iniciarAutoguardado pide getState y subscribe, que el estado de React no da.
+  const [store] = useState(() =>
+    createStore<EstadoDeLaPantalla>(() => ({
+      ...formularioDe(mueble),
+      muebleId: mueble?.id ?? null,
+    })),
+  )
   const estado = useStore(store)
 
+  // El presupuesto se guarda entero en cada cambio, asi que hay que conservar la
+  // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
+  const referenciaPresupuesto = useRef(presupuesto)
+  const referenciaAuto = useRef<Autoguardado | null>(null)
+
+  useEffect(() => {
+    async function persistir(actual: EstadoDeLaPantalla) {
+      // Sin arquetipo no hay mueble que crear. Un presupuesto sin muebles es
+      // trabajo empezado, no un error.
+      if (!hayArquetipo(actual)) return
+
+      const anterior = referenciaPresupuesto.current
+      const existente = actual.muebleId
+        ? anterior.muebles.find((m) => m.id === actual.muebleId)
+        : undefined
+
+      // muebleDelFormulario no reconstruye los tramos: respeta los cuerpos que
+      // la pantalla 4 haya cargado y solo toca lo que es de esta pantalla.
+      const base = existente ?? muebleVacio(nuevoId(), actual.arquetipo, terminaciones)
+      const guardado = muebleDelFormulario(base, actual, nuevoId)
+
+      const muebles = existente
+        ? anterior.muebles.map((m) => (m.id === guardado.id ? guardado : m))
+        : [...anterior.muebles, guardado]
+
+      const { presupuesto: escrito } = await guardarPresupuesto(db, { ...anterior, muebles })
+      referenciaPresupuesto.current = escrito
+      // No dispara otro guardado: `interesa` solo mira los campos escritos.
+      if (!actual.muebleId) store.setState({ muebleId: guardado.id })
+    }
+
+    const auto = iniciarAutoguardado<EstadoDeLaPantalla>({
+      store,
+      guardar: persistir,
+      interesa: (ahora, antes) => !mismosCampos(ahora, antes),
+      // El volcado del ciclo de vida. En iOS no es opcional: si entra una
+      // llamada mientras escribe una medida, Safari suspende la app y el
+      // debounce pendiente se muere con ella.
+      ciclo: cicloDelNavegador,
+    })
+    referenciaAuto.current = auto
+
+    return () => {
+      // Salir de la pantalla tambien vuelca: el gesto de volver de iOS no pasa
+      // por el boton y no puede perder la ultima medida.
+      void auto.volcar().then(() => auto.detener())
+    }
+  }, [store, terminaciones])
+
   function escribir(campo: keyof FormularioMueble, valor: string) {
-    store.setState({ [campo]: valor } as Partial<FormularioMueble>)
+    store.setState({ [campo]: valor } as Partial<EstadoDeLaPantalla>)
   }
 
-  function elegirArquetipo(arquetipo: Arquetipo) {
+  /**
+   * Elegir una tarjeta crea el mueble y pone el id en la URL.
+   *
+   * El volcado y la navegacion van ACA y no adentro del autoguardado a
+   * proposito. Tocar una tarjeta es el unico momento de la pantalla en el que
+   * no hay un teclado abierto ni un campo a medio escribir: cambiar la ruta
+   * remonta la pantalla, y hacerlo 400 ms despues, mientras Fernando tipea el
+   * alto, le cerraria el teclado y se comeria las teclas que todavia no se
+   * guardaron.
+   *
+   * Con el id en la URL, volver a la app suspendida en esta pantalla vuelve al
+   * mueble que estaba cargando y no a uno nuevo.
+   */
+  async function elegirArquetipo(arquetipo: Arquetipo) {
+    const eraNuevo = store.getState().muebleId === null
     store.setState(aplicarPreset(store.getState(), arquetipo))
+    await referenciaAuto.current?.volcar()
+
+    const id = store.getState().muebleId
+    if (eraNuevo && id) {
+      void navegar(rutas.mueble(presupuesto.id, id), { replace: true })
+    }
   }
 
   function elegirUbicacion(ubicacion: Ubicacion) {
     // Cambiar de ubicacion olvida el lado: el de la alacena anterior no dice
     // nada de esta.
     store.setState({ ubicacion, ladoPared: null })
+  }
+
+  async function continuar() {
+    // Lo pendiente se escribe antes de irse.
+    await referenciaAuto.current?.volcar()
+    const id = store.getState().muebleId
+    if (id) void navegar(rutas.cuerpos(presupuesto.id, id))
   }
 
   const preset = estado.arquetipo ? presetDe(estado.arquetipo) : null
@@ -84,6 +185,7 @@ export function Mueble() {
         <>
           <button
             type="button"
+            onClick={() => void continuar()}
             disabled={!estado.arquetipo}
             className="tocable w-full rounded-xl bg-verde text-base font-semibold text-white
                        disabled:opacity-40"
@@ -109,7 +211,7 @@ export function Mueble() {
                 nombre={p.nombre}
                 medidas={medidasDelPreset(p.alto, p.profundidad)}
                 elegido={estado.arquetipo === p.arquetipo}
-                alElegir={elegirArquetipo}
+                alElegir={(a) => void elegirArquetipo(a)}
               />
             ))}
           </div>
@@ -282,8 +384,6 @@ export function Mueble() {
           </>
         )}
       </div>
-
-      <p className="mt-6 text-xs text-tinta-3">presupuesto: {idPresupuesto}</p>
     </Marco>
   )
 }

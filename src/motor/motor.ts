@@ -620,6 +620,7 @@ export {
   PLACA_ANCHO,
   PLACA_ALTO,
   KERF,
+  MULTIPLICADOR_MANO_OBRA,
   medidasCorte,
   areaCorte,
   cuerpoVacio,

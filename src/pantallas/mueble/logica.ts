@@ -1,5 +1,11 @@
-import { cuerpoPorDefecto, type Confianza, type Extremo } from '../../motor/motor.ts'
-import type { Arquetipo, MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import {
+  cuerpoPorDefecto,
+  MULTIPLICADOR_MANO_OBRA,
+  type Confianza,
+  type Extremo,
+  type Union,
+} from '../../motor/motor.ts'
+import type { Acabado, Arquetipo, MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
 
 // La logica pura de la pantalla 3. Nada de React y nada de base: recibe datos y
 // devuelve datos, igual que cliente/logica.ts.
@@ -395,4 +401,207 @@ export function esquinaDelFormulario(form: FormularioMueble): Esquina | null {
   const profundidad = interpretarMedida(form.profundidad)
   if (brazoA === null || brazoB === null || !profundidad) return null
   return { brazoA, brazoB, profundidad }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// De formulario a mueble guardado
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Lo que Fernando escribe. `muebleId` no es uno de estos campos. */
+export const CAMPOS_DEL_FORMULARIO: readonly (keyof FormularioMueble)[] = [
+  'arquetipo',
+  'nombre',
+  'alto',
+  'profundidad',
+  'anchoEspacio',
+  'ubicacion',
+  'ladoPared',
+  'brazoA',
+  'brazoB',
+  'esquinaConfirmada',
+]
+
+/**
+ * Si los dos estados tienen lo mismo escrito.
+ *
+ * Es lo que el autoguardado usa como `interesa`. Sin esto se guardaria en
+ * bucle: al crear el mueble la pantalla escribe el `muebleId` en su propio
+ * estado, eso cuenta como cambio, y ese cambio agenda otro guardado.
+ */
+export function mismosCampos(a: FormularioMueble, b: FormularioMueble): boolean {
+  return CAMPOS_DEL_FORMULARIO.every((campo) => a[campo] === b[campo])
+}
+
+/**
+ * Sin arquetipo no hay mueble que crear. Es la unica pregunta obligatoria.
+ *
+ * Devuelve un predicado de tipo y no un booleano para que quien lo pregunte se
+ * quede con el arquetipo ya estrechado, sin un `!` mas abajo.
+ */
+export function hayArquetipo<T extends FormularioMueble>(
+  form: T,
+): form is T & { arquetipo: Arquetipo } {
+  return form.arquetipo !== null
+}
+
+/** Lo que no se decide en esta pantalla, sino en la 6. */
+export type Terminaciones = Pick<
+  MuebleGuardado,
+  | 'acabadoInterior'
+  | 'acabadoExterior'
+  | 'cierreSuavePuertas'
+  | 'cierreSuaveCajones'
+  | 'llevaManijas'
+  | 'tipoManija'
+  | 'llevaZocalo'
+  | 'alturaZocalo'
+  | 'multiplicadorManoObra'
+>
+
+/**
+ * Con que terminaciones arranca un mueble nuevo.
+ *
+ * ESPECIFICACION 6.6: si el presupuesto ya tiene otro mueble, se arranca con
+ * las de ese. Nadie hace una cocina con el bajo mesada en roble y la alacena en
+ * nogal. Se aplica al crearlo y no al llegar a la pantalla 6, que es lo mismo
+ * visto antes y ademas hace que el total en vivo de la pantalla 4 salga desde
+ * el primer toque con el acabado que va.
+ *
+ * Sin ningun mueble anterior van los dos acabados en blanco. Es lo que se ve en
+ * el cuaderno —el mueble de QTH esta anotado "blanco"— pero conviene saber que
+ * mientras Fernando no toque la pantalla 6, el mueble se cotiza como blanco: si
+ * era revestido, ese total sale por debajo.
+ */
+export function terminacionesPorDefecto(
+  muebles: MuebleGuardado[],
+  acabados: Acabado[],
+): Terminaciones {
+  const anterior = muebles[muebles.length - 1]
+  if (anterior) {
+    return {
+      acabadoInterior: anterior.acabadoInterior,
+      acabadoExterior: anterior.acabadoExterior,
+      cierreSuavePuertas: anterior.cierreSuavePuertas,
+      cierreSuaveCajones: anterior.cierreSuaveCajones,
+      llevaManijas: anterior.llevaManijas,
+      tipoManija: anterior.tipoManija,
+      llevaZocalo: anterior.llevaZocalo,
+      alturaZocalo: anterior.alturaZocalo,
+      multiplicadorManoObra: anterior.multiplicadorManoObra,
+    }
+  }
+  const blanco = acabados.find((a) => a.esBlanco) ?? acabados[0]
+  return {
+    acabadoInterior: blanco?.id ?? '',
+    acabadoExterior: blanco?.id ?? '',
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    // Los dos presupuestos que tenemos llevan manijas, y el de QTH las cobra:
+    // seis manijas, 30.000. Es una suposicion, pero la contraria cotiza de
+    // menos un mueble que casi seguro las lleva.
+    llevaManijas: true,
+    llevaZocalo: false,
+    multiplicadorManoObra: MULTIPLICADOR_MANO_OBRA,
+  }
+}
+
+/** El mueble recien creado, antes de que el formulario le ponga las medidas. */
+export function muebleVacio(
+  id: string,
+  arquetipo: Arquetipo,
+  terminaciones: Terminaciones,
+): MuebleGuardado {
+  const preset = presetDe(arquetipo)
+  return {
+    id,
+    nombre: preset.nombre,
+    arquetipo,
+    alto: preset.alto ?? 0,
+    profundidad: preset.profundidad ?? 0,
+    tramos: [],
+    ...terminaciones,
+  }
+}
+
+const TRAMO_VACIO: TramoGuardado = {
+  anchoEspacio: 0,
+  cuerpos: [],
+  uniones: [],
+  extremoIzq: 'visible',
+  extremoDer: 'visible',
+}
+
+/**
+ * El mueble que resulta de aplicarle el formulario al que ya estaba.
+ *
+ * NO reconstruye los tramos desde cero, y esa es la regla importante: esta
+ * pantalla es duena del alto, la profundidad, el ancho de pared y los extremos;
+ * los cuerpos y las uniones son de la pantalla 4. Volver a la pantalla 3 a
+ * corregir una medida no puede borrar los cuerpos que ya cargo.
+ *
+ * `nuevoIdCuerpo` entra por parametro para que esto siga siendo puro: el unico
+ * cuerpo que esta pantalla crea es el esquinero, y solo la primera vez.
+ */
+export function muebleDelFormulario(
+  base: MuebleGuardado,
+  form: FormularioMueble,
+  nuevoIdCuerpo: () => string,
+): MuebleGuardado {
+  if (!form.arquetipo) return base
+
+  const preset = presetDe(form.arquetipo)
+  const alto = interpretarMedida(form.alto) ?? 0
+  const profundidad = interpretarMedida(form.profundidad) ?? 0
+  const extremos = extremosDe(form.ubicacion, form.ladoPared)
+  const conExtremos = (t: TramoGuardado): TramoGuardado => ({
+    ...t,
+    extremoIzq: extremos.izq,
+    extremoDer: extremos.der,
+  })
+
+  const esquina =
+    form.ubicacion === 'esquina' && form.esquinaConfirmada ? esquinaDelFormulario(form) : null
+
+  let tramos: TramoGuardado[]
+
+  if (esquina && laEsquinaEntra(esquina)) {
+    const anchos = anchosDeEsquina(esquina)
+    const primero = base.tramos[0] ?? TRAMO_VACIO
+    const yaEsta = primero.cuerpos.some((c) => c.tipo === 'esquinero')
+
+    // El ancho del esquinero sigue a la profundidad del mueble: es lo que ocupa
+    // de verdad, y cargarlo con otra cosa levanta el aviso
+    // ancho_de_esquinero_ignorado, que estaria diciendo la verdad.
+    const cuerpos = yaEsta
+      ? primero.cuerpos.map((c) => (c.tipo === 'esquinero' ? { ...c, ancho: profundidad } : c))
+      : [cuerpoPorDefecto(nuevoIdCuerpo(), 'esquinero', profundidad), ...primero.cuerpos]
+
+    // Si ya habia cuerpos cargados, el esquinero entra adelante y hace falta una
+    // union mas. Doble, que es el valor por defecto: dos cajas independientes.
+    const uniones: Union[] =
+      yaEsta || primero.cuerpos.length === 0 ? primero.uniones : ['doble', ...primero.uniones]
+
+    const segundo = base.tramos[1] ?? TRAMO_VACIO
+    tramos = [
+      { ...primero, anchoEspacio: anchos.tramo1, cuerpos, uniones },
+      { ...segundo, anchoEspacio: anchos.tramo2 },
+      ...base.tramos.slice(2),
+    ].map(conExtremos)
+  } else {
+    const primero = base.tramos[0] ?? TRAMO_VACIO
+    tramos = [
+      { ...primero, anchoEspacio: interpretarMedida(form.anchoEspacio) ?? 0 },
+      ...base.tramos.slice(1),
+    ].map(conExtremos)
+  }
+
+  return {
+    ...base,
+    arquetipo: form.arquetipo,
+    // Sin nombre queda el del arquetipo: el titulo del PDF no puede salir vacio.
+    nombre: form.nombre.trim() || preset.nombre,
+    alto,
+    profundidad,
+    tramos,
+  }
 }

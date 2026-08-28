@@ -5,6 +5,7 @@ import { cargarInicio } from '../pantallas/inicio/cargador'
 import { Cliente } from '../pantallas/cliente/Cliente'
 import { cargarCliente } from '../pantallas/cliente/cargador'
 import { Mueble } from '../pantallas/mueble/Mueble'
+import { cargarMueble } from '../pantallas/mueble/cargador'
 import { Cuerpos } from '../pantallas/Cuerpos'
 import { Terminaciones } from '../pantallas/Terminaciones'
 import { Resumen } from '../pantallas/Resumen'
@@ -37,8 +38,20 @@ const router = createBrowserRouter([
       // La misma pantalla con y sin id: sin id esta creando el mueble, con id
       // lo esta editando. Un presupuesto sin muebles no tiene ningun id que
       // poner en la URL y es justo el caso al que hay que poder llegar.
-      { path: patrones.muebleNuevo, element: <Mueble /> },
-      { path: patrones.mueble, element: <Mueble /> },
+      {
+        path: patrones.muebleNuevo,
+        element: <Mueble />,
+        loader: cargarMueble,
+        HydrateFallback: CargandoMueble,
+        errorElement: <FalloDeMueble />,
+      },
+      {
+        path: patrones.mueble,
+        element: <Mueble />,
+        loader: cargarMueble,
+        HydrateFallback: CargandoMueble,
+        errorElement: <FalloDeMueble />,
+      },
       { path: patrones.cuerpos, element: <Cuerpos /> },
       { path: patrones.terminaciones, element: <Terminaciones /> },
       { path: patrones.resumen, element: <Resumen /> },
@@ -87,6 +100,24 @@ function FalloDeCliente() {
     <Marco titulo="Cliente">
       <p className="mt-4 text-sm text-alerta">
         No se pudo abrir el presupuesto. Volvé a la lista y entrá de nuevo.
+      </p>
+    </Marco>
+  )
+}
+
+function CargandoMueble() {
+  return (
+    <Marco titulo="Mueble">
+      <p className="mt-4 text-sm text-tinta-2">Cargando…</p>
+    </Marco>
+  )
+}
+
+function FalloDeMueble() {
+  return (
+    <Marco titulo="Mueble">
+      <p className="mt-4 text-sm text-alerta">
+        No se pudo abrir el mueble. Volvé a la lista y entrá de nuevo.
       </p>
     </Marco>
   )
