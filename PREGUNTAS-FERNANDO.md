@@ -68,6 +68,10 @@ Es solo cómo se muestra: lo que se guarda son los dígitos pelados, así que co
 
 **El estante de un cuerpo esquinero, ¿lo cortás rectangular o en L siguiendo el rincón?** Para contar placas da casi igual, porque sale del rectángulo que lo contiene, pero cambia el dibujo.
 
+**¿Cuál es el módulo más angosto que hacés?** Cuando en la pared ya no queda lugar, la app propone una sección de 20 cm y ese número no sale de ningún lado: lo elegimos nosotros. Geométricamente entra cualquier cosa por encima de 3,6 cm, pero un módulo de 5 cm no es un módulo. Con tu número, la sugerencia deja de ser inventada.
+
+**¿"Sección" se entiende?** En la pantalla donde vas armando la pared, a cada pedazo del mueble la app le dice *sección*. Vos decís *módulo*, pero le decís módulo también al mueble entero, así que usarlo para una sola parte se prestaba a confusión. Si preferís otra palabra, se cambia en un lugar.
+
 ---
 
 ## Y esto no es una pregunta

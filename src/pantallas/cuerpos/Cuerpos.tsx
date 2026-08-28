@@ -170,7 +170,11 @@ export function Cuerpos() {
           <TotalEnVivo intento={intento} />
 
           {/* La fila que rota. Un boton por pared: con la cocina en L hay dos
-              barras y un solo "agregar" no podria decir a cual de las dos va. */}
+              barras y un solo "agregar" no podria decir a cual de las dos va.
+              Por eso con dos paredes Continuar baja a su propia fila: tres
+              botones en una sola dejan 114 px cada uno en un telefono de 390, y
+              "Agregar en la pared 1" no entra. La barra crece 52 px, pero para
+              un mueble dado no cambia mas de alto, que es lo que la 2.4 pedia. */}
           <div className="mt-2 flex gap-2">
             {tramos.map((_, i) => (
               <button
@@ -183,14 +187,27 @@ export function Cuerpos() {
                 {tramos.length === 1 ? AGREGAR : agregarEnLaPared(i)}
               </button>
             ))}
+            {tramos.length === 1 && (
+              <button
+                type="button"
+                onClick={() => void continuar()}
+                className="tocable flex-1 rounded-xl bg-verde px-2 text-base font-semibold text-white"
+              >
+                {CONTINUAR}
+              </button>
+            )}
+          </div>
+
+          {tramos.length !== 1 && (
             <button
               type="button"
               onClick={() => void continuar()}
-              className="tocable flex-1 rounded-xl bg-verde px-2 text-base font-semibold text-white"
+              className="tocable mt-2 w-full rounded-xl bg-verde px-2 text-base font-semibold
+                         text-white"
             >
               {CONTINUAR}
             </button>
-          </div>
+          )}
         </>
       }
     >

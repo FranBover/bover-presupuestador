@@ -10,10 +10,12 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
-Estado hoy, en la tarea 3.2: **§1 a §13 y §15 resueltos**. Quedan abiertos
+Estado hoy, en la tarea 3.4: **§1 a §13 y §15 resueltos**. Quedan abiertos
 **§14**, que es la causa de fondo de §15 y **tiene que cerrarse antes de la
 calibración del hito 6**, **§16** (el zócalo no se cobra, que también tiene que
-estar antes del hito 6) y **§17** (la dirección vive en el cliente). Los huecos de documentos del final se van cerrando a medida
+estar antes del hito 6), **§17** (la dirección vive en el cliente) y **§18** (una
+pieza que no entra en la placa se descarta en silencio y el mueble sale más
+barato, que también va antes del hito 6). Los huecos de documentos del final se van cerrando a medida
 que aparecen. `npm test` da 315 en verde.
 
 ---
@@ -325,6 +327,49 @@ adivinar, y es exactamente lo que se ve a la primera visita real: si Fernando
 carga dos trabajos del mismo cliente en la misma tarde, se nota en el acto. La
 salida probable es una `direccion` opcional en `Presupuesto` que, cuando está,
 gana sobre la del cliente; la del cliente se queda como valor por defecto.
+
+### 18 · Una pieza que no entra en la placa se descarta en silencio, y el mueble sale **más barato**
+
+> **SIN RESOLVER.** Encontrado en la tarea 3.4, mirando la pantalla 4 en el
+> navegador. Anotado a propósito sin tocar: es el plan de corte, y el plan de
+> corte es lo que calibra el hito 6.
+
+`planificarCorte` intenta ubicar cada pieza; si ni siquiera rotada entra en una
+placa de 183 × 275, la manda a `sinUbicar` y sigue. **Nadie lee `sinUbicar`**: ni
+`consumoPlacas`, ni `cotizarMueble`, ni `validarMueble`. La pieza desaparece del
+presupuesto sin que nada lo diga.
+
+El efecto no es que falte un poco: es que **el precio baja cuando el mueble
+crece**. Medido con un cuerpo de puertas de 74 × 56, cambiando solo el ancho:
+
+| Ancho | Placas blancas | Área de las piezas | Efectivo |
+|---|---|---|---|
+| 72 | 1 | 24.970 cm² | 353.375 |
+| 200 | 1,5 | 55.690 cm² | 529.375 |
+| 500 | 1,5 | 127.690 cm² | **433.125** |
+| 99.999 | 0,5 | 24.007.450 cm² | **177.375** |
+
+Con 500 cm de ancho el área pide dos placas y media y se cobran una y media. Con
+99.999 se cobra media placa por 24 millones de cm². Un mueble absurdo sale más
+barato que uno de 72 cm.
+
+**El umbral real es 275 cm**, que es el lado largo de la placa: cualquier pieza
+más larga que eso ya no entra ni rotada. Un piso, un techo o un estante de un
+cuerpo de más de 275 cm de ancho cae ahí. No es un caso de laboratorio: es lo que
+pasa si Fernando escribe 300 en el ancho de una sección porque quiso poner el
+ancho de la pared, que es justo la confusión contra la que avisa la pantalla 3.
+
+La pieza tampoco *debería* descartarse: una tapa de 300 cm se hace en dos partes,
+que es una decisión de taller. Lo que no puede es desaparecer.
+
+**Lo mínimo, y es barato:** que `validarMueble` levante un problema cuando una
+pieza no entra en la placa. El motor ya tiene el dato —`sinUbicar` sale lleno— y
+solo falta que alguien lo lea. Con eso la interfaz puede avisar, que es todo lo
+que CLAUDE.md le pide al motor: informar, no bloquear.
+
+**Va antes del hito 6**, con §14 y §16: si el plan de corte pierde piezas, la
+calibración del consumo de placas contra el cuaderno se hace contra un número que
+no es.
 
 ---
 

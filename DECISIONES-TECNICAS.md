@@ -576,6 +576,29 @@ Ninguna dependencia nueva. Las dos piezas que se mudaron —`SelloConfianza` y
 empaquetador lo pone en el mismo lugar. El CSS creció **+0,34 KB**: sigue
 aplanado, porque la grilla de tarjetas reusa clases que ya existían.
 
+### Al cerrar la tarea 3.4
+
+```
+dist/assets/index-*.js    459,18 KB   (gzip 145,27 KB)
+dist/assets/index-*.css    19,63 KB   (gzip   4,60 KB)
+precache                   15 entradas, 495,17 KiB
+```
+
+**+9,48 KB** contra los 449,70 del cierre de la 3.3. Es la primera parte de la
+pantalla 4: el loader, la barra proporcional, el contador, agregar cuerpo, la
+hoja de un cuerpo y el total en vivo, con sus dos módulos puros.
+
+Menos que el salto de la 3.3 y con más pantalla adentro, por dos motivos. Uno:
+la aritmética del total no es código nuevo, es el motor que ya estaba en el
+bundle desde el hito 1 —esta pantalla lo llama, no lo trae—. Dos: tres piezas se
+mudaron a lugares compartidos en vez de duplicarse (`interpretarMedida`,
+`textoDeMedida` y `avisoDeFalla`), así que el bundle no las tiene dos veces.
+
+El CSS creció **+1,62 KB**, que es el mayor salto de CSS del hito y el único
+lugar donde esta pantalla es cara: la barra proporcional trae clases que no
+existían —el rayado de lo libre, la marca de la pared, los bloques— y ninguna se
+reusa de otra pantalla.
+
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
 
