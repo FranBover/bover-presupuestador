@@ -8,20 +8,29 @@ import type { Arquetipo } from '../../datos/tipos.ts'
 import {
   aplicarPreset,
   ARQUETIPOS,
+  esquinaDelFormulario,
   extremosDe,
   formularioDe,
+  laEsquinaEntra,
   presetDe,
   type FormularioMueble,
   type LadoPared,
   type Ubicacion,
 } from './logica.ts'
 import {
+  ANCHO_DESDE_LOS_BRAZOS,
   AYUDA_ANCHO_ESPACIO,
+  AYUDA_BRAZOS,
   AYUDA_NOMBRE,
+  avisoDeEsquina,
   CONTINUAR,
+  CREAR_ESQUINA,
+  ESQUINA_YA_CREADA,
+  ESQUINERO_CREADO,
   ETIQUETAS,
   explicacionDePreset,
   FALTA_EL_LADO,
+  resumenDeEsquina,
   resumenDeExtremos,
   selloDePreset,
   SIN_ARQUETIPO,
@@ -62,6 +71,11 @@ export function Mueble() {
 
   const preset = estado.arquetipo ? presetDe(estado.arquetipo) : null
   const extremos = extremosDe(estado.ubicacion, estado.ladoPared)
+
+  const enEsquina = estado.ubicacion === 'esquina'
+  const esquina = enEsquina ? esquinaDelFormulario(estado) : null
+  const avisoEsquina = avisoDeEsquina(esquina)
+  const esquinaLista = esquina !== null && laEsquinaEntra(esquina)
 
   return (
     <Marco
@@ -144,13 +158,17 @@ export function Mueble() {
               </div>
             </div>
 
-            <Campo
-              etiqueta={ETIQUETAS.anchoEspacio}
-              valor={estado.anchoEspacio}
-              alCambiar={(valor) => escribir('anchoEspacio', valor)}
-              inputMode="numeric"
-              ayuda={AYUDA_ANCHO_ESPACIO}
-            />
+            {enEsquina ? (
+              <p className="text-xs text-tinta-3">{ANCHO_DESDE_LOS_BRAZOS}</p>
+            ) : (
+              <Campo
+                etiqueta={ETIQUETAS.anchoEspacio}
+                valor={estado.anchoEspacio}
+                alCambiar={(valor) => escribir('anchoEspacio', valor)}
+                inputMode="numeric"
+                ayuda={AYUDA_ANCHO_ESPACIO}
+              />
+            )}
 
             {/* La ubicacion va ULTIMA, como los campos de empresa en la
                 pantalla 2: lo que aparece y desaparece —el lado de la pared,
@@ -194,6 +212,65 @@ export function Mueble() {
                     <p className="mt-1 text-xs text-tinta-3">{FALTA_EL_LADO}</p>
                   )}
                 </div>
+              )}
+
+              {/* Los dos brazos, desde el vertice. Van al final de todo: es lo
+                  que aparece y desaparece, y abajo no hay nada que empujar. */}
+              {enEsquina && (
+                <div className="mt-3">
+                  <div className="flex gap-3">
+                    <div className="flex-1">
+                      <Campo
+                        etiqueta={ETIQUETAS.brazoA}
+                        valor={estado.brazoA}
+                        alCambiar={(valor) => escribir('brazoA', valor)}
+                        inputMode="numeric"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <Campo
+                        etiqueta={ETIQUETAS.brazoB}
+                        valor={estado.brazoB}
+                        alCambiar={(valor) => escribir('brazoB', valor)}
+                        inputMode="numeric"
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-1 text-xs text-tinta-3">{AYUDA_BRAZOS}</p>
+
+                  {avisoEsquina && <p className="mt-2 text-xs text-alerta">{avisoEsquina}</p>}
+
+                  {/* El resumen sale ANTES de confirmar, con los numeros ya
+                      hechos: la app esta por crear dos tramos y un cuerpo que
+                      Fernando no puso, y tiene que poder verlo primero. */}
+                  {esquinaLista && esquina && (
+                    <div className="mt-2 space-y-0.5">
+                      {resumenDeEsquina(esquina).map((linea) => (
+                        <p key={linea} className="text-xs text-tinta-2">
+                          {linea}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  {estado.esquinaConfirmada ? (
+                    <p className="mt-2 text-xs text-tinta-2">{ESQUINERO_CREADO}</p>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!esquinaLista}
+                      onClick={() => store.setState({ esquinaConfirmada: true })}
+                      className="tocable mt-2 w-full rounded-lg border border-verde bg-white
+                                 text-base font-medium text-verde disabled:opacity-40"
+                    >
+                      {CREAR_ESQUINA}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {!enEsquina && estado.esquinaConfirmada && (
+                <p className="mt-2 text-xs text-tinta-2">{ESQUINA_YA_CREADA}</p>
               )}
 
               {estado.ubicacion !== null && (

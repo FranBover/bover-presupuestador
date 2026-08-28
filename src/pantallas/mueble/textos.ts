@@ -1,5 +1,6 @@
 import type { Confianza, Extremo } from '../../motor/motor.ts'
-import type { Ubicacion } from './logica.ts'
+import type { AnchosDeEsquina, Esquina, Ubicacion } from './logica.ts'
+import { anchosDeEsquina, brazosQueNoEntran } from './logica.ts'
 
 // Los textos de la pantalla 3. La regla de DECISIONES-TECNICAS 0: si un texto
 // lleva una cantidad adentro, se arma en una funcion pura y se testea completo.
@@ -16,6 +17,8 @@ export const ETIQUETAS = {
   ladoPared: '¿De qué lado está la pared?',
   izquierda: 'A la izquierda',
   derecha: 'A la derecha',
+  brazoA: 'Brazo A (cm)',
+  brazoB: 'Brazo B (cm)',
 } as const
 
 export const CONTINUAR = 'Continuar'
@@ -75,6 +78,74 @@ const NOMBRE_DE_EXTREMO: Record<Extremo, string> = {
 export function resumenDeExtremos(izq: Extremo, der: Extremo): string {
   return `Lado izquierdo ${NOMBRE_DE_EXTREMO[izq]}, lado derecho ${NOMBRE_DE_EXTREMO[der]}. Se cambia tocando el extremo en la pantalla siguiente.`
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La esquina
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const CREAR_ESQUINA = 'Crear la esquina'
+
+/** Lo que ocupa el lugar del ancho del espacio cuando el mueble va en esquina. */
+export const ANCHO_DESDE_LOS_BRAZOS =
+  'En la esquina hay dos paredes, así que el ancho sale de los dos brazos.'
+
+/** Como se miden los brazos. Es la mitad de la aritmetica de ESPECIFICACION 5.2. */
+export const AYUDA_BRAZOS =
+  'Los dos brazos se miden desde el rincón, cada uno por su pared. Se solapan en la esquina, así que la app descuenta esa parte una sola vez.'
+
+/**
+ * El aviso del brazo que no entra, con el numero.
+ *
+ * El cuerpo esquinero ocupa un cuadrado de lado igual a la profundidad, o sea
+ * que se come esa medida de los dos brazos. Un brazo mas corto que eso no lo
+ * contiene, y decirlo con un mensaje generico obligaria a Fernando a adivinar
+ * cual de los dos numeros esta mal.
+ */
+export function avisoDeEsquina(esquina: Esquina | null): string | null {
+  if (!esquina) return null
+  const fallan = brazosQueNoEntran(esquina)
+  if (fallan.length === 0) return null
+
+  const { brazoA, brazoB, profundidad } = esquina
+  const cola = `El cuerpo esquinero ocupa los ${profundidad} cm de profundidad, así que cada brazo tiene que medir más de ${profundidad}.`
+
+  if (fallan.length === 2) {
+    return `Los dos brazos, de ${brazoA} y ${brazoB} cm, son demasiado cortos. ${cola}`
+  }
+  const cual = fallan[0] === 'a' ? 'A' : 'B'
+  const cuanto = fallan[0] === 'a' ? brazoA : brazoB
+  return `El brazo ${cual} mide ${cuanto} cm y no alcanza. ${cola}`
+}
+
+/**
+ * Que queda armado al confirmar la esquina, en tres frases.
+ *
+ * Se muestra ANTES de tocar el boton, con los numeros ya calculados: es la
+ * unica forma de que Fernando pueda ver que se equivoco de brazo antes de que
+ * la app le cree dos tramos y un cuerpo que el no puso.
+ */
+export function resumenDeEsquina(esquina: Esquina): string[] {
+  const anchos: AnchosDeEsquina = anchosDeEsquina(esquina)
+  return [
+    `Tramo 1 · ${anchos.tramo1} cm de pared, empezando por el rincón. El esquinero ocupa ${esquina.profundidad} y quedan ${anchos.restoTramo1} para el resto.`,
+    `Tramo 2 · ${anchos.tramo2} cm de pared, vacío.`,
+    `El frente que se ve mide ${anchos.frenteUtil} cm: los dos brazos menos la esquina, que está contada una sola vez.`,
+  ]
+}
+
+/**
+ * Lo que hay que decir del ancho de la puerta del esquinero.
+ *
+ * El cuerpo nace sin ese numero a proposito, disparando el aviso del motor. Es
+ * el unico numero del mueble que la app no puede calcular: parte del frente
+ * queda tapado por el retorno del cuerpo vecino y cuanto, lo sabe Fernando.
+ */
+export const ESQUINERO_CREADO =
+  'El cuerpo del rincón queda creado. El ancho de su puerta lo ponés vos en la pantalla siguiente: parte del frente queda tapado por el mueble de al lado y eso no lo puede calcular la app.'
+
+/** Cuando ya hay dos tramos y toca otra ubicacion. */
+export const ESQUINA_YA_CREADA =
+  'La esquina ya está creada. El cuerpo del rincón se saca desde la pantalla de cuerpos.'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El sello de los presets

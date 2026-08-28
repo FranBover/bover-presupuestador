@@ -1,5 +1,5 @@
-import type { Confianza, Extremo } from '../../motor/motor.ts'
-import type { Arquetipo, MuebleGuardado } from '../../datos/tipos.ts'
+import { cuerpoPorDefecto, type Confianza, type Extremo } from '../../motor/motor.ts'
+import type { Arquetipo, MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
 
 // La logica pura de la pantalla 3. Nada de React y nada de base: recibe datos y
 // devuelve datos, igual que cliente/logica.ts.
@@ -213,6 +213,11 @@ export interface FormularioMueble {
   ubicacion: Ubicacion | null
   /** Solo con `contra_pared`, y null hasta que contesta de que lado. */
   ladoPared: LadoPared | null
+  /** Los dos brazos de la L, medidos DESDE EL VERTICE. Solo con `esquina`. */
+  brazoA: string
+  brazoB: string
+  /** Si Fernando ya confirmo la esquina y el cuerpo esquinero esta creado. */
+  esquinaConfirmada: boolean
 }
 
 export const FORMULARIO_VACIO: FormularioMueble = {
@@ -223,6 +228,9 @@ export const FORMULARIO_VACIO: FormularioMueble = {
   anchoEspacio: '',
   ubicacion: null,
   ladoPared: null,
+  brazoA: '',
+  brazoB: '',
+  esquinaConfirmada: false,
 }
 
 /**
@@ -244,6 +252,15 @@ export function formularioDe(mueble: MuebleGuardado | null): FormularioMueble {
     // 4, que es justo donde esos tres estados se editan de verdad.
     ubicacion: mueble.tramos.length > 1 ? 'esquina' : null,
     ladoPared: null,
+    // Los brazos se reconstruyen al reves: el primer tramo ES el brazo A, y al
+    // segundo hay que devolverle la profundidad que la esquina se comio. Es la
+    // misma cuenta de descripcionMueble, vista al reves.
+    brazoA: textoDeMedida(mueble.tramos[0]?.anchoEspacio ?? null),
+    brazoB:
+      mueble.tramos.length > 1
+        ? textoDeMedida((mueble.tramos[1]?.anchoEspacio ?? 0) + mueble.profundidad)
+        : '',
+    esquinaConfirmada: mueble.tramos.length > 1,
   }
 }
 
@@ -266,4 +283,116 @@ export function aplicarPreset(form: FormularioMueble, arquetipo: Arquetipo): For
     alto: preset.alto === null ? form.alto : String(preset.alto),
     profundidad: preset.profundidad === null ? form.profundidad : String(preset.profundidad),
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La esquina
+//
+// ESPECIFICACION 5.2, verificado contra el mueble en L de QTH: los dos brazos
+// se miden DESDE EL VERTICE y se solapan en la esquina, asi que el frente util
+// real es brazoA + brazoB - profundidad.
+//
+// El cuerpo esquinero vive en el primer tramo y ocupa la profundidad a lo largo
+// de el. Por eso el segundo tramo arranca donde termina la esquina y su ancho
+// de pared es brazoB - profundidad: esos centimetros ya estan contados en el
+// cuadrado del esquinero, y contarlos dos veces es exactamente el defecto que
+// DEUDA-MOTOR 12 arreglo en descripcionMueble, visto del otro lado.
+//
+// Con los numeros de QTH —brazoA 128, brazoB 84, profundidad 56— da 128 y 28, y
+// 128 + 84 - 56 = 156, que es lo que fija el test del cuaderno desde el hito 1.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Esquina {
+  brazoA: number
+  brazoB: number
+  profundidad: number
+}
+
+export interface AnchosDeEsquina {
+  /** Ancho de pared del primer tramo: el brazo A entero. */
+  tramo1: number
+  /** Ancho de pared del segundo: el brazo B menos lo que se comio la esquina. */
+  tramo2: number
+  /** Lo que queda en el primer tramo despues del cuerpo esquinero. */
+  restoTramo1: number
+  /** brazoA + brazoB - profundidad. El frente que se ve de verdad. */
+  frenteUtil: number
+}
+
+export function anchosDeEsquina({ brazoA, brazoB, profundidad }: Esquina): AnchosDeEsquina {
+  return {
+    tramo1: brazoA,
+    tramo2: brazoB - profundidad,
+    restoTramo1: brazoA - profundidad,
+    frenteUtil: brazoA + brazoB - profundidad,
+  }
+}
+
+/**
+ * Que brazos no llegan.
+ *
+ * El cuerpo esquinero ocupa un cuadrado de lado `profundidad` en el vertice, o
+ * sea que se come esa medida de LOS DOS brazos. Un brazo que mide lo mismo o
+ * menos que la profundidad no lo puede contener.
+ *
+ * Devuelve los brazos que fallan y no un booleano: el aviso tiene que decir
+ * cual, con el numero.
+ */
+export function brazosQueNoEntran({ brazoA, brazoB, profundidad }: Esquina): ('a' | 'b')[] {
+  const fallan: ('a' | 'b')[] = []
+  if (brazoA <= profundidad) fallan.push('a')
+  if (brazoB <= profundidad) fallan.push('b')
+  return fallan
+}
+
+export function laEsquinaEntra(esquina: Esquina): boolean {
+  return brazosQueNoEntran(esquina).length === 0
+}
+
+/**
+ * Los dos tramos de la esquina, con el cuerpo esquinero en el primero.
+ *
+ * El esquinero nace con los valores por defecto de `cuerpoPorDefecto`, o sea
+ * SIN `anchoPuertaEsquinero`, disparando el aviso `esquinero_sin_ancho_de_puerta`
+ * de `validarMueble`. Es a proposito: ese numero lo escribe Fernando a mano
+ * porque parte del frente queda tapado por el retorno del vecino, y es el unico
+ * numero del mueble que la app no puede calcular.
+ *
+ * El ancho del cuerpo se carga con la profundidad, que es lo que el esquinero
+ * ocupa de verdad (`anchoUtilDe`). Cargarlo con otra cosa levantaria el aviso
+ * `ancho_de_esquinero_ignorado`, que estaria diciendo la verdad.
+ *
+ * El id del cuerpo entra por parametro: esto es puro y no genera identificadores.
+ */
+export function tramosDeEsquina(esquina: Esquina, idDelEsquinero: string): TramoGuardado[] {
+  const anchos = anchosDeEsquina(esquina)
+  const extremos = extremosDe('esquina')
+  return [
+    {
+      anchoEspacio: anchos.tramo1,
+      cuerpos: [cuerpoPorDefecto(idDelEsquinero, 'esquinero', esquina.profundidad)],
+      uniones: [],
+      extremoIzq: extremos.izq,
+      extremoDer: extremos.der,
+    },
+    {
+      anchoEspacio: anchos.tramo2,
+      cuerpos: [],
+      uniones: [],
+      extremoIzq: extremos.izq,
+      extremoDer: extremos.der,
+    },
+  ]
+}
+
+/**
+ * La esquina que hay escrita en el formulario, o null si todavia no hay dos
+ * brazos y una profundidad.
+ */
+export function esquinaDelFormulario(form: FormularioMueble): Esquina | null {
+  const brazoA = interpretarMedida(form.brazoA)
+  const brazoB = interpretarMedida(form.brazoB)
+  const profundidad = interpretarMedida(form.profundidad)
+  if (brazoA === null || brazoB === null || !profundidad) return null
+  return { brazoA, brazoB, profundidad }
 }
