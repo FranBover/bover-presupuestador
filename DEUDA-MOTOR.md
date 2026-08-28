@@ -10,13 +10,12 @@ son correcciones puntuales con su justificación, no rediseño.
 Estado al momento de la revisión: **14 de 14 tests en verde** con
 `node --test`, y **4 errores** con `tsc --strict`.
 
-Estado hoy, en la tarea 3.4: **§1 a §13 y §15 resueltos**. Quedan abiertos
-**§14**, que es la causa de fondo de §15 y **tiene que cerrarse antes de la
-calibración del hito 6**, **§16** (el zócalo no se cobra, que también tiene que
-estar antes del hito 6), **§17** (la dirección vive en el cliente) y **§18** (una
-pieza que no entra en la placa se descarta en silencio y el mueble sale más
-barato, que también va antes del hito 6). Los huecos de documentos del final se van cerrando a medida
-que aparecen. `npm test` da 315 en verde.
+Estado hoy, al cerrar la tarea M1: **§1 a §13, §15, §16 y §18 resueltos**.
+Quedan abiertos **§14**, que es la causa de fondo de §15 y **tiene que cerrarse
+antes de la calibración del hito 6**, **§17** (la dirección vive en el cliente) y
+**§19** (el zócalo y las puertas se pisan, que apareció haciendo §16). Los huecos
+de documentos del final se van cerrando a medida que aparecen. `npm test` da 543
+en verde.
 
 ---
 
@@ -240,13 +239,23 @@ usándolo.
 
 ### 16 · El zócalo se guarda, se va a imprimir y no se cobra nunca
 
-> **SIN RESOLVER, pero ya sin preguntas.** Fernando contestó las dos:
-> **lo saca de la misma placa** y **corre solo por el frente**. Desde la tarea
-> 3.2 el sistema al menos lo dice: `aMuebleDelMotor` levanta el aviso
-> `zocalo_no_se_cobra` cuando el mueble lo lleva.
+> **RESUELTO** en `30ca10a` (tarea M1). El zócalo es una `Pieza` del despiece:
+> una por tramo, de `anchoOcupado(tramo) × alturaZocalo`, visible, del material
+> del exterior y con la veta a lo largo de la tira. Entra al plan de corte y
+> cambia el conteo de placas: el mueble de QTH pasó de 1.121.175 a 1.289.200,
+> con la revestida de 1 placa a 1,5.
 >
-> **Va antes del hito 6**, con §14. Es tarea de motor y va aparte, apenas cierre
-> el hito 3.
+> Con él se fue el aviso `zocalo_no_se_cobra`, que ahora mentiría, y el ítem
+> `zocalo` de la lista de precios, que pasó de 13 ítems a 12.
+>
+> Dos cosas quedaron como suposición marcada, las dos en PREGUNTAS-FERNANDO:
+> **`ALTURA_ZOCALO = 10`** —no aparece en ninguna hoja del cuaderno— y **la veta
+> a lo largo de la tira**. Y una tercera apareció haciéndolo, anotada en §19.
+>
+> Una tira más larga que la placa sale en varias tiras, y es la única pieza que
+> se parte sola: un zócalo de tres metros se hace con dos tramos de tira, pero
+> partir un estante cambia el mueble. Sin eso, cualquier cocina de más de 2,75 m
+> habría dejado de cotizar por culpa de §18.
 
 `MuebleGuardado` tiene `llevaZocalo` y `alturaZocalo`, Fernando los va a poder
 marcar en la pantalla de terminaciones, y **`cotizarMueble` no cotiza el zócalo
@@ -330,9 +339,21 @@ gana sobre la del cliente; la del cliente se queda como valor por defecto.
 
 ### 18 · Una pieza que no entra en la placa se descarta en silencio, y el mueble sale **más barato**
 
-> **SIN RESOLVER.** Encontrado en la tarea 3.4, mirando la pantalla 4 en el
-> navegador. Anotado a propósito sin tocar: es el plan de corte, y el plan de
-> corte es lo que calibra el hito 6.
+> **RESUELTO** en `a250024` (tarea M1), en dos capas y con el mismo límite:
+> `validarMueble` levanta `pieza_no_entra_en_la_placa` como **error**, con las
+> dos medidas y qué hacer, sin correr el plan de corte; y `consumoPlacas` deja
+> de descartar `sinUbicar` y tira `PiezaQueNoEntra`, que `intentarTotalEfectivo`
+> reporta como `fallaDeCalculo`. El límite vive una sola vez, en
+> `entraEnLaPlaca`: con dos copias, el desfasaje serían los 4 mm del kerf.
+>
+> **El acantilado eran dos, y el primero no era el piso.** A partir de un ancho
+> de sección de **274,6 cm** deja de entrar el **fondo**, que mide el ancho útil
+> entero; recién a **278,6** dejan de entrar el piso, el techo y los estantes,
+> que miden `ancho − 3,6`. Entre esos dos anchos había una franja de 4 cm donde
+> el fondo desaparecía solo y nadie lo notaba. Por eso el chequeo mira **pieza
+> por pieza** y no solo el interior del cuerpo.
+>
+> Lo que sigue debajo es el diagnóstico original, con los números de antes.
 
 `planificarCorte` intenta ubicar cada pieza; si ni siquiera rotada entra en una
 placa de 183 × 275, la manda a `sinUbicar` y sigue. **Nadie lee `sinUbicar`**: ni
@@ -370,6 +391,36 @@ que CLAUDE.md le pide al motor: informar, no bloquear.
 **Va antes del hito 6**, con §14 y §16: si el plan de corte pierde piezas, la
 calibración del consumo de placas contra el cuaderno se hace contra un número que
 no es.
+
+### 19 · El zócalo y las puertas se pisan, y el mueble se cobra de más
+
+> **SIN RESOLVER.** Apareció haciendo §16, en la tarea M1. Anotado sin tocar: el
+> arreglo cambia el precio de todo mueble con zócalo y hace falta que Fernando
+> conteste una pregunta antes.
+
+El zócalo se emite en `y: 0 … alturaZocalo`, en el plano del frente, y las
+puertas se siguen emitiendo en `y: 0 … alto`. O sea que **la franja de abajo se
+cuenta dos veces**: una como zócalo y otra como parte de la puerta.
+
+Y no es solo un problema de área. Es geométricamente imposible: §5.3 define
+visible como *"se ve con las puertas cerradas"*, y el zócalo se puso como visible
+justamente por eso. Si la puerta lo tapara, no se vería; si no lo tapa, la puerta
+tiene que arrancar **arriba** del zócalo y medir `alto − alturaZocalo`.
+
+Lo que falta preguntarle a Fernando es de qué lado sale la diferencia:
+
+- Si el `alto` del mueble **incluye** el zócalo, las puertas tienen que acortarse
+  y el mueble hoy se está cobrando de más.
+- Si el `alto` es el del cuerpo y el zócalo va **debajo**, el mueble mide
+  `alto + alturaZocalo` de verdad, las puertas están bien, y lo que está mal es
+  la altura total que sale en el PDF.
+
+Las dos son plausibles y cambian el número en direcciones distintas, así que no
+se elige por afuera. **No es urgente para el hito 6**: la diferencia es la franja
+de 10 cm × ancho del frente, en revestida, y el redondeo a media placa se la come
+en la mayoría de los casos —medido: entre 5 y 20 cm de zócalo el mueble de QTH no
+cambia de precio—. Pero hay que preguntarlo antes de que el PDF salga con una
+altura que no es.
 
 ---
 

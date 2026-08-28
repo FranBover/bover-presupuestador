@@ -27,6 +27,7 @@ TARJETA         = + 20 %          (se aplica sobre el bancarizado)
 
 ALTO_PUERTA_TRES_BISAGRAS = 100 cm   (PROVISIONAL, no sale del cuaderno)
 HOLGURA_FRENTE            = 0 cm     (PROVISIONAL, luz entre frentes vecinos)
+ALTURA_ZOCALO             = 10 cm    (PROVISIONAL, no sale del cuaderno)
 ```
 
 `RECARGO_50_50` **no es un escalón de la cadena**: sale de `efectivo` y termina
@@ -39,6 +40,16 @@ hasta que Fernando dé la medida. La fórmula ya la contempla, así que el día 
 la diga es tocar la constante. No ponerle 3 mm por intuición: el hito 6 calibra
 el consumo de placas contra el cuaderno, y un número inventado ahora queda
 cocido adentro de esa calibración.
+
+`ALTURA_ZOCALO` tampoco sale de ningún papel. Fernando contestó las dos preguntas
+que hacían falta para modelar el zócalo —**lo corta de la misma placa** y **corre
+solo por el frente**, así que es una pieza del despiece y no una línea de precio—
+pero no dijo cuánto mide de alto. A diferencia de `HOLGURA_FRENTE`, **esta no
+puede ir en cero**: un zócalo de cero no genera pieza y el mueble vuelve a
+cotizarse por debajo del costo, que es justo lo que se acaba de arreglar. Entre
+inventar diez y perder la pieza, diez. El riesgo es chico y está medido: entre 5
+y 20 cm de alto el precio del mueble de QTH no se mueve, porque las placas se
+cobran de a media y el escalón se come la diferencia.
 
 `ALTO_PUERTA_TRES_BISAGRAS` tampoco está verificada: por encima de
 ese alto el motor sugiere tres bisagras en vez de dos. La especificación §9 lo
@@ -102,6 +113,8 @@ Y la escalera de pagos: 2.000.000 → 2.420.000 → 2.904.000.
 
 ## Estado de los datos
 
-La lista de precios es de **junio 2025** y tiene **13 ítems**: **2 confirmados** (fondo y manija, que aparecen repetidos en dos bloques del cuaderno), **8 inferidos** de una sola cuenta del cuaderno, y **3 pendientes**. De los tres pendientes, **zócalo y tapacantos están en 0** — no tienen precio cargado — y el **kit** tiene precio (100.000) pero aparece una sola vez y no se sabe qué incluye.
+La lista de precios es de **junio 2025** y tiene **12 ítems**: **2 confirmados** (fondo y manija, que aparecen repetidos en dos bloques del cuaderno), **8 inferidos** de una sola cuenta del cuaderno, y **2 pendientes**. De los dos pendientes, **el tapacantos está en 0** —y está bien que lo esté: va dentro del 10 % de varios y cobrarlo aparte sería cobrarlo dos veces— y el **kit** tiene precio (100.000) pero aparece una sola vez y no se sabe qué incluye.
+
+Eran trece hasta la tarea M1. El ítem `zocalo` se retiró: estaba en 0 esperando un precio por metro que **no existe**, porque el zócalo no se compra, se corta de la misma placa. Sacarlo no perdió nada —nunca entró en ninguna cotización— y sacó de la pantalla de precios un ítem en rojo permanente pidiendo un dato que nunca iba a llegar.
 
 Sirven para desarrollar, no para cotizar de verdad. Que la interfaz sea honesta al respecto en vez de mostrarlos como si fueran ciertos: un ítem en 0 no es un ítem gratis, y un ítem con precio pero sin saber qué compra tampoco es un dato firme.

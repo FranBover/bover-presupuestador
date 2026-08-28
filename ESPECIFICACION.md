@@ -270,7 +270,20 @@ redondearMediaPlaca(x) = Math.ceil(x * 2) / 2
 
 Las placas completamente usadas se cobran enteras. La última se redondea a la media placa, porque el sobrante vuelve al taller y se reutiliza. De ahí salen los "2½ placa" que Fernando escribe en el cuaderno.
 
+**Una pieza que no sale de ninguna placa no se descarta: el mueble no se puede fabricar así.** El acomodo por franjas puede no encontrarle lugar a una pieza por dos motivos distintos, y no son lo mismo. Si no entra en las placas ya abiertas, se abre una placa nueva. Pero si no entra **en una placa virgen**, en ninguna de sus orientaciones permitidas, entonces la pieza no existe: un estante de 276 cm no se corta de una placa de 275, y no hay plan de corte que lo arregle.
+
+En ese caso el cálculo **falla**, no devuelve un número. Es la única salida honesta: descartar la pieza y seguir hace que el mueble salga *más barato* cuanto más grande es, que es lo que pasaba hasta la tarea M1. El aviso llega por dos caminos, con el mismo límite:
+
+- `validarMueble` lo levanta como error, sin correr el plan de corte, para poder avisar mientras se escribe el ancho
+- el plan de corte lo levanta igual, como red de atrás, para que ningún camino devuelva un total de menos
+
+El límite práctico es el lado largo de la placa, 275 cm, menos el kerf. En la práctica el primero que deja de entrar es el **fondo**, que mide el ancho útil entero, a partir de un ancho de sección de 274,6 cm; el piso, el techo y los estantes aguantan hasta 278,6, porque miden `ancho − 3,6`. Lo que se hace es partir la sección en dos, que es lo que ya se hace en el cuaderno: un mueble de tres metros son dos secciones, no una.
+
+**El zócalo es la excepción, y por un motivo físico.** Una tira de zócalo de tres metros se hace con dos tramos de tira y nadie discute el resultado; partir un estante, en cambio, cambia el mueble. Así que el zócalo se emite en la menor cantidad de tiras que entren en la placa y el resto de las piezas no se parte solo.
+
 El aprovechamiento típico queda entre 43% y 68%. **Ese rango es solo para la placa revestida**, que es la que tiene la veta obligada. La melamina blanca lisa rota libre y rinde bastante más — pasar del 68% en la blanca es lo esperable, no una señal de que el planificador esté mal. Ya se levantó una vez como si fuera una discrepancia.
+
+**Ese rango se midió sin el zócalo, y con el zócalo ya no vale.** Medido en la tarea M1 sobre cinco muebles: cuando la tira entra en el sobrante que ya había, el aprovechamiento de la revestida sube un par de puntos; cuando obliga a comprar media placa más, se desploma —de 52% a 28% en un bajo mesada de 120—. No es que el planificador acomode mal: es que media placa son 25.162 cm² y una tira de 180 × 10 son 1.800. El rango observado de la revestida con zócalo va de **28% a 58%**, y el piso lo pone el redondeo a media placa, no el acomodo. **El rango se vuelve a medir en el hito 6**, con los muebles reales del cuaderno.
 
 ### 5.5 Herrajes
 
@@ -528,7 +541,8 @@ Ordenados por cuánto bloquean.
 | 2 | Diez presupuestos viejos del cuaderno | Validación del plan de corte | Sin recolectar |
 | 3 | Umbral de alto de puerta para 3 bisagras | Conteo de bisagras | Regla difusa, sin número |
 | 4 | ¿El 50% y 50% lleva +5%? | Escalera de pagos | Los dos números del PDF son redondos, así que el 5% no puede ser redondeo |
-| 5 | Precio de zócalo | Un ítem del cálculo | Pendiente |
+| 5 | ~~Precio de zócalo~~ | — | **Resuelto en M1: no existe.** No se compra, se corta de la misma placa. El ítem se retiró de la lista y el zócalo entra por el plan de corte |
+| 5b | Altura del zócalo y dirección de la veta | Medida y acomodo de la pieza | Provisionales: 10 cm y veta a lo largo de la tira, las dos suposiciones nuestras |
 | 6 | Días de entrega y validez: ¿fijos o a mano? | Campos del PDF | Pendiente |
 | 7 | ¿La lista de tarjetas cambia? | Configuración vs. hardcodeado | Pendiente |
 | 8 | Altos y profundidades reales por arquetipo | Presets de la pantalla de mueble | Dos confirmados, cuatro por confirmar |

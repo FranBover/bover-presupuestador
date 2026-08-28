@@ -68,6 +68,12 @@ Es solo cómo se muestra: lo que se guarda son los dígitos pelados, así que co
 
 **El estante de un cuerpo esquinero, ¿lo cortás rectangular o en L siguiendo el rincón?** Para contar placas da casi igual, porque sale del rectángulo que lo contiene, pero cambia el dibujo.
 
+**¿Cuánto mide de alto el zócalo?** Sabemos que lo cortás de la misma placa y que corre solo por el frente —con eso ya entra en la cuenta de placas, que antes no entraba—, pero no cuánto mide. Está puesto en 10 cm, que es una suposición nuestra: no aparece en ninguna hoja del cuaderno.
+
+**El zócalo, ¿lo cortás a lo largo de la tira o parado?** O sea: la veta, ¿corre a lo largo del zócalo o de arriba abajo? Asumimos a lo largo, porque parado se ve raro y además desperdicia placa. Es una suposición nuestra.
+
+**El alto que me das de un mueble, ¿incluye el zócalo o va sin él?** Si un bajo mesada mide 74, ¿son 74 con el zócalo adentro —y entonces la puerta mide 64— o son 74 de cuerpo más 10 de zócalo abajo? Cambia el precio y cambia la altura que sale en el PDF.
+
 **¿Cuál es el módulo más angosto que hacés?** Cuando en la pared ya no queda lugar, la app propone una sección de 20 cm y ese número no sale de ningún lado: lo elegimos nosotros. Geométricamente entra cualquier cosa por encima de 3,6 cm, pero un módulo de 5 cm no es un módulo. Con tu número, la sugerencia deja de ser inventada.
 
 **¿"Sección" se entiende?** En la pantalla donde vas armando la pared, a cada pedazo del mueble la app le dice *sección*. Vos decís *módulo*, pero le decís módulo también al mueble entero, así que usarlo para una sola parte se prestaba a confusión. Si preferís otra palabra, se cambia en un lugar.
