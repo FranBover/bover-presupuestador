@@ -1,0 +1,519 @@
+import { describe, expect, test } from 'vitest'
+import { cuerpoPorDefecto, MULTIPLICADOR_MANO_OBRA } from '../../motor/motor.ts'
+import type { Acabado, MuebleGuardado } from '../../datos/tipos.ts'
+import {
+  anchosDeEsquina,
+  aplicarPreset,
+  ARQUETIPOS,
+  brazosQueNoEntran,
+  esquinaDelFormulario,
+  extremosDe,
+  formularioDe,
+  FORMULARIO_VACIO,
+  hayArquetipo,
+  interpretarMedida,
+  laEsquinaEntra,
+  mismosCampos,
+  muebleDelFormulario,
+  muebleVacio,
+  presetDe,
+  terminacionesPorDefecto,
+  textoDeMedida,
+  tramosDeEsquina,
+  type FormularioMueble,
+} from './logica.ts'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Los seis arquetipos
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('los presets de los seis arquetipos', () => {
+  test('son seis y ninguno se repite', () => {
+    expect(ARQUETIPOS).toHaveLength(6)
+    expect(new Set(ARQUETIPOS.map((p) => p.arquetipo)).size).toBe(6)
+  })
+
+  test.each([
+    ['bajo_mesada', 74, 56],
+    ['placard', 236, 60],
+    ['alacena', 72, 35],
+    ['comoda', 78, 50],
+    ['cajonera', 74, 56],
+  ] as const)('%s mide %i de alto y %i de profundidad', (arquetipo, alto, profundidad) => {
+    const preset = presetDe(arquetipo)
+    expect(preset.alto).toBe(alto)
+    expect(preset.profundidad).toBe(profundidad)
+  })
+
+  test('la estantería no tiene preset', () => {
+    const preset = presetDe('estanteria')
+    expect(preset.alto).toBeNull()
+    expect(preset.profundidad).toBeNull()
+  })
+
+  test('los dos que salen de un PDF están confirmados y los otros no', () => {
+    expect(presetDe('bajo_mesada').confianza).toBe('confirmado')
+    expect(presetDe('placard').confianza).toBe('confirmado')
+    expect(presetDe('alacena').confianza).toBe('inferido')
+    expect(presetDe('comoda').confianza).toBe('inferido')
+    expect(presetDe('cajonera').confianza).toBe('inferido')
+    expect(presetDe('estanteria').confianza).toBe('pendiente')
+  })
+
+  test('todos dicen de dónde salió la medida', () => {
+    for (const preset of ARQUETIPOS) {
+      expect(preset.origen.trim().length).toBeGreaterThan(20)
+    }
+  })
+
+  test('elegir una tarjeta pone el alto, la profundidad y el nombre', () => {
+    const form = aplicarPreset(FORMULARIO_VACIO, 'placard')
+    expect(form).toMatchObject({
+      arquetipo: 'placard',
+      nombre: 'Placard',
+      alto: '236',
+      profundidad: '60',
+    })
+  })
+
+  test('elegir otra tarjeta pisa lo que había: es otro mueble, no una corrección', () => {
+    const antes = aplicarPreset(FORMULARIO_VACIO, 'placard')
+    const despues = aplicarPreset({ ...antes, alto: '200' }, 'alacena')
+    expect(despues.alto).toBe('72')
+    expect(despues.nombre).toBe('Alacena')
+  })
+
+  test('la estantería deja las medidas como estaban', () => {
+    const antes = { ...FORMULARIO_VACIO, alto: '190', profundidad: '30' }
+    const despues = aplicarPreset(antes, 'estanteria')
+    expect(despues.alto).toBe('190')
+    expect(despues.profundidad).toBe('30')
+    expect(despues.nombre).toBe('Estantería')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las medidas escritas
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('interpretarMedida', () => {
+  test('lee un número entero', () => {
+    expect(interpretarMedida('128')).toBe(128)
+  })
+
+  test('acepta la coma y el punto como decimal, y redondea', () => {
+    expect(interpretarMedida('56,4')).toBe(56)
+    expect(interpretarMedida('56.6')).toBe(57)
+  })
+
+  test('un campo vacío no es un cero', () => {
+    expect(interpretarMedida('')).toBeNull()
+    expect(interpretarMedida('   ')).toBeNull()
+  })
+
+  test('el signo menos no entra: un alto negativo no es un mueble', () => {
+    expect(interpretarMedida('-74')).toBe(74)
+  })
+
+  test('textoDeMedida deja vacío el cero, que es la medida sin cargar', () => {
+    expect(textoDeMedida(74)).toBe('74')
+    expect(textoDeMedida(0)).toBe('')
+    expect(textoDeMedida(null)).toBe('')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La ubicación
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('la ubicación deja puestos los extremos', () => {
+  test('entre paredes: los dos ocultos', () => {
+    expect(extremosDe('entre_paredes')).toEqual({ izq: 'oculto', der: 'oculto' })
+  })
+
+  test('contra una pared: oculto del lado de la pared y visible el otro', () => {
+    expect(extremosDe('contra_pared', 'izquierda')).toEqual({ izq: 'oculto', der: 'visible' })
+    expect(extremosDe('contra_pared', 'derecha')).toEqual({ izq: 'visible', der: 'oculto' })
+  })
+
+  test('suelto: los dos visibles', () => {
+    expect(extremosDe('suelto')).toEqual({ izq: 'visible', der: 'visible' })
+  })
+
+  test('en esquina: el vértice oculto y el otro extremo visible', () => {
+    expect(extremosDe('esquina')).toEqual({ izq: 'oculto', der: 'visible' })
+  })
+
+  test('sin ubicación, y contra una pared sin decir cuál, quedan los dos visibles', () => {
+    // La opción cara a propósito: un panel revestido de más se discute, uno de
+    // menos es un panel blanco a la vista.
+    expect(extremosDe(null)).toEqual({ izq: 'visible', der: 'visible' })
+    expect(extremosDe('contra_pared', null)).toEqual({ izq: 'visible', der: 'visible' })
+  })
+
+  test('ninguna ubicación deja un extremo en sin_lateral', () => {
+    const todas = [
+      extremosDe('entre_paredes'),
+      extremosDe('contra_pared', 'izquierda'),
+      extremosDe('contra_pared', 'derecha'),
+      extremosDe('suelto'),
+      extremosDe('esquina'),
+      extremosDe(null),
+    ]
+    for (const { izq, der } of todas) {
+      expect(izq).not.toBe('sin_lateral')
+      expect(der).not.toBe('sin_lateral')
+    }
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La esquina
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** El mueble en L de QTH: brazos de 128 y 84, profundidad 56. */
+const QTH = { brazoA: 128, brazoB: 84, profundidad: 56 }
+
+describe('la aritmética de la esquina', () => {
+  test('con los números de QTH los dos tramos dan 128 y 28', () => {
+    const anchos = anchosDeEsquina(QTH)
+    expect(anchos.tramo1).toBe(128)
+    expect(anchos.tramo2).toBe(28)
+  })
+
+  test('en el primer tramo quedan 72 después del esquinero', () => {
+    expect(anchosDeEsquina(QTH).restoTramo1).toBe(72)
+  })
+
+  test('el frente útil es 156, que es lo que fija el test del cuaderno', () => {
+    expect(anchosDeEsquina(QTH).frenteUtil).toBe(156)
+    expect(anchosDeEsquina(QTH).frenteUtil).toBe(QTH.brazoA + QTH.brazoB - QTH.profundidad)
+  })
+
+  test('los dos anchos de pared suman el frente útil: la esquina se cuenta una vez', () => {
+    const anchos = anchosDeEsquina(QTH)
+    expect(anchos.tramo1 + anchos.tramo2).toBe(anchos.frenteUtil)
+  })
+
+  test('la esquina de QTH entra', () => {
+    expect(laEsquinaEntra(QTH)).toBe(true)
+    expect(brazosQueNoEntran(QTH)).toEqual([])
+  })
+})
+
+describe('la esquina que no entra', () => {
+  test('un brazo más corto que la profundidad no contiene al esquinero', () => {
+    expect(brazosQueNoEntran({ brazoA: 40, brazoB: 84, profundidad: 56 })).toEqual(['a'])
+    expect(brazosQueNoEntran({ brazoA: 128, brazoB: 40, profundidad: 56 })).toEqual(['b'])
+  })
+
+  test('un brazo igual a la profundidad tampoco: no queda nada para el resto', () => {
+    expect(brazosQueNoEntran({ brazoA: 56, brazoB: 84, profundidad: 56 })).toEqual(['a'])
+    expect(laEsquinaEntra({ brazoA: 56, brazoB: 84, profundidad: 56 })).toBe(false)
+  })
+
+  test('los dos brazos cortos se informan los dos', () => {
+    expect(brazosQueNoEntran({ brazoA: 30, brazoB: 40, profundidad: 56 })).toEqual(['a', 'b'])
+  })
+})
+
+describe('los dos tramos de la esquina', () => {
+  const tramos = tramosDeEsquina(QTH, 'c-esquinero')
+
+  test('son dos, con los anchos de pared de cada brazo', () => {
+    expect(tramos).toHaveLength(2)
+    expect(tramos[0].anchoEspacio).toBe(128)
+    expect(tramos[1].anchoEspacio).toBe(28)
+  })
+
+  test('el cuerpo esquinero está en el primero, y el segundo arranca vacío', () => {
+    expect(tramos[0].cuerpos).toHaveLength(1)
+    expect(tramos[0].cuerpos[0].tipo).toBe('esquinero')
+    expect(tramos[1].cuerpos).toEqual([])
+  })
+
+  test('el esquinero nace SIN ancho de puerta, que es el aviso del motor', () => {
+    expect(tramos[0].cuerpos[0].anchoPuertaEsquinero).toBeUndefined()
+  })
+
+  test('el ancho del esquinero es la profundidad: es lo que ocupa de verdad', () => {
+    expect(tramos[0].cuerpos[0].ancho).toBe(56)
+  })
+
+  test('nace con los valores por defecto de cuerpoPorDefecto', () => {
+    expect(tramos[0].cuerpos[0]).toEqual(cuerpoPorDefecto('c-esquinero', 'esquinero', 56))
+  })
+
+  test('los dos tramos llevan los extremos de la esquina', () => {
+    for (const tramo of tramos) {
+      expect(tramo.extremoIzq).toBe('oculto')
+      expect(tramo.extremoDer).toBe('visible')
+    }
+  })
+})
+
+describe('esquinaDelFormulario', () => {
+  const conBrazos = (brazoA: string, brazoB: string, profundidad: string): FormularioMueble => ({
+    ...FORMULARIO_VACIO,
+    arquetipo: 'bajo_mesada',
+    profundidad,
+    brazoA,
+    brazoB,
+  })
+
+  test('lee los tres números', () => {
+    expect(esquinaDelFormulario(conBrazos('128', '84', '56'))).toEqual(QTH)
+  })
+
+  test('sin los dos brazos no hay esquina', () => {
+    expect(esquinaDelFormulario(conBrazos('128', '', '56'))).toBeNull()
+    expect(esquinaDelFormulario(conBrazos('', '84', '56'))).toBeNull()
+  })
+
+  test('sin profundidad tampoco: la esquina se mide contra ella', () => {
+    expect(esquinaDelFormulario(conBrazos('128', '84', ''))).toBeNull()
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// De formulario a mueble guardado
+// ─────────────────────────────────────────────────────────────────────────────
+
+const ACABADOS: Acabado[] = [
+  {
+    id: 'a-blanco',
+    nombre: 'Blanco liso',
+    colorHex: '#F2F1ED',
+    esBlanco: true,
+    codigoPrecio: 'placa_blanca',
+    confianzaPrecio: 'confirmado',
+    origen: 'prueba',
+  },
+  {
+    id: 'a-roble',
+    nombre: 'Roble dakar',
+    colorHex: '#A87F4E',
+    esBlanco: false,
+    codigoPrecio: 'placa_revestida_a',
+    confianzaPrecio: 'inferido',
+    origen: 'prueba',
+  },
+]
+
+const nuevoIdDePrueba = () => {
+  let n = 0
+  return () => `c${++n}`
+}
+
+function form(extra: Partial<FormularioMueble> = {}): FormularioMueble {
+  return { ...FORMULARIO_VACIO, arquetipo: 'bajo_mesada', alto: '74', profundidad: '56', ...extra }
+}
+
+function base(): MuebleGuardado {
+  return muebleVacio('m1', 'bajo_mesada', terminacionesPorDefecto([], ACABADOS))
+}
+
+describe('terminacionesPorDefecto', () => {
+  test('sin muebles anteriores arranca en blanco, con el multiplicador del motor', () => {
+    const t = terminacionesPorDefecto([], ACABADOS)
+    expect(t.acabadoInterior).toBe('a-blanco')
+    expect(t.acabadoExterior).toBe('a-blanco')
+    expect(t.multiplicadorManoObra).toBe(MULTIPLICADOR_MANO_OBRA)
+  })
+
+  test('con otro mueble cargado copia el suyo: nadie hace una cocina en dos maderas', () => {
+    const anterior: MuebleGuardado = {
+      ...base(),
+      acabadoInterior: 'a-blanco',
+      acabadoExterior: 'a-roble',
+      cierreSuavePuertas: true,
+      llevaZocalo: true,
+      alturaZocalo: 10,
+      multiplicadorManoObra: 3,
+    }
+    const t = terminacionesPorDefecto([anterior], ACABADOS)
+    expect(t.acabadoExterior).toBe('a-roble')
+    expect(t.cierreSuavePuertas).toBe(true)
+    expect(t.alturaZocalo).toBe(10)
+    expect(t.multiplicadorManoObra).toBe(3)
+  })
+})
+
+describe('muebleDelFormulario', () => {
+  test('sin arquetipo no toca nada', () => {
+    const sinTocar = base()
+    expect(muebleDelFormulario(sinTocar, FORMULARIO_VACIO, nuevoIdDePrueba())).toBe(sinTocar)
+  })
+
+  test('un mueble normal queda con un tramo y el ancho de la pared', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ anchoEspacio: '270', ubicacion: 'entre_paredes' }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.tramos).toHaveLength(1)
+    expect(m.tramos[0].anchoEspacio).toBe(270)
+    expect(m.tramos[0].cuerpos).toEqual([])
+    expect(m.tramos[0].extremoIzq).toBe('oculto')
+    expect(m.tramos[0].extremoDer).toBe('oculto')
+  })
+
+  test('sin nombre queda el del arquetipo: el título del PDF no sale vacío', () => {
+    const m = muebleDelFormulario(base(), form({ nombre: '   ' }), nuevoIdDePrueba())
+    expect(m.nombre).toBe('Bajo mesada')
+  })
+
+  test('la esquina confirmada crea los dos tramos con el esquinero en el primero', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.tramos.map((t) => t.anchoEspacio)).toEqual([128, 28])
+    expect(m.tramos[0].cuerpos.map((c) => c.tipo)).toEqual(['esquinero'])
+    expect(m.tramos[1].cuerpos).toEqual([])
+  })
+
+  test('la esquina sin confirmar no crea nada', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.tramos).toHaveLength(1)
+    expect(m.tramos[0].cuerpos).toEqual([])
+  })
+
+  test('una esquina que no entra no crea los tramos', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '40', brazoB: '84', esquinaConfirmada: true }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.tramos).toHaveLength(1)
+  })
+
+  test('guardar dos veces no crea dos esquineros', () => {
+    const datos = form({
+      ubicacion: 'esquina',
+      brazoA: '128',
+      brazoB: '84',
+      esquinaConfirmada: true,
+    })
+    const ids = nuevoIdDePrueba()
+    const primera = muebleDelFormulario(base(), datos, ids)
+    const segunda = muebleDelFormulario(primera, datos, ids)
+    expect(segunda.tramos[0].cuerpos).toHaveLength(1)
+    expect(segunda.tramos[0].cuerpos[0].id).toBe(primera.tramos[0].cuerpos[0].id)
+  })
+
+  test('cambiar la profundidad mueve el ancho del esquinero y el segundo tramo', () => {
+    const datos = form({
+      ubicacion: 'esquina',
+      brazoA: '128',
+      brazoB: '84',
+      esquinaConfirmada: true,
+    })
+    const ids = nuevoIdDePrueba()
+    const primera = muebleDelFormulario(base(), datos, ids)
+    const segunda = muebleDelFormulario(primera, { ...datos, profundidad: '60' }, ids)
+    expect(segunda.tramos[0].cuerpos[0].ancho).toBe(60)
+    expect(segunda.tramos[1].anchoEspacio).toBe(24)
+  })
+
+  test('volver a esta pantalla no borra los cuerpos que cargó la pantalla 4', () => {
+    const conCuerpos: MuebleGuardado = {
+      ...base(),
+      tramos: [
+        {
+          anchoEspacio: 270,
+          cuerpos: [cuerpoPorDefecto('c-viejo', 'puertas', 120)],
+          uniones: [],
+          extremoIzq: 'visible',
+          extremoDer: 'visible',
+        },
+      ],
+    }
+    const m = muebleDelFormulario(conCuerpos, form({ anchoEspacio: '300' }), nuevoIdDePrueba())
+    expect(m.tramos[0].cuerpos.map((c) => c.id)).toEqual(['c-viejo'])
+    expect(m.tramos[0].anchoEspacio).toBe(300)
+  })
+
+  test('el esquinero entra adelante de los cuerpos que ya había, con su unión', () => {
+    const conCuerpos: MuebleGuardado = {
+      ...base(),
+      tramos: [
+        {
+          anchoEspacio: 128,
+          cuerpos: [cuerpoPorDefecto('c-viejo', 'puertas', 60)],
+          uniones: [],
+          extremoIzq: 'visible',
+          extremoDer: 'visible',
+        },
+      ],
+    }
+    const m = muebleDelFormulario(
+      conCuerpos,
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.tramos[0].cuerpos.map((c) => c.tipo)).toEqual(['esquinero', 'puertas'])
+    // uniones = cuerpos - 1, o el motor avisa uniones_descuadradas.
+    expect(m.tramos[0].uniones).toHaveLength(m.tramos[0].cuerpos.length - 1)
+  })
+})
+
+describe('el formulario de un mueble ya guardado', () => {
+  test('vuelve con las medidas y el ancho de la pared', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ anchoEspacio: '270', nombre: 'Bajo mesada de la cocina' }),
+      nuevoIdDePrueba(),
+    )
+    expect(formularioDe(m)).toMatchObject({
+      arquetipo: 'bajo_mesada',
+      nombre: 'Bajo mesada de la cocina',
+      alto: '74',
+      profundidad: '56',
+      anchoEspacio: '270',
+    })
+  })
+
+  test('una esquina guardada vuelve con los dos brazos, no con los dos anchos', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      nuevoIdDePrueba(),
+    )
+    // El segundo tramo guarda 28, y el brazo B es 84: hay que devolverle la
+    // profundidad que la esquina se comió. Es la cuenta de descripcionMueble
+    // vista al revés.
+    expect(formularioDe(m)).toMatchObject({
+      ubicacion: 'esquina',
+      brazoA: '128',
+      brazoB: '84',
+      esquinaConfirmada: true,
+    })
+  })
+
+  test('sin mueble es el formulario vacío', () => {
+    expect(formularioDe(null)).toEqual(FORMULARIO_VACIO)
+    expect(hayArquetipo(FORMULARIO_VACIO)).toBe(false)
+  })
+})
+
+describe('mismosCampos', () => {
+  test('el muebleId no cuenta como cambio: si contara, el guardado se cicla', () => {
+    const a = { ...form(), muebleId: null }
+    const b = { ...form(), muebleId: 'm1' }
+    expect(mismosCampos(a, b)).toBe(true)
+  })
+
+  test('una medida distinta sí cuenta', () => {
+    expect(mismosCampos(form(), form({ alto: '80' }))).toBe(false)
+  })
+
+  test('confirmar la esquina cuenta como cambio', () => {
+    expect(mismosCampos(form(), form({ esquinaConfirmada: true }))).toBe(false)
+  })
+})
