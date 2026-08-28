@@ -45,6 +45,7 @@ import {
 import { usePresupuestoEnCurso } from '../estado/presupuestoEnCurso.ts'
 import { abrirPresupuestoDesdeLaBase } from '../estado/abrirPresupuesto.ts'
 import { contiene, normalizar } from './texto.ts'
+import { comoListaDelMotor, intentarTotalEfectivo } from './totales.ts'
 import { origenAMano } from '../pantallas/precios/textos.ts'
 import { cotizarMueble, cuerpoVacio, piezasDeMueble, validarMueble } from '../motor/motor.ts'
 import { sembrar } from './semillas.ts'
@@ -743,6 +744,111 @@ describe('conversion de MuebleGuardado al Mueble del motor', () => {
     expect(muebles.length).toBe(2)
     expect(avisos.length).toBe(1)
     expect(avisos[0].muebleId).toBe('m2')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El total en vivo de la pantalla 4
+//
+// La pantalla 4 no espera al guardado para mostrar el total: llama a
+// `intentarTotalEfectivo` en memoria con cada tecla, porque el numero tiene que
+// moverse mientras el cliente mira y el autoguardado tiene 400 ms de espera.
+// Ese camino es distinto del de `guardarPresupuesto` y merece su propia prueba.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('el total del presupuesto, calculado en memoria', () => {
+  let catalogo: Acabado[]
+  let cliente: Cliente
+
+  beforeEach(async () => {
+    await sembrar(db)
+    catalogo = await db.acabados.toArray()
+    cliente = await crearCliente(db, { nombre: 'QTH SRL', tipo: 'empresa' })
+  })
+
+  const buscar = (nombre: string) => {
+    const a = catalogo.find((x) => x.nombre === nombre)
+    if (!a) throw new Error(`No hay acabado "${nombre}"`)
+    return a
+  }
+
+  async function conMuebles(muebles: MuebleGuardado[]) {
+    const p = await crearPresupuesto(db, cliente.id)
+    const lista = await listaVigente(db)
+    if (!lista) throw new Error('sin lista')
+    return intentarTotalEfectivo({ ...p, muebles }, comoListaDelMotor(lista), catalogo)
+  }
+
+  test('sin muebles el total es cero, y eso no es una falla', async () => {
+    const intento = await conMuebles([])
+    expect(intento.ok && intento.total).toBe(0)
+  })
+
+  test('con varios muebles suma los tres', async () => {
+    const blanco = buscar('Blanco liso')
+    const uno = muebleGuardado(blanco.id, blanco.id, { id: 'm1' })
+    const dos = muebleGuardado(blanco.id, blanco.id, { id: 'm2' })
+    const tres = muebleGuardado(blanco.id, blanco.id, { id: 'm3' })
+
+    const solo = await conMuebles([uno])
+    const tresJuntos = await conMuebles([uno, dos, tres])
+
+    if (!solo.ok || !tresJuntos.ok) throw new Error('no cotizo')
+    expect(tresJuntos.total).toBe(solo.total * 3)
+  })
+
+  test('cada mueble lleva su propio multiplicador de mano de obra', async () => {
+    const blanco = buscar('Blanco liso')
+    const normal = muebleGuardado(blanco.id, blanco.id, { id: 'm1' })
+    const caro = muebleGuardado(blanco.id, blanco.id, { id: 'm2', multiplicadorManoObra: 5 })
+
+    const solo = await conMuebles([normal])
+    const ambos = await conMuebles([normal, caro])
+
+    if (!solo.ok || !ambos.ok) throw new Error('no cotizo')
+    // El segundo con el doble de multiplicador cuesta el doble que el primero.
+    expect(ambos.total).toBe(solo.total * 3)
+  })
+
+  test('un mueble a medio cargar cotiza igual: no hay falla', async () => {
+    // Es el estado en el que se abre la pantalla 4 con una esquina recien
+    // creada: un tramo con el esquinero y otro vacio.
+    const blanco = buscar('Blanco liso')
+    const aMedias = muebleGuardado(blanco.id, blanco.id, {
+      tramos: [
+        {
+          anchoEspacio: 128,
+          cuerpos: [cuerpoVacio('e1', 'esquinero', 56)],
+          uniones: [],
+          extremoIzq: 'oculto',
+          extremoDer: 'visible',
+        },
+        { anchoEspacio: 28, cuerpos: [], uniones: [], extremoIzq: 'oculto', extremoDer: 'visible' },
+      ],
+    })
+
+    const intento = await conMuebles([aMedias])
+    expect(intento.ok).toBe(true)
+    expect(intento.ok && intento.total).toBeGreaterThan(0)
+  })
+
+  test('sin precio para el material, devuelve la falla en vez de tirar', async () => {
+    // Es lo que la barra de la pantalla 4 muestra apagado, con el aviso de la
+    // pantalla 1: el total que se ve ya no corresponde a ningun precio real.
+    const blanco = buscar('Blanco liso')
+    const p = await crearPresupuesto(db, cliente.id)
+    const lista = await listaVigente(db)
+    if (!lista) throw new Error('sin lista')
+
+    const sinPlaca = { ...comoListaDelMotor(lista), items: {} }
+    const intento = intentarTotalEfectivo(
+      { ...p, muebles: [muebleGuardado(blanco.id, blanco.id)] },
+      sinPlaca,
+      catalogo,
+    )
+
+    expect(intento.ok).toBe(false)
+    if (!intento.ok) expect(intento.falla.motivo).toBe('falta_precio')
   })
 })
 
