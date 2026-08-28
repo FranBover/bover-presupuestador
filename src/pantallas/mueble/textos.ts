@@ -1,4 +1,5 @@
-import type { Confianza } from '../../motor/motor.ts'
+import type { Confianza, Extremo } from '../../motor/motor.ts'
+import type { Ubicacion } from './logica.ts'
 
 // Los textos de la pantalla 3. La regla de DECISIONES-TECNICAS 0: si un texto
 // lleva una cantidad adentro, se arma en una funcion pura y se testea completo.
@@ -11,6 +12,10 @@ export const ETIQUETAS = {
   alto: 'Alto (cm)',
   profundidad: 'Profundidad (cm)',
   anchoEspacio: 'Ancho del espacio (cm)',
+  ubicacion: '¿Dónde va?',
+  ladoPared: '¿De qué lado está la pared?',
+  izquierda: 'A la izquierda',
+  derecha: 'A la derecha',
 } as const
 
 export const CONTINUAR = 'Continuar'
@@ -32,6 +37,44 @@ export const AYUDA_NOMBRE = 'Es el título con el que sale en el presupuesto.'
  */
 export const AYUDA_ANCHO_ESPACIO =
   'Es el ancho de la pared, no el del mueble. En la pantalla siguiente se va descontando lo que ocupás.'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La ubicacion
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const UBICACIONES: Record<Ubicacion, string> = {
+  entre_paredes: 'Entre paredes',
+  contra_pared: 'Contra una pared',
+  suelto: 'Suelto',
+  esquina: 'En esquina',
+}
+
+export function nombreDeUbicacion(ubicacion: Ubicacion): string {
+  return UBICACIONES[ubicacion]
+}
+
+/**
+ * Lo que se pregunta cuando eligio "contra una pared" y todavia no dijo cual.
+ *
+ * No bloquea: mientras no conteste quedan los dos extremos visibles, que es la
+ * opcion cara. Lo que no puede pasar es que no se le pregunte.
+ */
+export const FALTA_EL_LADO = 'Decime de qué lado está la pared y el otro extremo queda a la vista.'
+
+const NOMBRE_DE_EXTREMO: Record<Extremo, string> = {
+  visible: 'a la vista',
+  oculto: 'contra la pared',
+  sin_lateral: 'sin lateral',
+}
+
+/**
+ * Lo que quedan los dos extremos, dicho en castellano y no en el nombre del
+ * campo. Es la unica forma de que Fernando pueda ver que se equivoco de lado
+ * antes de llegar a la pantalla 4.
+ */
+export function resumenDeExtremos(izq: Extremo, der: Extremo): string {
+  return `Lado izquierdo ${NOMBRE_DE_EXTREMO[izq]}, lado derecho ${NOMBRE_DE_EXTREMO[der]}. Se cambia tocando el extremo en la pantalla siguiente.`
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El sello de los presets

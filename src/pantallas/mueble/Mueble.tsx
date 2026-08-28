@@ -8,9 +8,12 @@ import type { Arquetipo } from '../../datos/tipos.ts'
 import {
   aplicarPreset,
   ARQUETIPOS,
+  extremosDe,
   formularioDe,
   presetDe,
   type FormularioMueble,
+  type LadoPared,
+  type Ubicacion,
 } from './logica.ts'
 import {
   AYUDA_ANCHO_ESPACIO,
@@ -18,9 +21,12 @@ import {
   CONTINUAR,
   ETIQUETAS,
   explicacionDePreset,
+  FALTA_EL_LADO,
+  resumenDeExtremos,
   selloDePreset,
   SIN_ARQUETIPO,
   TITULO,
+  UBICACIONES,
 } from './textos.ts'
 
 /**
@@ -48,7 +54,14 @@ export function Mueble() {
     store.setState(aplicarPreset(store.getState(), arquetipo))
   }
 
+  function elegirUbicacion(ubicacion: Ubicacion) {
+    // Cambiar de ubicacion olvida el lado: el de la alacena anterior no dice
+    // nada de esta.
+    store.setState({ ubicacion, ladoPared: null })
+  }
+
   const preset = estado.arquetipo ? presetDe(estado.arquetipo) : null
+  const extremos = extremosDe(estado.ubicacion, estado.ladoPared)
 
   return (
     <Marco
@@ -138,6 +151,57 @@ export function Mueble() {
               inputMode="numeric"
               ayuda={AYUDA_ANCHO_ESPACIO}
             />
+
+            {/* La ubicacion va ULTIMA, como los campos de empresa en la
+                pantalla 2: lo que aparece y desaparece —el lado de la pared,
+                los dos brazos— tiene que crecer hacia abajo y no empujar lo
+                que Fernando esta tocando. */}
+            <div>
+              <p className="text-sm text-tinta-2">{ETIQUETAS.ubicacion}</p>
+              <div
+                role="radiogroup"
+                aria-label={ETIQUETAS.ubicacion}
+                className="mt-1 grid grid-cols-2 gap-2"
+              >
+                {(Object.keys(UBICACIONES) as Ubicacion[]).map((u) => (
+                  <BotonDeOpcion
+                    key={u}
+                    etiqueta={UBICACIONES[u]}
+                    elegido={estado.ubicacion === u}
+                    alElegir={() => elegirUbicacion(u)}
+                  />
+                ))}
+              </div>
+
+              {estado.ubicacion === 'contra_pared' && (
+                <div className="mt-3">
+                  <p className="text-sm text-tinta-2">{ETIQUETAS.ladoPared}</p>
+                  <div
+                    role="radiogroup"
+                    aria-label={ETIQUETAS.ladoPared}
+                    className="mt-1 flex gap-2"
+                  >
+                    {(['izquierda', 'derecha'] as LadoPared[]).map((lado) => (
+                      <BotonDeOpcion
+                        key={lado}
+                        etiqueta={ETIQUETAS[lado]}
+                        elegido={estado.ladoPared === lado}
+                        alElegir={() => store.setState({ ladoPared: lado })}
+                      />
+                    ))}
+                  </div>
+                  {estado.ladoPared === null && (
+                    <p className="mt-1 text-xs text-tinta-3">{FALTA_EL_LADO}</p>
+                  )}
+                </div>
+              )}
+
+              {estado.ubicacion !== null && (
+                <p className="mt-2 text-xs text-tinta-2">
+                  {resumenDeExtremos(extremos.izq, extremos.der)}
+                </p>
+              )}
+            </div>
           </>
         )}
       </div>
@@ -151,6 +215,31 @@ export function Mueble() {
 function medidasDelPreset(alto: number | null, profundidad: number | null): string | null {
   if (alto === null || profundidad === null) return null
   return `${alto} × ${profundidad}`
+}
+
+/** Un boton de un grupo de opciones, con el alto tocable. */
+function BotonDeOpcion({
+  etiqueta,
+  elegido,
+  alElegir,
+}: {
+  etiqueta: string
+  elegido: boolean
+  alElegir: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={elegido}
+      onClick={alElegir}
+      className={`tocable h-11 flex-1 rounded-lg border px-2 text-base ${
+        elegido ? 'border-verde bg-verde text-white' : 'border-linea bg-white text-tinta'
+      }`}
+    >
+      {etiqueta}
+    </button>
+  )
 }
 
 function TarjetaDeArquetipo({

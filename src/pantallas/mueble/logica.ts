@@ -1,4 +1,4 @@
-import type { Confianza } from '../../motor/motor.ts'
+import type { Confianza, Extremo } from '../../motor/motor.ts'
 import type { Arquetipo, MuebleGuardado } from '../../datos/tipos.ts'
 
 // La logica pura de la pantalla 3. Nada de React y nada de base: recibe datos y
@@ -126,6 +126,64 @@ export function textoDeMedida(valor: number | null): string {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// La ubicacion, y los extremos que deja puestos
+//
+// ESPECIFICACION 6.3. La ubicacion no es un dato que se guarde: es una forma
+// corta de contestar las dos preguntas que si se guardan, que son si cada
+// extremo del tramo SE VE. Un extremo visible va en placa revestida y uno
+// oculto en placa blanca, que es mas barata, asi que equivocarse es un panel
+// revestido donde no se ve, o uno blanco donde si.
+//
+// `sin_lateral` NO es el valor por defecto de ninguna ubicacion. Es una
+// decision de Fernando para ahorrarse un panel resolviendo con el fondo, y se
+// elige tocando el extremo en la pantalla 4. La ubicacion dice si el extremo se
+// ve, no si existe.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type Ubicacion = 'entre_paredes' | 'contra_pared' | 'suelto' | 'esquina'
+
+/** De que lado esta la pared, cuando esta contra una sola. */
+export type LadoPared = 'izquierda' | 'derecha'
+
+export interface Extremos {
+  izq: Extremo
+  der: Extremo
+}
+
+/** Los dos extremos visibles: lo que se asume mientras no eligio nada. */
+const LOS_DOS_VISIBLES: Extremos = { izq: 'visible', der: 'visible' }
+
+/**
+ * Los extremos por defecto del tramo, segun donde va el mueble.
+ *
+ * Mientras no eligio ubicacion —y mientras eligio "contra una pared" pero
+ * todavia no dijo de que lado— quedan los dos visibles. Es la opcion cara a
+ * proposito, la misma regla que usa la conversion con el acabado exterior
+ * desconocido: un panel revestido de mas es un presupuesto que se discute, y
+ * uno de menos es un panel blanco a la vista de todos.
+ *
+ * En la esquina el extremo del vertice queda oculto —ahi se juntan los dos
+ * brazos— y el otro visible. Vale para los dos tramos: los dos arrancan en el
+ * vertice, que es el x = 0 de ESPECIFICACION 4.3.
+ */
+export function extremosDe(ubicacion: Ubicacion | null, lado: LadoPared | null = null): Extremos {
+  switch (ubicacion) {
+    case 'entre_paredes':
+      return { izq: 'oculto', der: 'oculto' }
+    case 'contra_pared':
+      if (lado === 'izquierda') return { izq: 'oculto', der: 'visible' }
+      if (lado === 'derecha') return { izq: 'visible', der: 'oculto' }
+      return LOS_DOS_VISIBLES
+    case 'suelto':
+      return LOS_DOS_VISIBLES
+    case 'esquina':
+      return { izq: 'oculto', der: 'visible' }
+    default:
+      return LOS_DOS_VISIBLES
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // El formulario
 //
 // Todo como texto, igual que en la pantalla 2: un campo vacio es la cadena
@@ -151,6 +209,10 @@ export interface FormularioMueble {
    * anchos salen de los brazos.
    */
   anchoEspacio: string
+  /** null hasta que toca una de las cuatro. Ver extremosDe. */
+  ubicacion: Ubicacion | null
+  /** Solo con `contra_pared`, y null hasta que contesta de que lado. */
+  ladoPared: LadoPared | null
 }
 
 export const FORMULARIO_VACIO: FormularioMueble = {
@@ -159,6 +221,8 @@ export const FORMULARIO_VACIO: FormularioMueble = {
   alto: '',
   profundidad: '',
   anchoEspacio: '',
+  ubicacion: null,
+  ladoPared: null,
 }
 
 /**
@@ -174,6 +238,12 @@ export function formularioDe(mueble: MuebleGuardado | null): FormularioMueble {
     // El del primer tramo. Con un solo tramo es EL ancho del espacio; con dos
     // —la esquina— los dos salen de los brazos y este campo no se muestra.
     anchoEspacio: textoDeMedida(mueble.tramos[0]?.anchoEspacio ?? null),
+    // La ubicacion no se guarda: se guardan los extremos, que es lo que el
+    // motor necesita. Volver a entrar no la reconstruye, y no hace falta —
+    // reconstruirla mentiria en cuanto Fernando toque un extremo en la pantalla
+    // 4, que es justo donde esos tres estados se editan de verdad.
+    ubicacion: mueble.tramos.length > 1 ? 'esquina' : null,
+    ladoPared: null,
   }
 }
 
