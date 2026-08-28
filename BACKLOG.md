@@ -51,8 +51,8 @@ port no corrían, porque `motor.test.ts` importaba de una ruta que no existía y
 - [x] **Pantalla 3 · Mueble**: seis arquetipos con presets, ancho del espacio, ubicación
 - [x] Caso esquina: pedir los dos brazos desde el vértice, crear el cuerpo esquinero
 - [x] **Pantalla 4 · Cuerpos**: la barra proporcional, contador de ancho, agregar cuerpo
-- [ ] Uniones tocables: línea fina = un panel, línea gruesa = dos
-- [ ] Extremos tocables con los tres estados
+- [x] Uniones tocables: línea fina = un panel, línea gruesa = dos
+- [x] Extremos tocables con los tres estados
 - [ ] **Pantalla 5 · Contenido**: pictogramas, pregunta de seguimiento, defaults correctos
 - [ ] **Pantalla 6 · Terminaciones**, arrancando con los valores del mueble anterior
 - [x] Barra de total en vivo, presente desde la pantalla 4
