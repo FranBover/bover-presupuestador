@@ -69,8 +69,20 @@ export function Hoja({
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className={`flex max-h-[85dvh] flex-col rounded-t-2xl border-t border-linea bg-papel
-                    ${sobreLaBarra ? '' : 'pb-[env(safe-area-inset-bottom)]'}`}
+        // El techo es el ALTO DISPONIBLE menos la franja de tocar afuera, no
+        // una fraccion de la pantalla.
+        //
+        // Con `85dvh` la hoja se medía contra el viewport entero, que no es
+        // donde vive: arriba de la barra y arriba del teclado queda bastante
+        // menos que eso. Con el teclado numerico abierto —215 px— y la barra de
+        // la pantalla 4 —dos filas— una hoja de 85dvh no entra en su propio
+        // contenedor y se desborda por arriba, que es justo donde esta el titulo
+        // y el boton de cerrar.
+        //
+        // Aparecio con la hoja de contenido de la 3.6, que es la primera larga
+        // de verdad: grilla, pregunta, tres campos, avisos y borrar.
+        className={`flex max-h-[calc(100%-4rem)] flex-col rounded-t-2xl border-t border-linea
+                    bg-papel ${sobreLaBarra ? '' : 'pb-[env(safe-area-inset-bottom)]'}`}
       >
         <header className="flex items-center gap-3 border-b border-linea px-4 py-3">
           <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-tinta">{titulo}</h2>
