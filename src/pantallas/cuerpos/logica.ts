@@ -6,6 +6,7 @@ import {
   sinCuerpoEn,
   type Cuerpo,
   type Extremo,
+  type Material,
   type TipoCuerpo,
   type Union,
 } from '../../motor/motor.ts'
@@ -438,7 +439,24 @@ export function filasDeTramo(tramo: TramoGuardado, profundidad: number): FilaDeL
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Cuánto sale un mueble, o null si no se puede calcular. */
-export type Cotizador = (mueble: MuebleGuardado) => number | null
+/** Lo que cuesta un mueble, y cuántas placas de cada material se compran. */
+export interface Cotizacion {
+  total: number
+  placas: PlacasDeUnMaterial[]
+}
+
+export interface PlacasDeUnMaterial {
+  material: Material
+  placas: number
+}
+
+export type Cotizador = (mueble: MuebleGuardado) => Cotizacion | null
+
+/** Cuántas placas de un material se compran de más (positivo) o de menos. */
+export interface CambioDePlacas {
+  material: Material
+  placas: number
+}
 
 export interface OpcionConPrecio<T> {
   valor: T
@@ -452,10 +470,45 @@ export interface OpcionConPrecio<T> {
    */
   diferencia: number | null
   esActual: boolean
+  /**
+   * Qué placas se compran de más o de menos contra la opción puesta.
+   *
+   * Es la CAUSA de la diferencia, y hace falta porque el precio marginal de un
+   * panel no es el panel: es el escalón de media placa que cruza o no cruza
+   * (DEUDA-MOTOR 20). Sin esto, un número solo no se puede explicar.
+   */
+  placasQueCambian: CambioDePlacas[]
+  /**
+   * Si la diferencia contradice al material.
+   *
+   * O sea: la opción que usa la placa más cara —o más placa— sale más barata, o
+   * al revés. Pasa de verdad y es la trampa de esta pantalla: en la cocina en L
+   * de QTH, la punta revestida sale 127.875 menos que la blanca. Mostrado sin
+   * explicar se lee como "la revestida es más barata", que es un consejo malo
+   * en la mano de Fernando delante de un cliente.
+   */
+  enContraDelMaterial: boolean
 }
 
 export const UNIONES: readonly Union[] = ['doble', 'compartida']
 export const EXTREMOS: readonly Extremo[] = ['visible', 'oculto', 'sin_lateral']
+
+/**
+ * Cuánto material se espera que gaste cada opción, de menos a más.
+ *
+ * No es el precio: es el orden que se deduce de ESPECIFICACION 5.2 y 5.3. Sin
+ * panel no corta nada, oculto corta placa blanca, visible corta revestida, que
+ * es la cara. Una unión compartida lleva un panel menos que una doble.
+ *
+ * Sirve para una sola cosa: darse cuenta de cuándo el precio dice lo contrario
+ * de lo que dice el material, que es cuando hay que explicar por qué.
+ */
+export const GASTO_DE_UNION: Record<Union, number> = { compartida: 0, doble: 1 }
+export const GASTO_DE_EXTREMO: Record<Extremo, number> = {
+  sin_lateral: 0,
+  oculto: 1,
+  visible: 2,
+}
 
 /** El mueble con otra unión en el lugar que se le diga. */
 export function conUnion(
@@ -504,23 +557,55 @@ function conTramo(
  * que el cliente escucha, y mostrar acá el del mueble solo obligaría a Fernando
  * a hacer la resta de cabeza para saber qué le va a decir.
  */
-export function opcionesConPrecio<T>(
+export function opcionesConPrecio<T extends string>(
   opciones: readonly T[],
   actual: T,
   aplicar: (valor: T) => MuebleGuardado,
   cotizar: Cotizador,
+  gasto: Record<T, number>,
 ): OpcionConPrecio<T>[] {
-  const totalActual = cotizar(aplicar(actual))
+  const laPuesta = cotizar(aplicar(actual))
 
   return opciones.map((valor) => {
-    const total = valor === actual ? totalActual : cotizar(aplicar(valor))
+    const esActual = valor === actual
+    const cotizacion = esActual ? laPuesta : cotizar(aplicar(valor))
+
+    const diferencia =
+      cotizacion === null || laPuesta === null ? null : cotizacion.total - laPuesta.total
+
+    const placasQueCambian =
+      cotizacion === null || laPuesta === null
+        ? []
+        : diferenciaDePlacas(laPuesta.placas, cotizacion.placas)
+
     return {
       valor,
-      total,
-      diferencia: total === null || totalActual === null ? null : total - totalActual,
-      esActual: valor === actual,
+      total: cotizacion?.total ?? null,
+      diferencia,
+      esActual,
+      placasQueCambian,
+      // Barata usando más material, o cara usando menos: las dos contradicen.
+      enContraDelMaterial:
+        diferencia !== null && diferencia !== 0 && diferencia < 0 === gasto[valor] > gasto[actual],
     }
   })
+}
+
+/** Qué placas cambian entre dos consumos, con signo y sin las que no se mueven. */
+export function diferenciaDePlacas(
+  antes: PlacasDeUnMaterial[],
+  despues: PlacasDeUnMaterial[],
+): CambioDePlacas[] {
+  const materiales = [...new Set([...antes, ...despues].map((p) => p.material))]
+  const cuantas = (lista: PlacasDeUnMaterial[], material: Material) =>
+    lista.find((p) => p.material === material)?.placas ?? 0
+
+  return materiales
+    .map((material) => ({
+      material,
+      placas: cuantas(despues, material) - cuantas(antes, material),
+    }))
+    .filter((c) => c.placas !== 0)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

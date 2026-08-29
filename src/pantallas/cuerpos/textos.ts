@@ -1,4 +1,10 @@
-import { ESPESOR, type Extremo, type TipoCuerpo, type Union } from '../../motor/motor.ts'
+import {
+  ESPESOR,
+  type Extremo,
+  type Material,
+  type TipoCuerpo,
+  type Union,
+} from '../../motor/motor.ts'
 import { formatearPesos, interpretarMedida } from '../../formato.ts'
 import type { EstadoDelTramo, LadoDelTramo } from './logica.ts'
 
@@ -269,7 +275,7 @@ export const ESTADO_DE_EXTREMO: Record<Extremo, { nombre: string; que: string }>
   },
   oculto: {
     nombre: 'Contra la pared',
-    que: 'La punta queda contra una pared y no se ve. Va en placa blanca, que es más barata.',
+    que: 'La punta queda contra una pared y no se ve. Va en placa blanca.',
   },
   sin_lateral: {
     nombre: 'Sin panel',
@@ -285,7 +291,7 @@ export const ESTADO_DE_UNION: Record<Union, { nombre: string; que: string }> = {
   },
   compartida: {
     nombre: 'Un panel compartido',
-    que: 'Las dos secciones comparten el mismo lateral. Se ahorra un panel entero y el mueble ocupa 1,8 cm menos de pared.',
+    que: 'Las dos secciones comparten el mismo lateral: es una caja sola dividida, no dos cajas pegadas. Lleva un panel menos y ocupa 1,8 cm menos de pared.',
   },
 }
 
@@ -338,6 +344,77 @@ export function diferenciaDePrecio(diferencia: number | null): string {
   return `${diferencia < 0 ? '−' : '+'}$${formatearPesos(Math.abs(diferencia))}`
 }
 
+const NOMBRE_DE_MATERIAL: Record<Material, string> = {
+  blanca: 'blanca',
+  revestida: 'revestida',
+  fondo: 'de fondo',
+}
+
+const CUANTAS = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis']
+
+/**
+ * Una cantidad de placas, dicha como se dice.
+ *
+ * Se compran de a media (ESPECIFICACION 5.4), así que `0,5` es "media placa" y
+ * `1,5` es "una placa y media". De seis para arriba en dígitos, que es donde la
+ * palabra estorba más de lo que ayuda.
+ */
+export function enPlacas(cantidad: number): string {
+  const enteras = Math.floor(cantidad)
+  const conMedia = cantidad - enteras >= 0.5
+
+  if (enteras === 0) return conMedia ? 'media placa' : 'ninguna placa'
+
+  const numero = enteras < CUANTAS.length ? CUANTAS[enteras] : String(enteras)
+  const sustantivo = enteras === 1 ? 'placa' : 'placas'
+  return conMedia ? `${numero} ${sustantivo} y media` : `${numero} ${sustantivo}`
+}
+
+/**
+ * Qué placas se compran de más o de menos, dicho en una frase.
+ *
+ * "media placa blanca menos", "una placa revestida más". Es la causa de la
+ * diferencia de precio, no un adorno: el precio marginal de un panel no es el
+ * panel, es el escalón de media placa que cruza o que no cruza.
+ */
+export function cambioDePlacas(cambios: { material: Material; placas: number }[]): string {
+  const partes = cambios.map(
+    (c) =>
+      `${enPlacas(Math.abs(c.placas))} ${NOMBRE_DE_MATERIAL[c.material]} ${c.placas < 0 ? 'menos' : 'más'}`,
+  )
+  if (partes.length === 0) return ''
+  if (partes.length === 1) return partes[0]
+  return `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`
+}
+
+/**
+ * Lo que se lee debajo de una opción: cuánto cambia el precio y, cuando hace
+ * falta, POR QUÉ.
+ *
+ * El "por qué" no es opcional cuando **la diferencia va en contra del
+ * material**: la opción que usa la placa cara sale más barata, o la que usa
+ * menos placa sale más cara. Pasa de verdad —en la cocina en L de QTH la punta
+ * revestida sale 127.875 menos que la blanca— y mostrado como un número pelado
+ * se lee como *"la revestida es más barata"*, que es un consejo malo en la mano
+ * de Fernando delante de un cliente. Lo que pasa en realidad es que ese lateral,
+ * sacado de la pila blanca, la hace caer por debajo de un escalón de media
+ * placa. Eso es lo que hay que decir. Ver DEUDA-MOTOR 20.
+ *
+ * Cuando la diferencia va A FAVOR del material, el número solo alcanza: nadie
+ * necesita que le expliquen por qué sacar un panel sale más barato.
+ */
+export function textoDeDiferencia(opcion: {
+  diferencia: number | null
+  placasQueCambian: { material: Material; placas: number }[]
+  enContraDelMaterial: boolean
+}): string {
+  const numero = diferenciaDePrecio(opcion.diferencia)
+  if (!opcion.enContraDelMaterial) return numero
+
+  const causa = cambioDePlacas(opcion.placasQueCambian)
+  return causa ? `${numero} porque se compra ${causa}` : numero
+}
+
 /** El total de una opción, o el guion cuando no se puede calcular. */
 export function totalDeOpcion(total: number | null): string {
   return total === null ? '—' : `$${formatearPesos(total)}`
@@ -363,16 +440,35 @@ export function encabezadoDeExtremo(lado: LadoDelTramo): string {
   return `El panel de la punta ${punta} del mueble. Lo que cambia es de qué placa sale, y si hace falta.`
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// El pie de las hojas
+//
+// Estas dos hojas NO son una forma de abaratar el mueble, y el texto no puede
+// sugerir que lo sean. Medidas cuarenta combinaciones, la mayoría da diferencia
+// cero: las placas se compran de a media (ESPECIFICACION 5.4), media placa son
+// 25.162 cm² y un lateral de 56 × 74 son 4.144, así que un panel solo casi nunca
+// mueve el escalón.
+//
+// La palanca grande del precio es el acabado exterior, que se elige en
+// Terminaciones. Acá se decide **cómo se arma la caja** y **qué se ve**, y el
+// precio es la consecuencia. Prometer un ahorro que nueve de cada diez veces no
+// aparece es la forma más rápida de que Fernando deje de mirar el número.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** De qué se trata la decisión de la unión, más allá del precio. */
+export const MOTIVO_DE_LA_UNION =
+  'Es una decisión de cómo se arma la caja, no de precio: muchas veces el número no cambia.'
+
+/** De qué se trata la decisión del extremo. */
+export const MOTIVO_DEL_EXTREMO =
+  'Es una decisión de qué se ve, no de precio: muchas veces el número no cambia. Lo que lo mueve de verdad es el acabado de afuera, que se elige en Terminaciones.'
+
 /**
  * Por qué todas las opciones cuestan lo mismo, cuando cuestan lo mismo.
  *
- * Pasa seguido y no es un defecto: las placas se cobran **de a media**
- * (ESPECIFICACION 5.4), y media placa son 25.162 cm² mientras un lateral de
- * 56 × 74 son 4.144. Sacar un panel casi nunca alcanza para bajar medio.
- *
- * Sin esta línea, tres precios idénticos hacen parecer que la app no calculó
- * nada. Con ella, dicen algo cierto: que ahí no hay plata en juego, y que la
- * decisión es de carpintería y no de precio.
+ * Sin esta línea, dos o tres precios idénticos hacen parecer que la app no
+ * calculó nada. Con ella dicen algo cierto: que el escalón de media placa no se
+ * movió.
  *
  * Devuelve null cuando sí hay diferencia, que es cuando el número habla solo.
  */
@@ -381,7 +477,7 @@ export function notaDeIgualPrecio(opciones: { diferencia: number | null }[]): st
   if (!opciones.every((o) => o.diferencia === 0)) return null
 
   const cuantas = opciones.length === 2 ? 'Las dos' : 'Las tres'
-  return `${cuantas} cuestan lo mismo. Las placas se compran de a media, y este panel solo no llega a mover media placa: elegí por cómo se arma, no por el precio.`
+  return `${cuantas} cuestan lo mismo: este panel solo no llega a mover media placa, que es como se compran.`
 }
 
 /**
@@ -392,7 +488,34 @@ export function notaDeIgualPrecio(opciones: { diferencia: number | null }[]): st
  * es exactamente cero — no por redondeo, sino porque son lo mismo.
  */
 export const EXTERIOR_BLANCO =
-  'Este mueble es blanco por fuera, así que a la vista y contra la pared salen de la misma placa. La diferencia entre las dos aparece cuando el exterior es revestido.'
+  'Este mueble es blanco por fuera, así que a la vista y contra la pared salen de la misma placa.'
+
+/**
+ * Lo que va al pie de la hoja de la unión: primero de qué se trata, después lo
+ * que haya que aclarar de los números.
+ */
+export function pieDeLaUnion(opciones: { diferencia: number | null }[]): string[] {
+  return [MOTIVO_DE_LA_UNION, notaDeIgualPrecio(opciones)].filter((l): l is string => l !== null)
+}
+
+/**
+ * Lo mismo para el extremo, con la aclaración del exterior blanco cuando toca.
+ *
+ * Con el exterior blanco la nota de igual precio sobra: la razón por la que dos
+ * de las tres cuestan lo mismo no es el escalón, es que son la misma placa.
+ */
+export function pieDelExtremo(
+  opciones: { diferencia: number | null }[],
+  exteriorRevestido: boolean,
+): string[] {
+  const lineas = [MOTIVO_DEL_EXTREMO]
+  if (!exteriorRevestido) lineas.push(EXTERIOR_BLANCO)
+  else {
+    const nota = notaDeIgualPrecio(opciones)
+    if (nota) lineas.push(nota)
+  }
+  return lineas
+}
 
 /**
  * Cuanto tiempo queda a la vista lo que se movio el total.

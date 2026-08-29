@@ -4,8 +4,8 @@ import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
-import type { Extremo, Union } from '../../motor/motor.ts'
-import { exteriorEsRevestido } from '../../datos/conversion.ts'
+import { consumoPlacas, piezasDeMueble, type Extremo, type Union } from '../../motor/motor.ts'
+import { aMuebleDelMotor, exteriorEsRevestido } from '../../datos/conversion.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { avisoDeFalla, formatearPesos } from '../../formato.ts'
@@ -27,6 +27,7 @@ import {
   filasDeTramo,
   type AnchoEscrito,
   type BloqueDeBarra,
+  type Cotizacion,
   type FilaDeLista,
   type LadoDelTramo,
 } from './logica.ts'
@@ -148,7 +149,7 @@ export function Cuerpos() {
    * lugar que el total de la barra —el motor, en memoria— asi que el numero de
    * la opcion que elige y el que despues aparece arriba son el mismo.
    */
-  const cotizar = (candidato: MuebleGuardado): number | null => {
+  const cotizar = (candidato: MuebleGuardado): Cotizacion | null => {
     const intento = intentarTotalEfectivo(
       {
         ...presupuesto,
@@ -157,7 +158,19 @@ export function Cuerpos() {
       comoListaDelMotor(lista),
       acabados,
     )
-    return intento.ok ? intento.total : null
+    if (!intento.ok) return null
+
+    // Las placas son las del MUEBLE, no las del presupuesto, y alcanzan para
+    // explicar la diferencia: cada mueble se cotiza por separado y se suma
+    // (ESPECIFICACION 5.6), asi que las placas no se comparten entre muebles.
+    const { mueble: delMotor } = aMuebleDelMotor(candidato, acabados)
+    return {
+      total: intento.total,
+      placas: consumoPlacas(piezasDeMueble(delMotor)).map((c) => ({
+        material: c.material,
+        placas: c.placas,
+      })),
+    }
   }
 
   const tramos = estado.mueble.tramos

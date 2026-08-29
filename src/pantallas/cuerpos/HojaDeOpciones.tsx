@@ -1,7 +1,7 @@
 import { PARAM_UNION, PARAM_EXTREMO } from '../../rutas/rutas'
 import { Hoja } from '../../superpuestas/Hoja'
 import type { OpcionConPrecio } from './logica.ts'
-import { AHORA, diferenciaDePrecio, totalDeOpcion } from './textos.ts'
+import { AHORA, textoDeDiferencia, totalDeOpcion } from './textos.ts'
 
 /**
  * Una hoja de opciones con su precio, para la unión y para el extremo.
@@ -23,7 +23,7 @@ export function HojaDeOpciones<T extends string>({
   opciones,
   nombreDe,
   explicacionDe,
-  nota,
+  pie,
   alElegir,
 }: {
   parametro: typeof PARAM_UNION | typeof PARAM_EXTREMO
@@ -33,8 +33,8 @@ export function HojaDeOpciones<T extends string>({
   opciones: OpcionConPrecio<T>[]
   nombreDe: (valor: T) => string
   explicacionDe: (valor: T) => string
-  /** Lo que hay que aclarar cuando los numeros solos no alcanzan. */
-  nota?: string | null
+  /** De que se trata la decision, y lo que haya que aclarar de los numeros. */
+  pie: string[]
   alElegir: (valor: T) => void
 }) {
   return (
@@ -68,31 +68,38 @@ export function HojaDeOpciones<T extends string>({
                     </span>
                   </span>
 
-                  <span className="mt-1 flex items-baseline justify-between gap-3">
-                    <span className="text-xs text-tinta-2">{explicacionDe(opcion.valor)}</span>
-                    {/* El número que decide. La que está puesta no lleva
-                        diferencia contra sí misma: lleva que es la que está. */}
-                    <span
-                      className={`shrink-0 text-xs font-semibold ${
-                        opcion.esActual
+                  <span className="mt-1 block text-xs text-tinta-2">
+                    {explicacionDe(opcion.valor)}
+                  </span>
+
+                  {/* El número que decide, en su propia línea: cuando la
+                      diferencia va en contra del material lleva pegada la causa
+                      —"porque se compra media placa blanca menos"— y eso no
+                      entra apretado contra el margen derecho. */}
+                  <span
+                    className={`mt-1 block text-xs font-semibold ${
+                      opcion.esActual
+                        ? 'text-verde'
+                        : (opcion.diferencia ?? 0) < 0
                           ? 'text-verde'
-                          : (opcion.diferencia ?? 0) < 0
-                            ? 'text-verde'
-                            : 'text-tinta-2'
-                      }`}
-                    >
-                      {opcion.esActual ? AHORA : diferenciaDePrecio(opcion.diferencia)}
-                    </span>
+                          : 'text-tinta-2'
+                    }`}
+                  >
+                    {opcion.esActual ? AHORA : textoDeDiferencia(opcion)}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
 
-          {/* Cuando todas cuestan lo mismo, tres numeros iguales sin explicar
-              parecen un error de la app. Con la nota dicen algo cierto: que ahi
-              no hay plata en juego. */}
-          {nota && <p className="mt-3 text-xs text-tinta-2">{nota}</p>}
+          {/* De que se trata la decision, primero, y despues lo que haya que
+              aclarar de los numeros. Esta hoja no es una forma de abaratar el
+              mueble y el pie no puede sugerir que lo sea. */}
+          {pie.map((linea) => (
+            <p key={linea} className="mt-3 text-xs text-tinta-2">
+              {linea}
+            </p>
+          ))}
         </div>
       )}
     </Hoja>

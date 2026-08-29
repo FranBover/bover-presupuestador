@@ -3,14 +3,16 @@ import type { MuebleGuardado } from '../../datos/tipos.ts'
 import type { Union } from '../../motor/motor.ts'
 import { PARAM_UNION } from '../../rutas/rutas'
 import { HojaDeOpciones } from './HojaDeOpciones.tsx'
-import { claveDeUnion, conUnion, leerUnion, opcionesConPrecio, UNIONES } from './logica.ts'
-import type { Cotizador } from './logica.ts'
 import {
-  encabezadoDeUnion,
-  ESTADO_DE_UNION,
-  notaDeIgualPrecio,
-  TITULO_HOJA_UNION,
-} from './textos.ts'
+  claveDeUnion,
+  conUnion,
+  GASTO_DE_UNION,
+  leerUnion,
+  opcionesConPrecio,
+  UNIONES,
+} from './logica.ts'
+import type { Cotizador } from './logica.ts'
+import { encabezadoDeUnion, ESTADO_DE_UNION, pieDeLaUnion, TITULO_HOJA_UNION } from './textos.ts'
 
 /**
  * La hoja del panel del medio.
@@ -44,6 +46,7 @@ export function HojaDeUnion({
     actual,
     (union) => conUnion(mueble, indiceTramo, indiceUnion, union),
     cotizar,
+    GASTO_DE_UNION,
   )
 
   return (
@@ -55,7 +58,7 @@ export function HojaDeUnion({
       opciones={opciones}
       nombreDe={(union) => ESTADO_DE_UNION[union].nombre}
       explicacionDe={(union) => ESTADO_DE_UNION[union].que}
-      nota={notaDeIgualPrecio(opciones)}
+      pie={pieDeLaUnion(opciones)}
       alElegir={(union) => alElegir(indiceTramo, indiceUnion, union)}
     />
   )

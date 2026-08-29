@@ -7,6 +7,7 @@ import {
   claveDeExtremo,
   conExtremo,
   EXTREMOS,
+  GASTO_DE_EXTREMO,
   leerExtremo,
   opcionesConPrecio,
   type Cotizador,
@@ -15,8 +16,7 @@ import {
 import {
   encabezadoDeExtremo,
   ESTADO_DE_EXTREMO,
-  EXTERIOR_BLANCO,
-  notaDeIgualPrecio,
+  pieDelExtremo,
   TITULO_HOJA_EXTREMO,
 } from './textos.ts'
 
@@ -57,6 +57,7 @@ export function HojaDeExtremo({
     actual,
     (estado) => conExtremo(mueble, indiceTramo, lado, estado),
     cotizar,
+    GASTO_DE_EXTREMO,
   )
 
   return (
@@ -68,7 +69,7 @@ export function HojaDeExtremo({
       opciones={opciones}
       nombreDe={(estado) => ESTADO_DE_EXTREMO[estado].nombre}
       explicacionDe={(estado) => ESTADO_DE_EXTREMO[estado].que}
-      nota={exteriorRevestido ? notaDeIgualPrecio(opciones) : EXTERIOR_BLANCO}
+      pie={pieDelExtremo(opciones, exteriorRevestido)}
       alElegir={(estado) => alElegir(indiceTramo, lado, estado)}
     />
   )

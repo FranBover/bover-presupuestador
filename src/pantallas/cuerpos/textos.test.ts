@@ -10,8 +10,15 @@ import {
   ETIQUETA_DE_UNION,
   etiquetaDeExtremo,
   EXTERIOR_BLANCO,
+  cambioDePlacas,
+  enPlacas,
+  MOTIVO_DE_LA_UNION,
+  MOTIVO_DEL_EXTREMO,
   NOMBRE_DE_LADO,
   notaDeIgualPrecio,
+  pieDeLaUnion,
+  pieDelExtremo,
+  textoDeDiferencia,
   tituloDeUnion,
   totalDeOpcion,
   anchoDelRincon,
@@ -198,10 +205,19 @@ describe('los estados de una unión', () => {
     expect(ESTADO_DE_UNION.doble.nombre).not.toBe(ESTADO_DE_UNION.compartida.nombre)
   })
 
-  test('la explicación de compartir dice las dos consecuencias', () => {
-    // Ahorra un panel Y el mueble ocupa 1,8 cm menos. Las dos le importan.
-    expect(ESTADO_DE_UNION.compartida.que).toContain('un panel entero')
+  test('la explicación de compartir dice las dos consecuencias, sin venderlas', () => {
+    // Lleva un panel menos Y ocupa 1,8 cm menos. Las dos le importan. Lo que NO
+    // dice es "se ahorra": con cuarenta combinaciones medidas dando cero, eso
+    // sería prometer algo que casi nunca pasa.
+    expect(ESTADO_DE_UNION.compartida.que).toContain('un panel menos')
     expect(ESTADO_DE_UNION.compartida.que).toContain('1,8 cm menos')
+    expect(ESTADO_DE_UNION.compartida.que).not.toContain('ahorra')
+  })
+
+  test('ninguna de las dos opciones se presenta como más barata', () => {
+    for (const estado of Object.values(ESTADO_DE_UNION)) {
+      expect(estado.que).not.toMatch(/barat|ahorr/i)
+    }
   })
 
   test('la fila dice entre qué dos secciones va', () => {
@@ -222,6 +238,8 @@ describe('los tres estados de un extremo', () => {
 
     expect(ESTADO_DE_EXTREMO.oculto.nombre).toBe('Contra la pared')
     expect(ESTADO_DE_EXTREMO.oculto.que).toContain('blanca')
+    // Dice de qué placa sale, no que sea la barata: el precio es consecuencia.
+    expect(ESTADO_DE_EXTREMO.oculto.que).not.toMatch(/barat|ahorr/i)
 
     expect(ESTADO_DE_EXTREMO.sin_lateral.nombre).toBe('Sin panel')
     // El tercero es el único que no consume placa, y eso es lo que lo hace el
@@ -269,10 +287,10 @@ describe('la diferencia de precio entre dos opciones', () => {
 describe('la nota de cuando todas cuestan lo mismo', () => {
   const igual = (n: number) => Array.from({ length: n }, () => ({ diferencia: 0 }))
 
-  test('con dos opciones iguales dice "las dos" y explica la media placa', () => {
+  test('con dos opciones iguales dice "las dos" y explica el escalón', () => {
     const nota = notaDeIgualPrecio(igual(2))
     expect(nota).toContain('Las dos cuestan lo mismo')
-    expect(nota).toContain('de a media')
+    expect(nota).toContain('media placa')
   })
 
   test('con tres opciones iguales dice "las tres"', () => {
@@ -304,6 +322,166 @@ describe('los encabezados de las hojas', () => {
     // Con el exterior blanco, a la vista y contra la pared son la misma placa, y
     // la diferencia es cero de verdad, no por redondeo.
     expect(EXTERIOR_BLANCO).toContain('la misma placa')
-    expect(EXTERIOR_BLANCO).toContain('revestido')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La causa pegada al número · DEUDA-MOTOR 20
+//
+// Los tres casos: a favor del material, en contra, y cero.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('el texto de la diferencia, con su causa', () => {
+  test('a favor del material: el número solo alcanza', () => {
+    // Sacar un panel sale más barato. Nadie necesita que se lo expliquen.
+    expect(
+      textoDeDiferencia({
+        diferencia: -127875,
+        placasQueCambian: [{ material: 'blanca', placas: -0.5 }],
+        enContraDelMaterial: false,
+      }),
+    ).toBe('−$127.875')
+  })
+
+  test('en contra del material: el número lleva pegado por qué', () => {
+    // El caso de la cocina en L de QTH: la punta REVESTIDA sale más barata que
+    // la blanca. Sin la causa se lee como "la revestida es más barata", que es
+    // un consejo malo en la mano de Fernando delante de un cliente.
+    expect(
+      textoDeDiferencia({
+        diferencia: -127875,
+        placasQueCambian: [{ material: 'blanca', placas: -0.5 }],
+        enContraDelMaterial: true,
+      }),
+    ).toBe('−$127.875 porque se compra media placa blanca menos')
+  })
+
+  test('cero: no hay número ni causa que explicar', () => {
+    expect(
+      textoDeDiferencia({
+        diferencia: 0,
+        placasQueCambian: [],
+        enContraDelMaterial: false,
+      }),
+    ).toBe('Igual precio')
+  })
+
+  test('en contra y subiendo, también dice por qué', () => {
+    // El mismo caso al revés: volver a la punta blanca sale más caro.
+    expect(
+      textoDeDiferencia({
+        diferencia: 127875,
+        placasQueCambian: [{ material: 'blanca', placas: 0.5 }],
+        enContraDelMaterial: true,
+      }),
+    ).toBe('+$127.875 porque se compra media placa blanca más')
+  })
+
+  test('si cambian dos materiales, los dice a los dos', () => {
+    expect(
+      textoDeDiferencia({
+        diferencia: -50000,
+        placasQueCambian: [
+          { material: 'blanca', placas: -1 },
+          { material: 'revestida', placas: 0.5 },
+        ],
+        enContraDelMaterial: true,
+      }),
+    ).toBe('−$50.000 porque se compra una placa blanca menos y media placa revestida más')
+  })
+
+  test('sin precio no se inventa una causa', () => {
+    expect(
+      textoDeDiferencia({
+        diferencia: null,
+        placasQueCambian: [],
+        enContraDelMaterial: false,
+      }),
+    ).toBe('Sin precio')
+  })
+
+  test('en contra pero sin saber qué placas cambiaron, queda el número solo', () => {
+    // No debería pasar —si el precio cambió, cambiaron las placas— pero inventar
+    // una causa sería peor que no darla.
+    expect(
+      textoDeDiferencia({
+        diferencia: -100,
+        placasQueCambian: [],
+        enContraDelMaterial: true,
+      }),
+    ).toBe('−$100')
+  })
+})
+
+describe('las placas dichas como se dicen', () => {
+  test('se compran de a media, así que media placa es media placa', () => {
+    expect(enPlacas(0.5)).toBe('media placa')
+    expect(enPlacas(1)).toBe('una placa')
+    expect(enPlacas(1.5)).toBe('una placa y media')
+    expect(enPlacas(2)).toBe('dos placas')
+    expect(enPlacas(2.5)).toBe('dos placas y media')
+  })
+
+  test('de seis para arriba, en dígitos', () => {
+    expect(enPlacas(6)).toBe('seis placas')
+    expect(enPlacas(7)).toBe('7 placas')
+  })
+
+  test('el cambio dice el material y para qué lado', () => {
+    expect(cambioDePlacas([{ material: 'blanca', placas: -0.5 }])).toBe('media placa blanca menos')
+    expect(cambioDePlacas([{ material: 'revestida', placas: 1 }])).toBe('una placa revestida más')
+    expect(cambioDePlacas([{ material: 'fondo', placas: -1.5 }])).toBe(
+      'una placa y media de fondo menos',
+    )
+    expect(cambioDePlacas([])).toBe('')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El pie de las hojas
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('el pie de la hoja', () => {
+  const iguales = (n: number) => Array.from({ length: n }, () => ({ diferencia: 0 }))
+  const distintas = [{ diferencia: 0 }, { diferencia: -100 }]
+
+  test('la unión dice siempre de qué se trata la decisión', () => {
+    // Y no la vende como una forma de abaratar: con cuarenta combinaciones
+    // medidas dando cero, prometer un ahorro es la forma más rápida de que
+    // Fernando deje de mirar el número.
+    const pie = pieDeLaUnion(distintas)
+    expect(pie[0]).toBe(MOTIVO_DE_LA_UNION)
+    expect(pie[0]).toContain('no de precio')
+    expect(pie).toHaveLength(1)
+  })
+
+  test('y cuando las dos cuestan lo mismo, lo agrega', () => {
+    const pie = pieDeLaUnion(iguales(2))
+    expect(pie).toHaveLength(2)
+    expect(pie[1]).toContain('Las dos cuestan lo mismo')
+  })
+
+  test('el extremo apunta a donde está la palanca de verdad', () => {
+    // La que mueve el precio es el acabado exterior, que es la pantalla 6.
+    expect(MOTIVO_DEL_EXTREMO).toContain('acabado de afuera')
+    expect(MOTIVO_DEL_EXTREMO).toContain('Terminaciones')
+  })
+
+  test('con el exterior blanco explica por qué dos son iguales, y no habla del escalón', () => {
+    // No es redondeo: a la vista y contra la pared son la misma placa.
+    const pie = pieDelExtremo(iguales(3), false)
+    expect(pie).toHaveLength(2)
+    expect(pie[1]).toBe(EXTERIOR_BLANCO)
+    expect(pie.join(' ')).not.toContain('media placa')
+  })
+
+  test('con el exterior revestido y las tres iguales, habla del escalón', () => {
+    const pie = pieDelExtremo(iguales(3), true)
+    expect(pie).toHaveLength(2)
+    expect(pie[1]).toContain('Las tres cuestan lo mismo')
+  })
+
+  test('con el exterior revestido y precios distintos, solo el motivo', () => {
+    expect(pieDelExtremo(distintas, true)).toStrictEqual([MOTIVO_DEL_EXTREMO])
   })
 })

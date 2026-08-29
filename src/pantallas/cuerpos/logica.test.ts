@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import {
   anchoOcupado,
+  consumoPlacas,
   contarLaterales,
   cotizarMueble,
+  piezasDeMueble,
   cuerpoPorDefecto,
   LISTA_CUADERNO,
   type Cuerpo,
@@ -27,6 +29,8 @@ import {
   estadoDelTramo,
   EXTREMOS,
   filasDeTramo,
+  GASTO_DE_EXTREMO,
+  GASTO_DE_UNION,
   leerExtremo,
   leerUnion,
   opcionesConPrecio,
@@ -516,12 +520,23 @@ describe('cambiar un extremo', () => {
 describe('las opciones con su precio', () => {
   const m = mueble([tramo(300, [cuerpo('a', 90), cuerpo('b', 90)], ['doble'])])
 
-  /** Un cotizador de mentira: cada unión compartida sale 100 menos. */
-  const cotizarFalso = (x: MuebleGuardado) =>
-    1000 - x.tramos[0].uniones.filter((u) => u === 'compartida').length * 100
+  /** Un cotizador de mentira: cada unión compartida sale 100 menos y media placa. */
+  const cotizarFalso = (x: MuebleGuardado) => {
+    const compartidas = x.tramos[0].uniones.filter((u) => u === 'compartida').length
+    return {
+      total: 1000 - compartidas * 100,
+      placas: [{ material: 'blanca' as const, placas: 2 - compartidas * 0.5 }],
+    }
+  }
 
   test('la que está puesta se marca, y no lleva diferencia contra sí misma', () => {
-    const opciones = opcionesConPrecio(UNIONES, 'doble', (u) => conUnion(m, 0, 0, u), cotizarFalso)
+    const opciones = opcionesConPrecio(
+      UNIONES,
+      'doble',
+      (u) => conUnion(m, 0, 0, u),
+      cotizarFalso,
+      GASTO_DE_UNION,
+    )
 
     const actual = opciones.find((o) => o.esActual)
     expect(actual?.valor).toBe('doble')
@@ -530,7 +545,13 @@ describe('las opciones con su precio', () => {
   })
 
   test('la otra trae su total y la diferencia, con signo', () => {
-    const opciones = opcionesConPrecio(UNIONES, 'doble', (u) => conUnion(m, 0, 0, u), cotizarFalso)
+    const opciones = opcionesConPrecio(
+      UNIONES,
+      'doble',
+      (u) => conUnion(m, 0, 0, u),
+      cotizarFalso,
+      GASTO_DE_UNION,
+    )
 
     const compartida = opciones.find((o) => o.valor === 'compartida')
     expect(compartida?.total).toBe(900)
@@ -544,6 +565,7 @@ describe('las opciones con su precio', () => {
       'compartida',
       (u) => conUnion(m, 0, 0, u),
       cotizarFalso,
+      GASTO_DE_UNION,
     )
     expect(opciones.find((o) => o.valor === 'doble')?.diferencia).toBe(100)
   })
@@ -554,7 +576,8 @@ describe('las opciones con su precio', () => {
       UNIONES,
       'doble',
       () => m,
-      () => 1000,
+      () => ({ total: 1000, placas: [] }),
+      GASTO_DE_UNION,
     )
     expect(opciones.map((o) => o.diferencia)).toStrictEqual([0, 0])
   })
@@ -565,6 +588,7 @@ describe('las opciones con su precio', () => {
       'doble',
       () => m,
       () => null,
+      GASTO_DE_UNION,
     )
     expect(opciones.every((o) => o.total === null && o.diferencia === null)).toBe(true)
   })
@@ -574,7 +598,8 @@ describe('las opciones con su precio', () => {
       EXTREMOS,
       'oculto',
       (e) => conExtremo(m, 0, 'izq', e),
-      () => 1000,
+      () => ({ total: 1000, placas: [] }),
+      GASTO_DE_EXTREMO,
     )
     expect(opciones.map((o) => o.valor)).toStrictEqual(['visible', 'oculto', 'sin_lateral'])
     expect(opciones.filter((o) => o.esActual).map((o) => o.valor)).toStrictEqual(['oculto'])
@@ -582,25 +607,36 @@ describe('las opciones con su precio', () => {
 
   test('con el motor de verdad, compartir un panel nunca sale más caro', () => {
     // No siempre baja —el redondeo a media placa se lo come— pero subir no puede.
-    const conMotor = (x: MuebleGuardado) =>
-      Math.round(
-        cotizarMueble(
-          {
-            nombre: x.nombre,
-            alto: x.alto,
-            profundidad: x.profundidad,
-            tramos: x.tramos,
-            exteriorRevestido: true,
-            cierreSuavePuertas: false,
-            cierreSuaveCajones: false,
-            llevaManijas: true,
-          },
-          LISTA_CUADERNO,
-          { codigoRevestida: 'placa_revestida_a' },
-        ).efectivo,
-      )
+    const conMotor = (x: MuebleGuardado) => {
+      const delMotor = {
+        nombre: x.nombre,
+        alto: x.alto,
+        profundidad: x.profundidad,
+        tramos: x.tramos,
+        exteriorRevestido: true,
+        cierreSuavePuertas: false,
+        cierreSuaveCajones: false,
+        llevaManijas: true,
+      }
+      return {
+        total: Math.round(
+          cotizarMueble(delMotor, LISTA_CUADERNO, { codigoRevestida: 'placa_revestida_a' })
+            .efectivo,
+        ),
+        placas: consumoPlacas(piezasDeMueble(delMotor)).map((c) => ({
+          material: c.material,
+          placas: c.placas,
+        })),
+      }
+    }
 
-    const opciones = opcionesConPrecio(UNIONES, 'doble', (u) => conUnion(m, 0, 0, u), conMotor)
+    const opciones = opcionesConPrecio(
+      UNIONES,
+      'doble',
+      (u) => conUnion(m, 0, 0, u),
+      conMotor,
+      GASTO_DE_UNION,
+    )
     const compartida = opciones.find((o) => o.valor === 'compartida')
     expect(compartida?.diferencia).not.toBeNull()
     expect(compartida!.diferencia!).toBeLessThanOrEqual(0)
