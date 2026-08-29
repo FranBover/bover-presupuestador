@@ -504,8 +504,8 @@ function PuertaDelRincon({
  * tener un motivo que nosotros no vemos; lo que no puede es no enterarse.
  *
  * Los tres campos quedan abiertos solos en ese estado —lo decide
- * `muestraTodosLosCampos`— asi que el aviso siempre cae al lado de los dos
- * numeros que lo causan.
+ * `muestraTodosLosCampos`— asi que los dos numeros que lo causan estan siempre
+ * a la vista debajo del aviso, y no escondidos detras de otro toque.
  */
 function Avisos({ codigos, profundidad }: { codigos: string[]; profundidad: number }) {
   const textos = codigos

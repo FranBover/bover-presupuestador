@@ -81,13 +81,23 @@ function DibujoBajoPileta() {
   )
 }
 
-/** Hueco: el marco, el piso que no va punteado, y el artefacto que entra. */
+/**
+ * Hueco: el marco, el piso que no va punteado, y el artefacto que entra.
+ *
+ * El artefacto lleva panel de mandos y dos perillas. No es un adorno: sin eso
+ * el dibujo es un rectangulo punteado adentro de otro, o sea lo mismo que
+ * "Personalizado" a tamaño de miniatura, y son dos cosas que no se parecen en
+ * nada. Se vio poniendo los seis botones uno al lado del otro en la pantalla.
+ */
 function DibujoHueco() {
   return (
     <Marco>
       <path d="M2 38V2h28v36" {...TRAZO} />
       <line x1="2" y1="38" x2="30" y2="38" {...AUSENTE} />
-      <rect x="7" y="12" width="18" height="20" rx="1" {...AUSENTE} />
+      <rect x="7" y="12" width="18" height="20" rx="1" {...TRAZO} />
+      <line x1="7" y1="18" x2="25" y2="18" {...TRAZO} />
+      <circle cx="11" cy="15" r="1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="15" r="1" fill="currentColor" stroke="none" />
     </Marco>
   )
 }
@@ -104,11 +114,24 @@ function DibujoEstanteria() {
   )
 }
 
-/** Personalizado: el hueco de una seccion sin nada puesto todavia. */
+/**
+ * Personalizado: tres controles, no un mueble.
+ *
+ * Los otros cinco dibujan un frente de mueble porque contestan **que es** la
+ * seccion. Este contesta **que hago**, asi que dibujar otro mueble era decir la
+ * categoria equivocada — y ademas quedaba igual que "Hueco", que tambien era un
+ * rectangulo punteado. Tres deslizadores se leen como "esto lo ajusto yo" y no
+ * se parecen a ninguno de los cinco.
+ */
 export function DibujoPersonalizado() {
   return (
     <Marco>
-      <rect x="2" y="2" width="28" height="36" rx="1" {...AUSENTE} />
+      <line x1="4" y1="11" x2="28" y2="11" {...TRAZO} />
+      <line x1="4" y1="20" x2="28" y2="20" {...TRAZO} />
+      <line x1="4" y1="29" x2="28" y2="29" {...TRAZO} />
+      <circle cx="22" cy="11" r="3" {...TRAZO} fill="var(--color-papel)" />
+      <circle cx="10" cy="20" r="3" {...TRAZO} fill="var(--color-papel)" />
+      <circle cx="18" cy="29" r="3" {...TRAZO} fill="var(--color-papel)" />
     </Marco>
   )
 }
