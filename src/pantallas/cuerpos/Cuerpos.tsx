@@ -19,6 +19,7 @@ import {
   barraDeTramo,
   claveDeExtremo,
   claveDeUnion,
+  conBisagras,
   conCantidad,
   conContenidoElegido,
   conCuerpoAgregado,
@@ -129,6 +130,10 @@ export function Cuerpos() {
 
   function cambiarFondo(cuerpoId: string, lleva: boolean) {
     store.setState({ mueble: conFondo(store.getState().mueble, cuerpoId, lleva) })
+  }
+
+  function cambiarBisagras(cuerpoId: string, porPuerta: number | undefined) {
+    store.setState({ mueble: conBisagras(store.getState().mueble, cuerpoId, porPuerta) })
   }
 
   function borrarCuerpo(cuerpoId: string) {
@@ -292,6 +297,7 @@ export function Cuerpos() {
         alElegirContenido={elegirContenido}
         alCambiarCantidad={cambiarCantidad}
         alCambiarFondo={cambiarFondo}
+        alCambiarBisagras={cambiarBisagras}
         alBorrar={borrarCuerpo}
       />
 

@@ -1,6 +1,7 @@
 import {
   anchoOcupado,
   anchoUtilDe,
+  bisagrasSugeridas,
   cuerpoPorDefecto,
   cuerpoVacio,
   ESPESOR,
@@ -524,6 +525,58 @@ export function conCantidad(
     ...cuerpo,
     [campo]: Math.max(0, Math.round(cantidad)),
   }))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las bisagras
+//
+// ESPECIFICACION 5.5: la app SUGIERE y él corrige con un toque. Es el principio
+// de CLAUDE.md aplicado al caso más chico del proyecto — dos números — y por eso
+// mismo es donde se ve si el principio se cumple de verdad.
+//
+// La sugerencia sale del motor (`bisagrasSugeridas`) y no se reescribe acá: si
+// la pantalla sugiriera una cosa y el motor cobrara otra, el presupuesto diría
+// un número y la puerta llevaría otro.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Las dos cantidades que se ofrecen. Fernando pone dos o tres, nunca otra cosa. */
+export const BISAGRAS_POSIBLES: readonly number[] = [2, 3]
+
+/**
+ * Cuántas bisagras por puerta lleva hoy este cuerpo.
+ *
+ * La corrección de Fernando si la hay, y la sugerencia si no. Es exactamente lo
+ * que cuenta `bisagrasDe` al cotizar, dicho para una puerta sola.
+ */
+export function bisagrasPuestas(cuerpo: Cuerpo, altoPuerta: number): number {
+  return cuerpo.bisagrasPorPuerta || bisagrasSugeridas(altoPuerta)
+}
+
+/** Si el número que se ve lo puso Fernando, y no la sugerencia. */
+export function bisagrasCorregidas(cuerpo: Cuerpo): boolean {
+  return !!cuerpo.bisagrasPorPuerta
+}
+
+/**
+ * El mueble con otra cantidad de bisagras por puerta.
+ *
+ * `undefined` devuelve el cuerpo a la sugerencia, y no es lo mismo que escribir
+ * el número que la sugerencia da hoy: sin corrección, cambiar el alto del mueble
+ * en la pantalla 3 vuelve a mover las bisagras solo. Con corrección, no.
+ */
+export function conBisagras(
+  mueble: MuebleGuardado,
+  cuerpoId: string,
+  porPuerta: number | undefined,
+): MuebleGuardado {
+  return conCuerpo(mueble, cuerpoId, (cuerpo) => {
+    if (porPuerta !== undefined) return { ...cuerpo, bisagrasPorPuerta: porPuerta }
+    // Se borra la clave en vez de ponerla en cero: `bisagrasDe` lee la
+    // sugerencia justamente cuando no hay nada escrito.
+    const sinCorregir = { ...cuerpo }
+    delete sinCorregir.bisagrasPorPuerta
+    return sinCorregir
+  })
 }
 
 /** El mueble con o sin fondo en uno de sus cuerpos. */

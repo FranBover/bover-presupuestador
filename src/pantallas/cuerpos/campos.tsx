@@ -79,7 +79,7 @@ export function Cantidad({
  * Con dos valores no hace falta una hoja aparte: las dos entran al lado de su
  * etiqueta y se ve cual esta puesta sin abrir nada.
  */
-export function DosOpciones<T extends string | boolean>({
+export function DosOpciones<T extends string | number | boolean>({
   etiqueta,
   opciones,
   valor,

@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Campo } from '../../componentes/Campo'
 import type { MuebleGuardado } from '../../datos/tipos.ts'
-import type { Cuerpo, TipoCuerpo } from '../../motor/motor.ts'
+import { puertasDe, type Cuerpo, type TipoCuerpo } from '../../motor/motor.ts'
 import { textoDeMedida } from '../../formato.ts'
 import { PARAM_CUERPO } from '../../rutas/rutas'
 import { Hoja } from '../../superpuestas/Hoja'
 import { Cantidad, DosOpciones } from './campos.tsx'
 import {
+  bisagrasCorregidas,
+  bisagrasPuestas,
+  BISAGRAS_POSIBLES,
   camposDeContenido,
   esEsquinero,
   muestraTodosLosCampos,
@@ -24,12 +27,14 @@ import {
   avisoDelAncho,
   BORRAR,
   CON_FONDO,
+  ETIQUETA_BISAGRAS,
   etiquetaDePictograma,
   ETIQUETA_ANCHO,
   ETIQUETA_DE_CAMPO,
   ETIQUETA_FONDO,
   HUECO_VA_VACIO,
   NOMBRE_DE_TIPO,
+  notaDeBisagras,
   PERSONALIZADO_NOMBRE,
   PERSONALIZADO_QUE,
   PREGUNTA_DE_CAMPO,
@@ -40,6 +45,7 @@ import {
   tituloDeLaHoja,
   UNO_MAS,
   UNO_MENOS,
+  volverALaSugerencia,
 } from './textos.ts'
 
 /**
@@ -64,6 +70,7 @@ export function HojaDeCuerpo({
   alElegirContenido,
   alCambiarCantidad,
   alCambiarFondo,
+  alCambiarBisagras,
   alBorrar,
 }: {
   mueble: MuebleGuardado
@@ -73,6 +80,8 @@ export function HojaDeCuerpo({
   alElegirContenido: (cuerpoId: string, eleccion: EleccionDeContenido) => void
   alCambiarCantidad: (cuerpoId: string, campo: CampoDeContenido, cantidad: number) => void
   alCambiarFondo: (cuerpoId: string, lleva: boolean) => void
+  /** `undefined` devuelve el cuerpo a la sugerencia del motor. */
+  alCambiarBisagras: (cuerpoId: string, porPuerta: number | undefined) => void
   alBorrar: (cuerpoId: string) => void
 }) {
   const [parametros] = useSearchParams()
@@ -140,12 +149,14 @@ export function HojaDeCuerpo({
           <LoDemas
             cuerpo={cuerpo}
             esRincon={esRincon}
+            altoPuerta={mueble.alto}
             secundarios={secundarios}
             ancho={escrito?.cuerpoId === cuerpo.id ? escrito.texto : textoDeMedida(cuerpo.ancho)}
             escribiendo={escrito?.cuerpoId === cuerpo.id}
             alCambiarAncho={(texto) => alCambiarAncho(cuerpo.id, texto)}
             alCambiarCantidad={(campo, cantidad) => alCambiarCantidad(cuerpo.id, campo, cantidad)}
             alCambiarFondo={(lleva) => alCambiarFondo(cuerpo.id, lleva)}
+            alCambiarBisagras={(porPuerta) => alCambiarBisagras(cuerpo.id, porPuerta)}
           />
 
           <Borrar
@@ -240,15 +251,19 @@ function GrillaDeContenido({
 function LoDemas({
   cuerpo,
   esRincon,
+  altoPuerta,
   secundarios,
   ancho,
   escribiendo,
   alCambiarAncho,
   alCambiarCantidad,
   alCambiarFondo,
+  alCambiarBisagras,
 }: {
   cuerpo: Cuerpo
   esRincon: boolean
+  /** El alto del mueble: la puerta va de arriba abajo, asi que es el mismo. */
+  altoPuerta: number
   secundarios: CampoDeContenido[]
   ancho: string
   /** Si lo que se ve en el campo es lo tipeado y no el ancho guardado. */
@@ -256,6 +271,7 @@ function LoDemas({
   alCambiarAncho: (texto: string) => void
   alCambiarCantidad: (campo: CampoDeContenido, cantidad: number) => void
   alCambiarFondo: (lleva: boolean) => void
+  alCambiarBisagras: (porPuerta: number | undefined) => void
 }) {
   // El aviso ya no espera a que Fernando escriba. Un ancho guardado que no deja
   // interior es igual de invalido leido que tipeado, y hasta la 3.6 la hoja se
@@ -287,6 +303,13 @@ function LoDemas({
           valor={cuerpo.llevaFondo}
           alElegir={alCambiarFondo}
         />
+
+        {/* Sin puertas no hay bisagras que contar. `puertasDe` y no
+            `cuerpo.puertas` porque el rincon lleva una puerta en cuanto tiene
+            ancho de puerta, y esa tambien va con bisagras. */}
+        {puertasDe(cuerpo) > 0 && (
+          <Bisagras cuerpo={cuerpo} altoPuerta={altoPuerta} alCambiar={alCambiarBisagras} />
+        )}
 
         {/* El rincon no tiene ancho editable: el suyo es la profundidad del
             mueble, y por que no se toca ya esta dicho arriba de la hoja. */}
@@ -326,6 +349,60 @@ function Borrar({ esRincon, alBorrar }: { esRincon: boolean; alBorrar: () => voi
         {BORRAR}
       </button>
       {esRincon && avisado && <p className="mt-2 text-xs text-alerta">{RINCON_NO_SE_BORRA}</p>}
+    </div>
+  )
+}
+
+/**
+ * Las bisagras por puerta: dos o tres, sugeridas y corregibles.
+ *
+ * ESPECIFICACION 5.5 en su forma mas literal — "la app SUGIERE y el corrige con
+ * un toque"— y el unico lugar del proyecto donde el principio de CLAUDE.md cabe
+ * entero en dos botones.
+ *
+ * La nota no es un adorno: **un numero que se presenta como calculado no se
+ * corrige, se acepta.** El umbral de los 100 cm es una suposicion nuestra desde
+ * el hito 1, asi que decir que es una sugerencia es lo unico honesto y ademas es
+ * lo que le da permiso a Fernando de tocarlo.
+ *
+ * Volver a la sugerencia no es lo mismo que escribir el numero que la sugerencia
+ * da hoy: sin correccion, cambiar el alto del mueble vuelve a mover las bisagras
+ * solo.
+ */
+function Bisagras({
+  cuerpo,
+  altoPuerta,
+  alCambiar,
+}: {
+  cuerpo: Cuerpo
+  altoPuerta: number
+  alCambiar: (porPuerta: number | undefined) => void
+}) {
+  const corregidas = bisagrasCorregidas(cuerpo)
+
+  return (
+    <div>
+      <DosOpciones
+        etiqueta={ETIQUETA_BISAGRAS}
+        opciones={BISAGRAS_POSIBLES.map((cantidad) => ({
+          valor: cantidad,
+          nombre: String(cantidad),
+        }))}
+        valor={bisagrasPuestas(cuerpo, altoPuerta)}
+        alElegir={alCambiar}
+      />
+
+      <p className="mt-1 text-xs text-tinta-3">{notaDeBisagras(altoPuerta)}</p>
+
+      {corregidas && (
+        <button
+          type="button"
+          onClick={() => alCambiar(undefined)}
+          className="tocable mt-1 text-xs text-tinta-2 underline"
+        >
+          {volverALaSugerencia(altoPuerta)}
+        </button>
+      )}
     </div>
   )
 }

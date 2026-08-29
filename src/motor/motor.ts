@@ -343,11 +343,25 @@ export function puertasDe(cuerpo: Cuerpo): number {
   return cuerpo.tipo === 'esquinero' && cuerpo.anchoPuertaEsquinero ? 1 : cuerpo.puertas
 }
 
+/**
+ * Cuantas bisagras por puerta sugiere la app, segun el alto de la puerta.
+ *
+ * Sale sola de aca porque no la usa solamente el conteo de herrajes: la hoja de
+ * contenido de la pantalla 4 muestra la sugerencia al lado del numero puesto,
+ * para que Fernando la corrija con un toque (ESPECIFICACION 5.5). Escrita en
+ * dos lugares, un dia la pantalla sugeriria una cosa y el motor cobraria otra.
+ *
+ * El umbral es PROVISIONAL. Fernando dijo que "generalmente" pone tres cuando
+ * la puerta es grande y nunca dio el numero: los 100 cm son una suposicion para
+ * que el motor sugiera algo, y ESPECIFICACION 9 los lista como pendientes.
+ */
+export function bisagrasSugeridas(altoPuerta: number): number {
+  return altoPuerta > ALTO_PUERTA_TRES_BISAGRAS ? 3 : 2
+}
+
 export function bisagrasDe(cuerpo: Cuerpo, altoPuerta: number): number {
   const puertas = puertasDe(cuerpo)
-  if (cuerpo.bisagrasPorPuerta) return puertas * cuerpo.bisagrasPorPuerta
-  const sugeridas = altoPuerta > ALTO_PUERTA_TRES_BISAGRAS ? 3 : 2
-  return puertas * sugeridas
+  return puertas * (cuerpo.bisagrasPorPuerta || bisagrasSugeridas(altoPuerta))
 }
 
 // Funcion pura: mira el mueble y devuelve la lista de problemas. No lanza, no
@@ -775,6 +789,7 @@ export {
   ESPESOR,
   FONDO_ESPESOR,
   ALTURA_ZOCALO,
+  ALTO_PUERTA_TRES_BISAGRAS,
   PLACA_ANCHO,
   PLACA_ALTO,
   KERF,

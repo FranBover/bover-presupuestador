@@ -1,4 +1,6 @@
 import {
+  ALTO_PUERTA_TRES_BISAGRAS,
+  bisagrasSugeridas,
   cuerpoPorDefecto,
   ESPESOR,
   type Cuerpo,
@@ -348,6 +350,31 @@ export const TITULO_DE_LO_DEMAS = 'Lo demás, ya resuelto'
 export const ETIQUETA_FONDO = 'Fondo'
 export const CON_FONDO = 'Lleva'
 export const SIN_FONDO = 'No lleva'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las bisagras
+//
+// ESPECIFICACION 5.5: la app sugiere y él corrige con un toque. Lo que la hoja
+// tiene que decir es que ES una sugerencia, y por qué. El umbral de
+// `ALTO_PUERTA_TRES_BISAGRAS` está en 100 cm y está marcado como provisional
+// desde el hito 1: Fernando dijo que "generalmente" pone tres cuando la puerta
+// es grande y nunca dio el número.
+//
+// Un número que se presenta como calculado no se corrige: se acepta. Por eso la
+// nota no es un adorno — es lo que le da permiso a Fernando de tocarlo.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const ETIQUETA_BISAGRAS = 'Bisagras por puerta'
+
+/** Por qué la app dice ese número, y por qué él puede decir otro. */
+export function notaDeBisagras(altoPuerta: number): string {
+  return `Sugeridas ${bisagrasSugeridas(altoPuerta)} porque la puerta mide ${enCentimetros(altoPuerta)} cm. Es una sugerencia, no un cálculo: los ${enCentimetros(ALTO_PUERTA_TRES_BISAGRAS)} cm a partir de los cuales van tres son una suposición nuestra, sin confirmar.`
+}
+
+/** Lo que dice el botón para deshacer la corrección. */
+export function volverALaSugerencia(altoPuerta: number): string {
+  return `Volver a la sugerencia (${bisagrasSugeridas(altoPuerta)})`
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El total en vivo
