@@ -333,10 +333,10 @@ describe('muebleDelFormulario', () => {
     expect(m.nombre).toBe('Bajo mesada')
   })
 
-  test('la esquina confirmada crea los dos tramos con el esquinero en el primero', () => {
+  test('los dos brazos crean los dos tramos, con el esquinero en el primero', () => {
     const m = muebleDelFormulario(
       base(),
-      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
       nuevoIdDePrueba(),
     )
     expect(m.tramos.map((t) => t.anchoEspacio)).toEqual([128, 28])
@@ -344,10 +344,13 @@ describe('muebleDelFormulario', () => {
     expect(m.tramos[1].cuerpos).toEqual([])
   })
 
-  test('la esquina sin confirmar no crea nada', () => {
+  test('con un brazo sin escribir todavía no crea nada', () => {
+    // El estado de tránsito de alguien tipeando. Antes de la 3.6 hacía falta
+    // además tocar "Crear la esquina"; ese botón se fue, así que lo único que
+    // separa "no hay esquina" de "hay esquina" son los dos brazos.
     const m = muebleDelFormulario(
       base(),
-      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '' }),
       nuevoIdDePrueba(),
     )
     expect(m.tramos).toHaveLength(1)
@@ -357,7 +360,7 @@ describe('muebleDelFormulario', () => {
   test('una esquina que no entra no crea los tramos', () => {
     const m = muebleDelFormulario(
       base(),
-      form({ ubicacion: 'esquina', brazoA: '40', brazoB: '84', esquinaConfirmada: true }),
+      form({ ubicacion: 'esquina', brazoA: '40', brazoB: '84' }),
       nuevoIdDePrueba(),
     )
     expect(m.tramos).toHaveLength(1)
@@ -368,7 +371,6 @@ describe('muebleDelFormulario', () => {
       ubicacion: 'esquina',
       brazoA: '128',
       brazoB: '84',
-      esquinaConfirmada: true,
     })
     const ids = nuevoIdDePrueba()
     const primera = muebleDelFormulario(base(), datos, ids)
@@ -382,7 +384,6 @@ describe('muebleDelFormulario', () => {
       ubicacion: 'esquina',
       brazoA: '128',
       brazoB: '84',
-      esquinaConfirmada: true,
     })
     const ids = nuevoIdDePrueba()
     const primera = muebleDelFormulario(base(), datos, ids)
@@ -399,7 +400,7 @@ describe('muebleDelFormulario', () => {
     const ids = nuevoIdDePrueba()
     const enEsquina = muebleDelFormulario(
       base(),
-      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
       ids,
     )
     expect(enEsquina.tramos).toHaveLength(2)
@@ -421,7 +422,7 @@ describe('muebleDelFormulario', () => {
     const ids = nuevoIdDePrueba()
     const enEsquina = muebleDelFormulario(
       base(),
-      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
       ids,
     )
     const salido = muebleDelFormulario(
@@ -439,7 +440,7 @@ describe('muebleDelFormulario', () => {
     const ids = nuevoIdDePrueba()
     const enEsquina = muebleDelFormulario(
       base(),
-      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
       ids,
     )
     // La pantalla 4 agrega una sección al lado del rincón.
@@ -466,7 +467,7 @@ describe('muebleDelFormulario', () => {
     const ids = nuevoIdDePrueba()
     const enEsquina = muebleDelFormulario(
       base(),
-      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
       ids,
     )
     // Recién creada: el rincón está, pero el segundo tramo está vacío.
@@ -512,7 +513,6 @@ describe('muebleDelFormulario', () => {
       ubicacion: 'esquina',
       brazoA: '128',
       brazoB: '84',
-      esquinaConfirmada: true,
     })
     const ids = nuevoIdDePrueba()
     const conEsquina = muebleDelFormulario(base(), datos, ids)
@@ -561,7 +561,7 @@ describe('muebleDelFormulario', () => {
     }
     const m = muebleDelFormulario(
       conCuerpos,
-      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
       nuevoIdDePrueba(),
     )
     expect(m.tramos[0].cuerpos.map((c) => c.tipo)).toEqual(['esquinero', 'puertas'])
@@ -589,7 +589,7 @@ describe('el formulario de un mueble ya guardado', () => {
   test('una esquina guardada vuelve con los dos brazos, no con los dos anchos', () => {
     const m = muebleDelFormulario(
       base(),
-      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
       nuevoIdDePrueba(),
     )
     // El segundo tramo guarda 28, y el brazo B es 84: hay que devolverle la
@@ -599,7 +599,6 @@ describe('el formulario de un mueble ya guardado', () => {
       ubicacion: 'esquina',
       brazoA: '128',
       brazoB: '84',
-      esquinaConfirmada: true,
     })
   })
 
@@ -609,7 +608,7 @@ describe('el formulario de un mueble ya guardado', () => {
     // quedara con un ancho que nadie escribió.
     const m = muebleDelFormulario(
       base(),
-      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', esquinaConfirmada: true }),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
       nuevoIdDePrueba(),
     )
     expect(formularioDe(m).anchoEspacio).toBe('')
@@ -632,7 +631,7 @@ describe('mismosCampos', () => {
     expect(mismosCampos(form(), form({ alto: '80' }))).toBe(false)
   })
 
-  test('confirmar la esquina cuenta como cambio', () => {
-    expect(mismosCampos(form(), form({ esquinaConfirmada: true }))).toBe(false)
+  test('un brazo distinto sí cuenta', () => {
+    expect(mismosCampos(form(), form({ brazoB: '90' }))).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import type { Confianza, Extremo } from '../../motor/motor.ts'
-import type { AnchosDeEsquina, Esquina, Ubicacion } from './logica.ts'
+import type { AnchosDeEsquina, Esquina, FaltaEnElMueble, Ubicacion } from './logica.ts'
 import { anchosDeEsquina, brazosQueNoEntran } from './logica.ts'
 
 // Los textos de la pantalla 3. La regla de DECISIONES-TECNICAS 0: si un texto
@@ -25,6 +25,37 @@ export const CONTINUAR = 'Continuar'
 
 /** Lo que se lee abajo del boton mientras no eligio ninguna tarjeta. */
 export const SIN_ARQUETIPO = 'Elegí qué mueble es y se crea solo. Después podés cambiar todo.'
+
+/** Con la esquina elegida y algun brazo sin escribir. */
+export const FALTAN_LOS_BRAZOS = 'Escribí los dos brazos de la esquina y la app la arma sola.'
+
+/**
+ * Con un brazo escrito que no alcanza.
+ *
+ * **No repite el numero.** `avisoDeEsquina` ya lo dice al lado del campo, con
+ * los dos numeros y cual de los dos brazos falla, que es donde sirve. Escribir
+ * la misma frase larga dos veces en la misma pantalla se probo en el navegador
+ * y es exactamente lo que parece: la app repitiendose.
+ */
+export const BRAZO_QUE_NO_ALCANZA = 'Corregí el brazo que no alcanza y seguimos.'
+
+/**
+ * Por que no se puede continuar, dicho abajo del boton.
+ *
+ * Es el mismo lugar y el mismo tono que `SIN_ARQUETIPO` usaba desde la 3.3: el
+ * boton se apaga y al lado dice que falta. Los brazos entraron a esta lista en
+ * la 3.6, al sacar el boton de confirmar la esquina.
+ */
+export function motivoDeFalta(falta: FaltaEnElMueble): string {
+  switch (falta) {
+    case 'arquetipo':
+      return SIN_ARQUETIPO
+    case 'brazos_incompletos':
+      return FALTAN_LOS_BRAZOS
+    case 'brazos_cortos':
+      return BRAZO_QUE_NO_ALCANZA
+  }
+}
 
 /** El nombre viaja al PDF, y conviene decirlo donde se escribe. */
 export const AYUDA_NOMBRE = 'Es el título con el que sale en el presupuesto.'
@@ -83,8 +114,6 @@ export function resumenDeExtremos(izq: Extremo, der: Extremo): string {
 // La esquina
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const CREAR_ESQUINA = 'Crear la esquina'
-
 /** Lo que ocupa el lugar del ancho del espacio cuando el mueble va en esquina. */
 export const ANCHO_DESDE_LOS_BRAZOS =
   'En la esquina hay dos paredes, así que el ancho sale de los dos brazos.'
@@ -118,11 +147,13 @@ export function avisoDeEsquina(esquina: Esquina | null): string | null {
 }
 
 /**
- * Que queda armado al confirmar la esquina, en tres frases.
+ * Que quedo armado con la esquina, en tres frases.
  *
- * Se muestra ANTES de tocar el boton, con los numeros ya calculados: es la
- * unica forma de que Fernando pueda ver que se equivoco de brazo antes de que
- * la app le cree dos tramos y un cuerpo que el no puso.
+ * La app creo dos tramos y un cuerpo que Fernando no puso, asi que se lo
+ * muestra con los numeros hechos: es la unica forma de que vea que se equivoco
+ * de brazo. Hasta la 3.6 esto salia ANTES de un boton "Crear la esquina"; el
+ * boton se fue —elegir la esquina y dar las dos medidas ya es la decision— y el
+ * resumen se quedo, que es la parte que informaba algo.
  */
 export function resumenDeEsquina(esquina: Esquina): string[] {
   const anchos: AnchosDeEsquina = anchosDeEsquina(esquina)

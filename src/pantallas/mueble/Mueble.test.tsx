@@ -259,10 +259,28 @@ describe('la esquina', () => {
     await usuario.type(screen.getByLabelText('Brazo B (cm)'), '84')
 
     expect(screen.getByText(/El brazo A mide 40 cm y no alcanza/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Crear la esquina' })).toBeDisabled()
+    // No hay botón de confirmar: lo que no deja seguir es Continuar, igual que
+    // cualquier otro campo que falta.
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled()
+    expect((await muebleGuardado(p.id))?.tramos).toHaveLength(1)
   })
 
-  test('confirmar una esquina crea dos tramos con un cuerpo esquinero en el primero', async () => {
+  test('con la esquina elegida y un brazo sin escribir, Continuar no deja seguir', async () => {
+    const p = await unPresupuesto()
+    await montar(p.id)
+    const usuario = await conEsquina()
+
+    await usuario.type(await screen.findByLabelText('Brazo A (cm)'), '128')
+
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled()
+    expect(screen.getByText(/Escribí los dos brazos de la esquina/)).toBeInTheDocument()
+  })
+
+  test('los dos brazos crean dos tramos con un esquinero, sin confirmar nada', async () => {
+    // Hasta la 3.6 hacía falta tocar además "Crear la esquina". Ese botón se
+    // fue: elegir la esquina y dar las dos medidas ES la decisión, y un botón
+    // aparte para confirmar algo ya contestado era un paso que solo existía
+    // para que alguien lo salteara.
     const p = await unPresupuesto()
     await montar(p.id)
     const usuario = await conEsquina()
@@ -270,11 +288,12 @@ describe('la esquina', () => {
     await usuario.type(await screen.findByLabelText('Brazo A (cm)'), '128')
     await usuario.type(screen.getByLabelText('Brazo B (cm)'), '84')
 
-    // El resumen sale antes de confirmar, con los numeros del cuaderno.
+    expect(screen.queryByRole('button', { name: 'Crear la esquina' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled()
+
+    // El resumen, con los numeros del cuaderno.
     expect(screen.getByText(/quedan 72 para el resto/)).toBeInTheDocument()
     expect(screen.getByText(/El frente que se ve mide 156 cm/)).toBeInTheDocument()
-
-    await usuario.click(screen.getByRole('button', { name: 'Crear la esquina' }))
 
     await waitFor(async () => {
       const mueble = await muebleGuardado(p.id)
@@ -295,7 +314,6 @@ describe('la esquina', () => {
 
     await usuario.type(await screen.findByLabelText('Brazo A (cm)'), '128')
     await usuario.type(screen.getByLabelText('Brazo B (cm)'), '84')
-    await usuario.click(screen.getByRole('button', { name: 'Crear la esquina' }))
     await waitFor(async () => expect((await muebleGuardado(p.id))?.tramos).toHaveLength(2))
 
     await usuario.click(screen.getByRole('radio', { name: 'Entre paredes' }))
@@ -384,7 +402,6 @@ describe('la esquina', () => {
 
     await usuario.type(await screen.findByLabelText('Brazo A (cm)'), '128')
     await usuario.type(screen.getByLabelText('Brazo B (cm)'), '84')
-    await usuario.click(screen.getByRole('button', { name: 'Crear la esquina' }))
 
     expect(screen.getByText(/El ancho de su puerta lo ponés vos/)).toBeInTheDocument()
 

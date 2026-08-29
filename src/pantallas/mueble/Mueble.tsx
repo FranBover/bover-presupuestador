@@ -15,6 +15,7 @@ import {
   cuerposQueSePierdenAlSalirDeEsquina,
   esquinaDelFormulario,
   extremosDe,
+  faltaParaContinuar,
   formularioDe,
   hayArquetipo,
   laEsquinaEntra,
@@ -33,7 +34,6 @@ import {
   AYUDA_NOMBRE,
   avisoDeEsquina,
   CONTINUAR,
-  CREAR_ESQUINA,
   avisoDeSalirDeEsquina,
   DESHACER_ESQUINA,
   NO_DESHACER,
@@ -41,10 +41,10 @@ import {
   ETIQUETAS,
   explicacionDePreset,
   FALTA_EL_LADO,
+  motivoDeFalta,
   resumenDeEsquina,
   resumenDeExtremos,
   selloDePreset,
-  SIN_ARQUETIPO,
   TITULO,
   UBICACIONES,
 } from './textos.ts'
@@ -141,7 +141,7 @@ export function Mueble() {
    * pregunta: la app puede sacar lo que puso ella sola, pero no lo que puso el.
    */
   function elegirUbicacion(ubicacion: Ubicacion) {
-    if (ubicacion !== 'esquina' && estado.esquinaConfirmada && cuerposEnRiesgo > 0) {
+    if (ubicacion !== 'esquina' && cuerposEnRiesgo > 0) {
       setUbicacionPendiente(ubicacion)
       return
     }
@@ -155,8 +155,6 @@ export function Mueble() {
       // Cambiar de ubicacion olvida el lado: el de la alacena anterior no dice
       // nada de esta.
       ladoPared: null,
-      // Salir de esquina la deshace de verdad, asi que deja de estar confirmada.
-      esquinaConfirmada: ubicacion === 'esquina' && estado.esquinaConfirmada,
     })
   }
 
@@ -174,6 +172,7 @@ export function Mueble() {
   const esquina = enEsquina ? esquinaDelFormulario(estado) : null
   const avisoEsquina = avisoDeEsquina(esquina)
   const esquinaLista = esquina !== null && laEsquinaEntra(esquina)
+  const falta = faltaParaContinuar(estado)
 
   return (
     <Marco
@@ -183,13 +182,17 @@ export function Mueble() {
           <button
             type="button"
             onClick={() => void continuar()}
-            disabled={!estado.arquetipo}
+            disabled={falta !== null}
             className="tocable w-full rounded-xl bg-verde text-base font-semibold text-white
                        disabled:opacity-40"
           >
             {CONTINUAR}
           </button>
-          {!estado.arquetipo && <p className="mt-2 text-xs text-tinta-3">{SIN_ARQUETIPO}</p>}
+          {/* Por que no se puede seguir, con el numero adentro. Los brazos se
+              validan aca desde la 3.6: antes la esquina se confirmaba con un
+              boton aparte y Continuar no los miraba, asi que se salia de esta
+              pantalla con la esquina elegida y sin esquina creada. */}
+          {falta && <p className="mt-2 text-xs text-tinta-3">{motivoDeFalta(falta)}</p>}
         </>
       }
     >
@@ -339,9 +342,10 @@ export function Mueble() {
 
                   {avisoEsquina && <p className="mt-2 text-xs text-alerta">{avisoEsquina}</p>}
 
-                  {/* El resumen sale ANTES de confirmar, con los numeros ya
-                      hechos: la app esta por crear dos tramos y un cuerpo que
-                      Fernando no puso, y tiene que poder verlo primero. */}
+                  {/* Que quedo armado, con los numeros hechos. La app creo dos
+                      tramos y un cuerpo que Fernando no puso, asi que se lo
+                      muestra: es la unica forma de que vea que se equivoco de
+                      brazo. */}
                   {esquinaLista && esquina && (
                     <div className="mt-2 space-y-0.5">
                       {resumenDeEsquina(esquina).map((linea) => (
@@ -349,21 +353,11 @@ export function Mueble() {
                           {linea}
                         </p>
                       ))}
+                      {/* Y que el rincon ya esta puesto, con lo unico que le va
+                          a faltar: el ancho de su puerta, que se lo pide la
+                          hoja del rincon en la pantalla siguiente. */}
+                      <p className="text-xs text-tinta-2">{ESQUINERO_CREADO}</p>
                     </div>
-                  )}
-
-                  {estado.esquinaConfirmada ? (
-                    <p className="mt-2 text-xs text-tinta-2">{ESQUINERO_CREADO}</p>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!esquinaLista}
-                      onClick={() => store.setState({ esquinaConfirmada: true })}
-                      className="tocable mt-2 w-full rounded-lg border border-verde bg-white
-                                 text-base font-medium text-verde disabled:opacity-40"
-                    >
-                      {CREAR_ESQUINA}
-                    </button>
                   )}
                 </div>
               )}

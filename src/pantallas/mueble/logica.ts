@@ -195,8 +195,6 @@ export interface FormularioMueble {
   /** Los dos brazos de la L, medidos DESDE EL VERTICE. Solo con `esquina`. */
   brazoA: string
   brazoB: string
-  /** Si Fernando ya confirmo la esquina y el cuerpo esquinero esta creado. */
-  esquinaConfirmada: boolean
 }
 
 export const FORMULARIO_VACIO: FormularioMueble = {
@@ -209,7 +207,6 @@ export const FORMULARIO_VACIO: FormularioMueble = {
   ladoPared: null,
   brazoA: '',
   brazoB: '',
-  esquinaConfirmada: false,
 }
 
 /**
@@ -240,7 +237,6 @@ export function formularioDe(mueble: MuebleGuardado | null): FormularioMueble {
       mueble.tramos.length > 1
         ? textoDeMedida((mueble.tramos[1]?.anchoEspacio ?? 0) + mueble.profundidad)
         : '',
-    esquinaConfirmada: mueble.tramos.length > 1,
   }
 }
 
@@ -399,6 +395,41 @@ export function esquinaDelFormulario(form: FormularioMueble): Esquina | null {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Que le falta al formulario para poder seguir
+//
+// Un solo lugar, y devuelve un codigo y no un booleano: el boton se deshabilita
+// y ademas dice POR QUE, con el numero adentro, que es como se comporta el
+// resto de los campos de la app.
+//
+// Los brazos entraron a esta lista en la 3.6, al sacar el boton "Crear la
+// esquina". Antes la esquina se confirmaba aparte y Continuar no miraba los
+// brazos, asi que se podia salir de esta pantalla con la esquina elegida y sin
+// esquina creada: el resultado era un mueble de una sola pared de ancho cero y
+// un aviso rojo en la pantalla 4. Aparecio recorriendo el flujo entero.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type FaltaEnElMueble = 'arquetipo' | 'brazos_incompletos' | 'brazos_cortos'
+
+/**
+ * Que impide continuar, o null si no falta nada.
+ *
+ * El arquetipo primero, porque sin el no hay mueble. Despues los brazos, y solo
+ * cuando la ubicacion es la esquina: en las otras tres ni se muestran.
+ *
+ * Un brazo VACIO y un brazo CORTO son dos faltas distintas a proposito. Vacio
+ * es "todavia no lo escribiste"; corto es "lo escribiste y no alcanza", y ese
+ * ya tiene su propio aviso al lado del campo, con los dos numeros.
+ */
+export function faltaParaContinuar(form: FormularioMueble): FaltaEnElMueble | null {
+  if (!form.arquetipo) return 'arquetipo'
+  if (form.ubicacion !== 'esquina') return null
+
+  const esquina = esquinaDelFormulario(form)
+  if (!esquina) return 'brazos_incompletos'
+  return laEsquinaEntra(esquina) ? null : 'brazos_cortos'
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // De formulario a mueble guardado
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -413,7 +444,6 @@ export const CAMPOS_DEL_FORMULARIO: readonly (keyof FormularioMueble)[] = [
   'ladoPared',
   'brazoA',
   'brazoB',
-  'esquinaConfirmada',
 ]
 
 /**
@@ -554,7 +584,12 @@ export function muebleDelFormulario(
     extremoDer: extremos.der,
   })
 
-  const esquina = form.esquinaConfirmada ? esquinaDelFormulario(form) : null
+  // La esquina se arma sola en cuanto los dos brazos alcanzan. No hay nada que
+  // confirmar: elegir "en esquina" y dar las dos medidas ES la decision, y
+  // hasta la 3.6 habia ademas un boton "Crear la esquina" que solo servia para
+  // que alguien lo salteara. Mientras falte un brazo o no alcance, se cae en la
+  // rama de abajo y los tramos se quedan como estaban.
+  const esquina = esquinaDelFormulario(form)
   const laEsquinaManda = form.ubicacion === 'esquina'
 
   let tramos: TramoGuardado[]
