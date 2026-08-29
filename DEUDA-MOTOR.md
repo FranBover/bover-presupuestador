@@ -453,9 +453,12 @@ del escalón de 1,5 y se cobra 1. Metiéndolo en la revestida, esa pila no cruza
 ninguno, porque tenía lugar. Resultado: **la punta revestida sale 127.875 más
 barata que la blanca**, que es justo al revés de lo que dice §5.3.
 
-La pantalla 4 lo muestra tal cual, porque es lo que el modelo calcula, y ahí se
-lee como *"hacé esta punta a la vista y ahorrás 127.875"*. Es la clase de número
-que Fernando va a mirar dos veces, y con razón.
+La pantalla 4 lo muestra tal cual, porque es lo que el modelo calcula, pero
+**desde la 3.5 le pega la causa**: dice *"−$127.875 porque se compra media placa
+blanca menos"* en vez del número pelado. Sin eso se leía como *"la revestida es
+más barata"*, que es un consejo malo en la mano de Fernando delante de un
+cliente. La explicación no arregla el modelo: lo hace legible mientras el modelo
+esté así.
 
 **No es un error de cuenta.** Él compra placas de a media de verdad, y el
 sobrante vuelve al taller. Lo que está sin decidir es **quién se queda con el
