@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { cuerpoPorDefecto, cuerpoVacio } from '../../motor/motor.ts'
 import type { EstadoDelTramo } from './logica.ts'
 import {
   agregarEnLaPared,
@@ -29,6 +30,18 @@ import {
   NOMBRE_DE_TIPO,
   tituloDeLaHoja,
   tituloDeTramo,
+  avisoDelCuerpo,
+  ES_EL_RINCON,
+  etiquetaDePictograma,
+  HUECO_VA_VACIO,
+  loQueDejaElPictograma,
+  notaDeBisagras,
+  POR_QUE_LA_PUERTA_DEL_RINCON,
+  preguntaDeSeguimiento,
+  resumenDeContenido,
+  UNO_MAS,
+  UNO_MENOS,
+  volverALaSugerencia,
 } from './textos.ts'
 
 // La regla de DECISIONES-TECNICAS 0: los textos con una cantidad adentro se
@@ -483,5 +496,134 @@ describe('el pie de la hoja', () => {
 
   test('con el exterior revestido y precios distintos, solo el motivo', () => {
     expect(pieDelExtremo(distintas, true)).toStrictEqual([MOTIVO_DEL_EXTREMO])
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La grilla de contenido
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('lo que deja cada pictograma', () => {
+  // Sale de `cuerpoPorDefecto`, no de una frase escrita a mano: una frase diría
+  // la verdad el día que se escribe y mentiría el día que alguien toque el
+  // motor.
+  test('los cuatro de ESPECIFICACION 6.5', () => {
+    expect(loQueDejaElPictograma('puertas')).toBe('2 puertas · 1 estante')
+    expect(loQueDejaElPictograma('cajones')).toBe('3 cajones')
+    expect(loQueDejaElPictograma('bajo_pileta')).toBe('Sin fondo')
+    expect(loQueDejaElPictograma('hueco')).toBe('Sin piso')
+  })
+
+  test('la estantería, que no sale de la especificación', () => {
+    expect(loQueDejaElPictograma('estanteria')).toBe('3 estantes')
+  })
+
+  test('el botón dice qué deja, porque el nombre solo no lo cuenta', () => {
+    expect(etiquetaDePictograma('puertas')).toBe('Puertas: 2 puertas · 1 estante')
+  })
+
+  test('una sección sin nada no dice una lista vacía: dice que está vacía', () => {
+    expect(resumenDeContenido(cuerpoVacio('x', 'puertas', 90))).toBe('Vacía')
+  })
+
+  test('las cantidades primero y las piezas que faltan después', () => {
+    const c = { ...cuerpoPorDefecto('x', 'puertas', 90), llevaFondo: false }
+    expect(resumenDeContenido(c)).toBe('2 puertas · 1 estante · sin fondo')
+  })
+
+  test('singular y plural, que es lo que delata un texto armado a mano', () => {
+    const c = { ...cuerpoVacio('x', 'puertas', 90), puertas: 1, estantes: 1, cajones: 1 }
+    expect(resumenDeContenido(c)).toBe('1 puerta · 1 cajón · 1 estante')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La pregunta de seguimiento
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('el texto de la pregunta', () => {
+  test('cada tipo pregunta lo suyo, con su género', () => {
+    expect(preguntaDeSeguimiento('puertas')).toBe('¿Cuántas puertas?')
+    expect(preguntaDeSeguimiento('cajones')).toBe('¿Cuántos cajones?')
+    expect(preguntaDeSeguimiento('estanteria')).toBe('¿Cuántos estantes?')
+    expect(preguntaDeSeguimiento('bajo_pileta')).toBe('¿Cuántas puertas?')
+    expect(preguntaDeSeguimiento('esquinero')).toBe('¿Cuántos estantes?')
+  })
+
+  test('el hueco no tiene pregunta y en su lugar dice por qué', () => {
+    expect(preguntaDeSeguimiento('hueco')).toBe(null)
+    expect(HUECO_VA_VACIO).toContain('horno')
+  })
+
+  test('los botones del contador se nombran con la palabra, no con el signo', () => {
+    expect(UNO_MAS.puertas).toBe('Una puerta más')
+    expect(UNO_MENOS.cajones).toBe('Un cajón menos')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las bisagras
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('la nota de las bisagras', () => {
+  test('a los dos lados del umbral dice un número distinto', () => {
+    expect(notaDeBisagras(74)).toContain('Sugeridas 2')
+    expect(notaDeBisagras(220)).toContain('Sugeridas 3')
+  })
+
+  test('dice el alto de la puerta, que es de dónde sale la sugerencia', () => {
+    expect(notaDeBisagras(74)).toContain('74 cm')
+  })
+
+  test('dice que es una sugerencia y que el umbral no está confirmado', () => {
+    // Un número que se presenta como calculado no se corrige: se acepta. El
+    // umbral es PROVISIONAL desde el hito 1.
+    const nota = notaDeBisagras(74)
+    expect(nota).toContain('sugerencia, no un cálculo')
+    expect(nota).toContain('100 cm')
+    expect(nota).toContain('sin confirmar')
+  })
+
+  test('volver a la sugerencia dice a qué número vuelve', () => {
+    expect(volverALaSugerencia(74)).toBe('Volver a la sugerencia (2)')
+    expect(volverALaSugerencia(220)).toBe('Volver a la sugerencia (3)')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El rincón y los avisos del motor
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('lo que dice la hoja del rincón', () => {
+  test('dice que es el rincón y que no se cambia por otra', () => {
+    expect(ES_EL_RINCON).toContain('rincón')
+    expect(ES_EL_RINCON).toContain('No se cambia')
+  })
+
+  test('explica por qué le estamos preguntando el ancho de la puerta', () => {
+    expect(POR_QUE_LA_PUERTA_DEL_RINCON).toContain('no puede sacar de ninguna otra medida')
+  })
+})
+
+describe('los avisos del motor, dichos para Fernando', () => {
+  test('sin ancho de puerta dice qué pasa si no lo pone', () => {
+    expect(avisoDelCuerpo('esquinero_sin_ancho_de_puerta', 56)).toContain('se cotiza en cero')
+  })
+
+  test('la puerta muy ancha dice contra qué medida se pasó', () => {
+    expect(avisoDelCuerpo('puerta_esquinero_muy_ancha', 56)).toContain('56 cm')
+  })
+
+  test('cajones y puertas dice la regla y qué hacer', () => {
+    const texto = avisoDelCuerpo('cajones_y_puertas', 56)
+    expect(texto).toContain('no lleva puertas')
+    expect(texto).toContain('en cero')
+  })
+
+  test('un código que esta hoja no muestra no imprime nada crudo', () => {
+    // Agregar un problema nuevo al motor no puede hacer aparecer su mensaje
+    // técnico, con el id del cuerpo adentro, en la pantalla de Fernando.
+    expect(avisoDelCuerpo('uniones_descuadradas', 56)).toBe(null)
+    expect(avisoDelCuerpo('lo_que_sea', 56)).toBe(null)
   })
 })

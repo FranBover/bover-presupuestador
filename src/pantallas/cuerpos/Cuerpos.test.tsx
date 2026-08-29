@@ -664,3 +664,233 @@ describe('el total se mueve con cada toque', () => {
     expect(totalEnLaBarra()).toBeGreaterThan(0)
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El contenido de la sección
+//
+// Lo que estos cubren y los puros no: que la grilla esté enchufada al motor
+// —o sea que elegir un pictograma mueva el total— y que la hoja muestre lo que
+// tiene que mostrar en cada estado del cuerpo que abrió.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('la grilla de contenido', () => {
+  /** Abre la hoja de la única sección de una pared de 300. */
+  async function conUnaSeccion(tipo: Parameters<typeof cuerpoPorDefecto>[1] = 'puertas') {
+    const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', tipo, 90)])])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+    await usuario.click(screen.getByRole('button', { name: new RegExp(`^${NOMBRE[tipo]}, `) }))
+    await screen.findByRole('dialog', { name: NOMBRE[tipo] })
+    return { p, usuario }
+  }
+
+  const NOMBRE = {
+    puertas: 'Puertas',
+    cajones: 'Cajones',
+    estanteria: 'Estantería',
+    bajo_pileta: 'Bajo pileta',
+    hueco: 'Hueco',
+    esquinero: 'Rincón',
+  } as const
+
+  test('elegir un pictograma llena los valores y mueve el total', async () => {
+    const { p, usuario } = await conUnaSeccion('puertas')
+    const antes = totalEnLaBarra()
+
+    await usuario.click(enLaHoja('Puertas').getByRole('button', { name: 'Estantería: 3 estantes' }))
+
+    // Cambió el contenido, cambiaron las piezas, se movió el número.
+    expect(totalEnLaBarra()).not.toBe(antes)
+    expect(
+      enLaHoja('Estantería').getByRole('group', { name: '¿Cuántos estantes?' }),
+    ).toHaveTextContent('3')
+
+    await waitFor(async () => {
+      const c = (await muebleGuardado(p.id))?.tramos[0].cuerpos[0]
+      expect(c?.tipo).toBe('estanteria')
+      expect(c?.estantes).toBe(3)
+    })
+  })
+
+  test('cambiar de puertas a cajones deja las puertas en cero', async () => {
+    // La regla que no se negocia, respetada por el pictograma solo.
+    const { p, usuario } = await conUnaSeccion('puertas')
+
+    await usuario.click(enLaHoja('Puertas').getByRole('button', { name: /^Cajones:/ }))
+
+    const hoja = enLaHoja('Cajones')
+    expect(hoja.getByRole('group', { name: '¿Cuántos cajones?' })).toHaveTextContent('3')
+    // La pregunta de una cajonera no ofrece puertas por ningún lado.
+    expect(hoja.queryByRole('group', { name: 'Puertas' })).not.toBeInTheDocument()
+
+    await waitFor(async () => {
+      expect((await muebleGuardado(p.id))?.tramos[0].cuerpos[0].puertas).toBe(0)
+    })
+  })
+
+  test('contestar la pregunta mueve el total', async () => {
+    const { usuario } = await conUnaSeccion('puertas')
+    const antes = totalEnLaBarra()
+
+    await usuario.click(enLaHoja('Puertas').getByRole('button', { name: 'Una puerta más' }))
+
+    expect(enLaHoja('Puertas').getByRole('group', { name: '¿Cuántas puertas?' })).toHaveTextContent(
+      '3',
+    )
+    expect(totalEnLaBarra()).toBeGreaterThan(antes)
+  })
+
+  test('el hueco no tiene pregunta: dice por qué va vacío', async () => {
+    const { usuario } = await conUnaSeccion('puertas')
+
+    await usuario.click(enLaHoja('Puertas').getByRole('button', { name: /^Hueco:/ }))
+
+    const hoja = enLaHoja('Hueco')
+    expect(hoja.getByText(/El hueco va vacío/)).toBeInTheDocument()
+    expect(hoja.queryByRole('group', { name: /¿Cuánt/ })).not.toBeInTheDocument()
+  })
+
+  test('sin puertas no hay bisagras que contar', async () => {
+    const { usuario } = await conUnaSeccion('puertas')
+    expect(
+      enLaHoja('Puertas').getByRole('group', { name: 'Bisagras por puerta' }),
+    ).toBeInTheDocument()
+
+    await usuario.click(enLaHoja('Puertas').getByRole('button', { name: /^Cajones:/ }))
+
+    expect(
+      enLaHoja('Cajones').queryByRole('group', { name: 'Bisagras por puerta' }),
+    ).not.toBeInTheDocument()
+  })
+
+  test('las bisagras se sugieren y se corrigen con un toque', async () => {
+    const { p, usuario } = await conUnaSeccion('puertas')
+    const hoja = () => enLaHoja('Puertas')
+
+    // El mueble mide 74 de alto, así que la sugerencia son dos.
+    expect(hoja().getByText(/Sugeridas 2 porque la puerta mide 74 cm/)).toBeInTheDocument()
+    expect(hoja().getByRole('button', { name: '3' })).toHaveAttribute('aria-pressed', 'false')
+
+    await usuario.click(hoja().getByRole('button', { name: '3' }))
+
+    expect(hoja().getByRole('button', { name: '3' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(async () => {
+      expect((await muebleGuardado(p.id))?.tramos[0].cuerpos[0].bisagrasPorPuerta).toBe(3)
+    })
+
+    await usuario.click(hoja().getByRole('button', { name: 'Volver a la sugerencia (2)' }))
+
+    await waitFor(async () => {
+      expect((await muebleGuardado(p.id))?.tramos[0].cuerpos[0].bisagrasPorPuerta).toBeUndefined()
+    })
+  })
+
+  test('un cuerpo personalizado con puertas y cajones muestra el aviso y no bloquea', async () => {
+    const { p, usuario } = await conUnaSeccion('puertas')
+
+    // Personalizado deja todo en cero y abre los tres campos: es el único
+    // camino que puede romper la regla.
+    await usuario.click(enLaHoja('Puertas').getByRole('button', { name: /^Personalizado:/ }))
+    await usuario.click(enLaHoja('Puertas').getByRole('button', { name: 'Una puerta más' }))
+    await usuario.click(enLaHoja('Puertas').getByRole('button', { name: 'Un cajón más' }))
+
+    const hoja = enLaHoja('Puertas')
+    expect(hoja.getByText(/Si un cuerpo lleva cajones, no lleva puertas/)).toBeInTheDocument()
+
+    // Avisa y no bloquea: los dos números quedan cargados y se guardan.
+    await waitFor(async () => {
+      const c = (await muebleGuardado(p.id))?.tramos[0].cuerpos[0]
+      expect(c?.puertas).toBe(1)
+      expect(c?.cajones).toBe(1)
+    })
+  })
+
+  test('con la hoja abierta, el total sigue visible', async () => {
+    // Es la hoja donde más cosas mueven el número: si tapara la barra, el
+    // precio desaparecería justo cuando el cliente está mirando.
+    const { usuario } = await conUnaSeccion('puertas')
+
+    expect(screen.getByText('Total en efectivo')).toBeInTheDocument()
+    const antes = totalEnLaBarra()
+
+    // Una puerta más y no un estante más: el estante es placa sola y muchas
+    // veces no llega a mover medio escalón de placa (DEUDA-MOTOR 20). La
+    // puerta, además de placa, lleva bisagras y manija, que sí tienen precio
+    // por unidad.
+    await usuario.click(enLaHoja('Puertas').getByRole('button', { name: 'Una puerta más' }))
+
+    expect(screen.getByText('Total en efectivo')).toBeInTheDocument()
+    expect(totalEnLaBarra()).toBeGreaterThan(antes)
+  })
+})
+
+describe('la hoja del rincón', () => {
+  async function conRincon() {
+    const p = await conMueble([
+      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
+      tramo(28),
+    ])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+    await usuario.click(screen.getByRole('button', { name: 'Rincón, 56 cm' }))
+    await screen.findByRole('dialog', { name: 'Rincón · pared 1' })
+    return { p, usuario }
+  }
+
+  test('pide el ancho de la puerta y explica por qué', async () => {
+    await conRincon()
+    const hoja = enLaHoja('Rincón · pared 1')
+
+    expect(hoja.getByLabelText('Ancho de la puerta del rincón (cm)')).toHaveValue('')
+    expect(hoja.getByText(/no puede sacar de ninguna otra medida/)).toBeInTheDocument()
+    // El aviso que se levanta desde el hito 1 y que hasta la 3.6 no mostraba
+    // nadie: la puerta del rincón se cotizaba en cero.
+    expect(hoja.getByText(/se cotiza en cero/)).toBeInTheDocument()
+  })
+
+  test('no ofrece cambiar el tipo: la esquina se deshace en la pantalla 3', async () => {
+    await conRincon()
+    const hoja = enLaHoja('Rincón · pared 1')
+
+    expect(hoja.getByText(/Esta sección es el rincón/)).toBeInTheDocument()
+    expect(hoja.queryByRole('button', { name: /^Cajones:/ })).not.toBeInTheDocument()
+    expect(hoja.queryByRole('button', { name: /^Personalizado:/ })).not.toBeInTheDocument()
+  })
+
+  test('escribir el ancho apaga el aviso y mueve el total', async () => {
+    const { p, usuario } = await conRincon()
+    const antes = totalEnLaBarra()
+
+    await usuario.type(screen.getByLabelText('Ancho de la puerta del rincón (cm)'), '40')
+
+    expect(screen.queryByText(/se cotiza en cero/)).not.toBeInTheDocument()
+    expect(totalEnLaBarra()).toBeGreaterThan(antes)
+
+    await waitFor(async () => {
+      expect((await muebleGuardado(p.id))?.tramos[0].cuerpos[0].anchoPuertaEsquinero).toBe(40)
+    })
+  })
+
+  test('una puerta más ancha que el frente del rincón avisa y no bloquea', async () => {
+    const { p, usuario } = await conRincon()
+
+    await usuario.type(screen.getByLabelText('Ancho de la puerta del rincón (cm)'), '90')
+
+    expect(
+      screen.getByText(/no puede medir más que el frente del rincón, que son 56 cm/),
+    ).toBeInTheDocument()
+    await waitFor(async () => {
+      expect((await muebleGuardado(p.id))?.tramos[0].cuerpos[0].anchoPuertaEsquinero).toBe(90)
+    })
+  })
+
+  test('borrar el ancho lo devuelve a vacío y el aviso vuelve', async () => {
+    const { usuario } = await conRincon()
+    const campo = screen.getByLabelText('Ancho de la puerta del rincón (cm)')
+
+    await usuario.type(campo, '40')
+    await usuario.clear(campo)
+
+    expect(screen.getByText(/se cotiza en cero/)).toBeInTheDocument()
+  })
+})

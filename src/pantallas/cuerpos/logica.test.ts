@@ -10,10 +10,25 @@ import {
   type Cuerpo,
   type Union,
 } from '../../motor/motor.ts'
-import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import type { Acabado, MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
 import {
   alEscribirMedida,
   ANCHO_HABITUAL,
+  avisosDelCuerpo,
+  AVISOS_DE_LA_PUERTA,
+  bisagrasCorregidas,
+  bisagrasPuestas,
+  BISAGRAS_POSIBLES,
+  camposDeContenido,
+  conAnchoDePuertaEsquinero,
+  conBisagras,
+  conCantidad,
+  conContenidoElegido,
+  conFondo,
+  muestraTodosLosCampos,
+  PERSONALIZADO,
+  PICTOGRAMAS,
+  preguntaDe,
   ANCHO_MINIMO,
   anchoSugerido,
   barraDeTramo,
@@ -680,5 +695,282 @@ describe('leer el parámetro de la hoja', () => {
     expect(leerExtremo('9-izq', enL)).toBe(null)
     expect(leerExtremo('0-arriba', enL)).toBe(null)
     expect(leerExtremo(null, enL)).toBe(null)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La grilla de contenido
+//
+// Lo que se prueba no son los valores por defecto —esos son del motor y ya
+// tienen sus tests— sino que la grilla los aplique enteros y no a medias.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('elegir un pictograma', () => {
+  const conUno = (tipo: Cuerpo['tipo']) =>
+    conContenidoElegido(mueble([tramo(300, [cuerpo('a', 90, tipo)])]), 'a', tipo).tramos[0]
+      .cuerpos[0]
+
+  test('puertas deja 2 puertas y 1 estante', () => {
+    const c = conUno('puertas')
+    expect([c.puertas, c.estantes, c.cajones]).toStrictEqual([2, 1, 0])
+  })
+
+  test('cajonera deja 3 cajones y ninguna puerta', () => {
+    const c = conUno('cajones')
+    expect([c.cajones, c.puertas, c.estantes]).toStrictEqual([3, 0, 0])
+  })
+
+  test('bajo pileta queda sin fondo y sin estante', () => {
+    const c = conUno('bajo_pileta')
+    expect(c.llevaFondo).toBe(false)
+    expect(c.estantes).toBe(0)
+  })
+
+  test('hueco queda sin piso y sin estante', () => {
+    const c = conUno('hueco')
+    expect(c.llevaPiso).toBe(false)
+    expect(c.estantes).toBe(0)
+  })
+
+  test('estantería deja 3 estantes y ninguna puerta', () => {
+    const c = conUno('estanteria')
+    expect([c.estantes, c.puertas]).toStrictEqual([3, 0])
+  })
+
+  test('cambiar de puertas a cajones deja las puertas en cero', () => {
+    // La regla de ESPECIFICACION 5.2, respetada por el pictograma solo: este es
+    // el camino que NO puede romperla.
+    const m = mueble([tramo(300, [cuerpo('a', 90, 'puertas')])])
+    const despues = conContenidoElegido(m, 'a', 'cajones')
+
+    expect(despues.tramos[0].cuerpos[0].puertas).toBe(0)
+    expect(despues.tramos[0].cuerpos[0].cajones).toBe(3)
+  })
+
+  test('conserva el ancho, que es medida de la pared y no del contenido', () => {
+    const m = mueble([tramo(300, [cuerpo('a', 137, 'puertas')])])
+    expect(conContenidoElegido(m, 'a', 'cajones').tramos[0].cuerpos[0].ancho).toBe(137)
+  })
+
+  test('pierde la corrección de bisagras: es empezar la sección de nuevo', () => {
+    const m = conBisagras(mueble([tramo(300, [cuerpo('a', 90)])]), 'a', 3)
+    const despues = conContenidoElegido(m, 'a', 'puertas')
+
+    expect(despues.tramos[0].cuerpos[0].bisagrasPorPuerta).toBeUndefined()
+  })
+
+  test('personalizado deja todo en cero y NO cambia el tipo', () => {
+    // ESPECIFICACION 6.5: personalizado no es un tipo. El cuerpo sigue siendo
+    // de puertas, con todo en cero.
+    const m = mueble([tramo(300, [cuerpo('a', 90, 'puertas')])])
+    const c = conContenidoElegido(m, 'a', PERSONALIZADO).tramos[0].cuerpos[0]
+
+    expect(c.tipo).toBe('puertas')
+    expect([c.puertas, c.cajones, c.estantes]).toStrictEqual([0, 0, 0])
+  })
+
+  test('el esquinero no se cambia por ninguna otra cosa', () => {
+    const m = mueble([tramo(128, [cuerpo('e1', PROFUNDIDAD, 'esquinero')])])
+    expect(conContenidoElegido(m, 'e1', 'cajones').tramos[0].cuerpos[0].tipo).toBe('esquinero')
+  })
+
+  test('el esquinero no está en la grilla', () => {
+    // Convertir una sección en esquinero obligaría a crear un segundo tramo,
+    // que es una decisión del mueble y vive en la pantalla 3.
+    expect(PICTOGRAMAS).not.toContain('esquinero')
+    expect(PICTOGRAMAS).toHaveLength(5)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Una sola pregunta
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('la pregunta de seguimiento', () => {
+  test('cada tipo pregunta por lo suyo', () => {
+    expect(preguntaDe('puertas')).toBe('puertas')
+    expect(preguntaDe('cajones')).toBe('cajones')
+    expect(preguntaDe('estanteria')).toBe('estantes')
+    expect(preguntaDe('bajo_pileta')).toBe('puertas')
+    expect(preguntaDe('esquinero')).toBe('estantes')
+  })
+
+  test('el hueco no tiene ninguna: lo que va adentro es el artefacto', () => {
+    expect(preguntaDe('hueco')).toBe(null)
+  })
+
+  test('un cuerpo de puertas deja el estante abajo, sin discutirlo', () => {
+    expect(camposDeContenido('puertas', false)).toStrictEqual({
+      pregunta: 'puertas',
+      secundarios: ['estantes'],
+    })
+  })
+
+  test('una cajonera no ofrece puertas: el pictograma no puede romper la regla', () => {
+    expect(camposDeContenido('cajones', false).secundarios).toStrictEqual([])
+  })
+
+  test('personalizado abre los tres, sin repetir la pregunta abajo', () => {
+    expect(camposDeContenido('puertas', true)).toStrictEqual({
+      pregunta: 'puertas',
+      secundarios: ['cajones', 'estantes'],
+    })
+  })
+
+  test('un cuerpo con cajones Y puertas abre los tres campos solo', () => {
+    // Sin esto la hoja mostraría una sola pregunta y le escondería justo la
+    // mitad que tiene que corregir.
+    const roto = { ...cuerpo('a', 90), puertas: 2, cajones: 3 }
+    expect(muestraTodosLosCampos(roto, false)).toBe(true)
+  })
+
+  test('un cuerpo normal muestra una sola', () => {
+    expect(muestraTodosLosCampos(cuerpo('a', 90), false)).toBe(false)
+  })
+})
+
+describe('contestar la pregunta', () => {
+  const m = mueble([tramo(300, [cuerpo('a', 90)])])
+  const cuerpoDe = (x: MuebleGuardado) => x.tramos[0].cuerpos[0]
+
+  test('sube y baja la cantidad', () => {
+    expect(cuerpoDe(conCantidad(m, 'a', 'puertas', 3)).puertas).toBe(3)
+  })
+
+  test('nunca queda negativa', () => {
+    expect(cuerpoDe(conCantidad(m, 'a', 'estantes', -1)).estantes).toBe(0)
+  })
+
+  test('el fondo se saca y se pone', () => {
+    expect(cuerpoDe(conFondo(m, 'a', false)).llevaFondo).toBe(false)
+    expect(cuerpoDe(conFondo(conFondo(m, 'a', false), 'a', true)).llevaFondo).toBe(true)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las bisagras
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('las bisagras', () => {
+  const c = cuerpo('a', 90)
+
+  test('a los dos lados del umbral, la sugerencia cambia', () => {
+    // ALTO_PUERTA_TRES_BISAGRAS son 100 cm y es PROVISIONAL: Fernando dijo
+    // "generalmente cuando es grande" y nunca dio el número.
+    expect(bisagrasPuestas(c, 74)).toBe(2)
+    expect(bisagrasPuestas(c, 100)).toBe(2)
+    expect(bisagrasPuestas(c, 101)).toBe(3)
+    expect(bisagrasPuestas(c, 220)).toBe(3)
+  })
+
+  test('la corrección de Fernando le gana a la sugerencia', () => {
+    const m = conBisagras(mueble([tramo(300, [c])]), 'a', 3)
+
+    expect(bisagrasPuestas(m.tramos[0].cuerpos[0], 74)).toBe(3)
+    expect(bisagrasCorregidas(m.tramos[0].cuerpos[0])).toBe(true)
+  })
+
+  test('volver a la sugerencia borra la clave, no escribe el número de hoy', () => {
+    // Si escribiera el número, cambiar el alto del mueble ya no movería las
+    // bisagras solo. Sin corrección, sí.
+    const m = conBisagras(conBisagras(mueble([tramo(300, [c])]), 'a', 3), 'a', undefined)
+    const puesto = m.tramos[0].cuerpos[0]
+
+    expect(puesto.bisagrasPorPuerta).toBeUndefined()
+    expect(bisagrasPuestas(puesto, 220)).toBe(3)
+    expect(bisagrasCorregidas(puesto)).toBe(false)
+  })
+
+  test('se ofrecen dos y tres, nada más', () => {
+    expect(BISAGRAS_POSIBLES).toStrictEqual([2, 3])
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El ancho de la puerta del rincón
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('el ancho de la puerta del rincón', () => {
+  const enL = () => mueble([tramo(128, [cuerpo('e1', PROFUNDIDAD, 'esquinero')])])
+  const puerta = (m: MuebleGuardado) => m.tramos[0].cuerpos[0].anchoPuertaEsquinero
+
+  test('nace sin valor, que es lo que dispara el aviso', () => {
+    expect(puerta(enL())).toBeUndefined()
+  })
+
+  test('se escribe a mano', () => {
+    expect(puerta(alEscribirMedida(enL(), 'e1', 'puertaEsquinero', '40').mueble)).toBe(40)
+  })
+
+  test('borrarlo lo devuelve a no tener valor, al revés que el ancho', () => {
+    // El ancho de una sección no puede no existir. Este sí, y no tenerlo es un
+    // estado legítimo: el que hace que el aviso vuelva a aparecer.
+    const conValor = alEscribirMedida(enL(), 'e1', 'puertaEsquinero', '40').mueble
+
+    expect(puerta(alEscribirMedida(conValor, 'e1', 'puertaEsquinero', '').mueble)).toBeUndefined()
+  })
+
+  test('solo se le escribe al esquinero', () => {
+    const m = mueble([tramo(300, [cuerpo('a', 90)])])
+    const despues = conAnchoDePuertaEsquinero(m, 'a', 40)
+
+    expect(despues.tramos[0].cuerpos[0].anchoPuertaEsquinero).toBeUndefined()
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Lo que el motor tiene para decir de una sección
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('los avisos de una sección', () => {
+  const acabados: Acabado[] = [
+    {
+      id: 'blanco',
+      nombre: 'Blanco',
+      colorHex: '#ffffff',
+      codigoPrecio: 'placa_blanca',
+      esBlanco: true,
+      confianzaPrecio: 'inferido',
+      origen: 'prueba',
+    },
+  ]
+  const rincon = () => mueble([tramo(128, [cuerpo('e1', PROFUNDIDAD, 'esquinero')])])
+
+  test('el rincón sin ancho de puerta lo levanta', () => {
+    expect(avisosDelCuerpo(rincon(), acabados, 'e1')).toContain('esquinero_sin_ancho_de_puerta')
+  })
+
+  test('con el ancho puesto, se calla', () => {
+    const m = conAnchoDePuertaEsquinero(rincon(), 'e1', 40)
+
+    expect(avisosDelCuerpo(m, acabados, 'e1')).not.toContain('esquinero_sin_ancho_de_puerta')
+  })
+
+  test('una puerta más ancha que el frente del rincón lo levanta', () => {
+    const m = conAnchoDePuertaEsquinero(rincon(), 'e1', 90)
+
+    expect(avisosDelCuerpo(m, acabados, 'e1')).toContain('puerta_esquinero_muy_ancha')
+  })
+
+  test('cajones y puertas a la vez lo levanta', () => {
+    const roto = { ...cuerpo('a', 90), puertas: 2, cajones: 3 }
+
+    expect(avisosDelCuerpo(mueble([tramo(300, [roto])]), acabados, 'a')).toContain(
+      'cajones_y_puertas',
+    )
+  })
+
+  test('los de una sección no aparecen en otra', () => {
+    const roto = { ...cuerpo('a', 90), puertas: 2, cajones: 3 }
+    const m = mueble([tramo(300, [roto, cuerpo('b', 90)])])
+
+    expect(avisosDelCuerpo(m, acabados, 'b')).not.toContain('cajones_y_puertas')
+  })
+
+  test('los dos del rincón van bajo el campo de la puerta', () => {
+    expect(AVISOS_DE_LA_PUERTA).toStrictEqual([
+      'esquinero_sin_ancho_de_puerta',
+      'puerta_esquinero_muy_ancha',
+    ])
   })
 })
