@@ -38,6 +38,16 @@ Sirve para verificar que el planificador de corte coincide con lo que Fernando c
 
 Alcanza con fotos de las páginas.
 
+### La media placa que sobra
+
+**Cuando anotás 2½ placas, la media que sobra ¿se la cobrás al cliente o vuelve al taller para otro trabajo?**
+
+Va acá arriba, con los diez presupuestos, porque se contesta con ellos delante y porque es la que decide si la pantalla de secciones puede prometer lo que promete.
+
+Hoy la app le cobra la media placa entera al mueble que la cruzó. La consecuencia es que **sacar o poner un panel casi nunca mueve el precio** —media placa son 25.162 cm² y un lateral son 4.144— y que a veces lo mueve al revés: en la cocina en L de QTH, poner la punta a la vista, en placa revestida, sale 127.875 *más barata* que ponerla contra la pared en blanca, porque ese lateral sacado de la pila blanca la hace caer por debajo del escalón.
+
+Si la media sobrante vuelve al taller, el mueble no debería pagarla entera y hay que repartirla de otra forma. Si se la cobra, está bien como está y lo que hay que revisar es qué le mostramos como "ahorro". Está en `DEUDA-MOTOR.md` §20 con la medición completa.
+
 ---
 
 ## Prioridad 2 · Frenan una parte
