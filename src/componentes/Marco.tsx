@@ -1,5 +1,4 @@
 import { useRef, type ReactNode } from 'react'
-import { NavegacionDeAndamiaje } from './NavegacionDeAndamiaje'
 import { useAltoDeBarra, useCentrarAlEnfocar, useTeclado } from './barra'
 
 interface PropsMarco {
@@ -32,7 +31,6 @@ export function Marco({ titulo, children, barra }: PropsMarco) {
       <main className="px-4 py-4" style={{ paddingBottom: 'calc(var(--alto-barra, 0px) + 1rem)' }}>
         <h1 className="text-xl font-semibold text-tinta">{titulo}</h1>
         {children}
-        <NavegacionDeAndamiaje />
       </main>
 
       {barra && (

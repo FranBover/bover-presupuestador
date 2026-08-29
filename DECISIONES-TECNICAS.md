@@ -621,14 +621,28 @@ y anotarlo acá.
   motor se mueva a `src/motor/` en el hito 1 entra a lintearse solo, y va a dar
   rojo: eso está previsto en `DEUDA-MOTOR.md` §2.
 - **Navegación de andamiaje** en `componentes/NavegacionDeAndamiaje.tsx`,
-  renderizada desde `Marco.tsx`. Se borra en **la última tarea del hito 3**, no
-  en la primera: mientras las otras cinco pantallas sigan vacías, sin ella no se
-  llega a ninguna. Se borra cuando el flujo esté conectado de punta a punta.
+  renderizada desde `Marco.tsx`. **Se borró en la tarea 3.6**, que es la última
+  del hito 3, tal como decía este documento desde el hito 0: cuando el flujo
+  llegó solo desde inicio hasta la pantalla 4 y las dos pantallas que siguen
+  vacías dejaron de hacer falta para lo que viene.
 
-  Mientras tanto tiene un costo que conviene saber: **renderiza `<li>` y
-  `<button>` propios**, así que los tests de componente tienen que acotar sus
-  consultas con `within` en vez de preguntar por rol suelto. Cuando se borre,
-  esas consultas se simplifican.
+  El motivo de fondo no era técnico: **a Fernando no se le puede mostrar una
+  pantalla con botones de depuración encima.** La observación que viene después
+  de la 3.6 —él usando la app sin ayuda— no se puede repetir, y un renglón que
+  dice "Andamiaje del hito 0" abajo de todo la contamina.
+
+  Se llevó dos cosas con él, y las dos son de pantallas que todavía no existen:
+  **la vista 3D** (`?vista=3d`) y **el modo cliente** quedaron sin ningún lugar
+  desde donde abrirse. Es lo esperado —la 3D es la pantalla 7 y el modo cliente
+  vive en el resumen, que es la 8— pero conviene saberlo antes de buscar el
+  botón y no encontrarlo. A `/precios` se sigue llegando desde el aviso de la
+  pantalla 1.
+
+  Su costo también se fue: renderizaba `<li>` y `<button>` propios, así que los
+  tests de componente tenían que acotar con `within`. Los comentarios que lo
+  explicaban se sacaron; las consultas se dejaron acotadas donde acotar sigue
+  siendo lo correcto por otro motivo —la pantalla 4 tiene varias listas y varias
+  hojas con precios adentro.
 
 ### Los hooks llevan el prefijo `use`
 

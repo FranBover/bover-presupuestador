@@ -97,7 +97,7 @@ function totalEnLaBarra(): number {
 /** Lo que hay dentro de una hoja abierta, por su titulo. */
 const enLaHoja = (titulo: string) => within(screen.getByRole('dialog', { name: titulo }))
 
-/** La lista de la pared. El andamiaje del hito 0 tambien tiene una `ul`. */
+/** La lista de la pared. */
 const laLista = () => screen.getByRole('list', { name: 'De punta a punta' })
 
 /** El mueble tal como quedo guardado. */

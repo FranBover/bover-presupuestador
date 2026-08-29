@@ -16,13 +16,7 @@ import { cargarInicio } from './cargador.ts'
 import { formatearPesos } from '../../formato.ts'
 import { hoyISO } from '../precios/logica.ts'
 
-/**
- * La lista de presupuestos, acotada.
- *
- * La navegacion de andamiaje del hito 0 tambien renderiza <li>, asi que una
- * consulta suelta por listitem levanta los suyos. Se borra en la ultima tarea
- * del hito 3 y entonces esto se puede simplificar.
- */
+/** La lista de presupuestos. */
 const listaDePresupuestos = () => screen.queryByRole('list', { name: 'Presupuestos' })
 const filas = () =>
   within(screen.getByRole('list', { name: 'Presupuestos' })).getAllByRole('listitem')
