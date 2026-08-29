@@ -2,16 +2,20 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Campo } from '../../componentes/Campo'
 import type { MuebleGuardado } from '../../datos/tipos.ts'
-import type { TipoCuerpo } from '../../motor/motor.ts'
+import type { Cuerpo, TipoCuerpo } from '../../motor/motor.ts'
 import { textoDeMedida } from '../../formato.ts'
 import { PARAM_CUERPO } from '../../rutas/rutas'
 import { Hoja } from '../../superpuestas/Hoja'
+import { Cantidad, DosOpciones } from './campos.tsx'
 import {
+  camposDeContenido,
   esEsquinero,
+  muestraTodosLosCampos,
   PERSONALIZADO,
   PICTOGRAMAS,
   ubicarCuerpo,
   type AnchoEscrito,
+  type CampoDeContenido,
   type EleccionDeContenido,
 } from './logica.ts'
 import { DibujoPersonalizado, Pictograma } from './pictogramas.tsx'
@@ -19,35 +23,47 @@ import {
   anchoDelRincon,
   avisoDelAncho,
   BORRAR,
+  CON_FONDO,
   etiquetaDePictograma,
   ETIQUETA_ANCHO,
+  ETIQUETA_DE_CAMPO,
+  ETIQUETA_FONDO,
+  HUECO_VA_VACIO,
   NOMBRE_DE_TIPO,
   PERSONALIZADO_NOMBRE,
   PERSONALIZADO_QUE,
+  PREGUNTA_DE_CAMPO,
   RINCON_NO_SE_BORRA,
+  SIN_FONDO,
   TITULO_DE_LA_GRILLA,
+  TITULO_DE_LO_DEMAS,
   tituloDeLaHoja,
+  UNO_MAS,
+  UNO_MENOS,
 } from './textos.ts'
 
 /**
- * La hoja de un cuerpo, sobre la pantalla 4.
+ * La hoja de un cuerpo, sobre la pantalla 4. Es la pantalla de contenido de
+ * ESPECIFICACION 6.5, y vive adentro de la 4 a proposito.
  *
- * Viaja en `?cuerpo=<id>`, que existe desde el hito 0 y hasta hoy nunca se habia
- * usado para lo que fue creado: el gesto de volver de iOS la cierra en vez de
- * sacar a Fernando de la pantalla en la que estaba.
+ * Viaja en `?cuerpo=<id>`, el mecanismo del hito 0: el gesto de volver de iOS la
+ * cierra en vez de sacar a Fernando de la pantalla en la que estaba.
  *
- * Por ahora tiene dos cosas —el ancho, editable, y borrar— y en la 3.6 crece
- * hasta ser la pantalla de contenido de ESPECIFICACION 6.5.
+ * **No es una pantalla aparte, y esa es la decision de la tarea 3.6.** Fernando
+ * esta mirando la barra, toca una seccion, elige que lleva, contesta una
+ * pregunta y cierra. El mueble nunca se le va de la vista y el total sigue abajo
+ * moviendose. Con una pantalla aparte, cada seccion lo sacaria del dibujo.
  *
- * Vive adentro de la pantalla 4 y no arriba en `App`, que es donde estaba el
- * andamiaje del hito 0: lo que edita es el mueble que la pantalla tiene en la
- * mano.
+ * Adentro, el orden es el de ESPECIFICACION 6.5 y no el del modelo de datos: un
+ * pictograma, una pregunta, y todo lo demas abajo, ya resuelto.
  */
 export function HojaDeCuerpo({
   mueble,
   escrito,
   alCambiarAncho,
   alElegirContenido,
+  alCambiarCantidad,
+  alCambiarFondo,
   alBorrar,
 }: {
   mueble: MuebleGuardado
@@ -55,9 +71,19 @@ export function HojaDeCuerpo({
   escrito: AnchoEscrito | null
   alCambiarAncho: (cuerpoId: string, texto: string) => void
   alElegirContenido: (cuerpoId: string, eleccion: EleccionDeContenido) => void
+  alCambiarCantidad: (cuerpoId: string, campo: CampoDeContenido, cantidad: number) => void
+  alCambiarFondo: (cuerpoId: string, lleva: boolean) => void
   alBorrar: (cuerpoId: string) => void
 }) {
   const [parametros] = useSearchParams()
+
+  // Que seccion pidio cargar a mano. Es estado de la HOJA y no del mueble: un
+  // cuerpo con todo en cero sigue siendo de puertas, asi que no hay donde
+  // guardarlo en el dato ni hace falta. Lleva el id adentro porque este
+  // componente no se desmonta al cerrarse —devuelve null— y sin el id la
+  // siguiente seccion que se abriera heredaria el modo de la anterior.
+  const [personalizadoDe, personalizar] = useState<string | null>(null)
+
   const cuerpoId = parametros.get(PARAM_CUERPO)
   if (!cuerpoId) return null
 
@@ -65,47 +91,65 @@ export function HojaDeCuerpo({
   if (!ubicado) return null
 
   const { cuerpo, indiceTramo } = ubicado
+  const esRincon = esEsquinero(cuerpo)
 
-  // El campo muestra lo TIPEADO mientras haya algo tipeado, y el ancho guardado
-  // cuando no. Sin esa distincion, borrar el ultimo digito seria imposible: el
-  // ancho guardado no cambia con un campo vacio —esa es la regla que salio del
-  // defecto de la 3.3— y el campo volveria a llenarse solo en cada tecla.
-  const valor = escrito?.cuerpoId === cuerpo.id ? escrito.texto : textoDeMedida(cuerpo.ancho)
-  const aviso = escrito?.cuerpoId === cuerpo.id ? avisoDelAncho(escrito.texto) : null
+  const { pregunta, secundarios } = camposDeContenido(
+    cuerpo.tipo,
+    muestraTodosLosCampos(cuerpo, personalizadoDe === cuerpo.id),
+  )
 
   return (
     <Hoja
       parametro={PARAM_CUERPO}
       valor={cuerpoId}
       titulo={tituloDeLaHoja(cuerpo.tipo, indiceTramo, mueble.tramos.length)}
-      // El total en vivo vive en la barra y no se puede ir: esta hoja es donde
-      // se escribe el ancho que lo mueve.
+      // El total en vivo vive en la barra y no se puede ir: esta es la hoja
+      // donde mas cosas mueven el numero, porque cambian las piezas.
       sobreLaBarra
     >
       {(cerrar) => (
         <div className="flex flex-col gap-4 pb-2">
-          {esEsquinero(cuerpo) ? (
+          {esRincon ? (
             <p className="text-sm text-tinta-2">{anchoDelRincon(mueble.profundidad)}</p>
           ) : (
-            <>
-              <GrillaDeContenido
-                tipo={cuerpo.tipo}
-                alElegir={(eleccion) => alElegirContenido(cuerpo.id, eleccion)}
-              />
-
-              <Campo
-                etiqueta={ETIQUETA_ANCHO}
-                valor={valor}
-                alCambiar={(texto) => alCambiarAncho(cuerpo.id, texto)}
-                inputMode="numeric"
-                ayuda={aviso ?? undefined}
-                ayudaEsAviso
-              />
-            </>
+            <GrillaDeContenido
+              tipo={cuerpo.tipo}
+              alElegir={(eleccion) => {
+                // Personalizado abre los tres campos; cualquier pictograma los
+                // vuelve a cerrar, porque acaba de dejar la seccion completa.
+                personalizar(eleccion === PERSONALIZADO ? cuerpo.id : null)
+                alElegirContenido(cuerpo.id, eleccion)
+              }}
+            />
           )}
 
+          {/* La unica pregunta. Grande, arriba, y con la respuesta ya puesta. */}
+          {pregunta ? (
+            <Cantidad
+              destacada
+              etiqueta={PREGUNTA_DE_CAMPO[pregunta]}
+              mas={UNO_MAS[pregunta]}
+              menos={UNO_MENOS[pregunta]}
+              valor={cuerpo[pregunta]}
+              alCambiar={(cantidad) => alCambiarCantidad(cuerpo.id, pregunta, cantidad)}
+            />
+          ) : (
+            <p className="text-sm text-tinta-2">{HUECO_VA_VACIO}</p>
+          )}
+
+          <LoDemas
+            cuerpo={cuerpo}
+            esRincon={esRincon}
+            secundarios={secundarios}
+            ancho={escrito?.cuerpoId === cuerpo.id ? escrito.texto : textoDeMedida(cuerpo.ancho)}
+            escribiendo={escrito?.cuerpoId === cuerpo.id}
+            alCambiarAncho={(texto) => alCambiarAncho(cuerpo.id, texto)}
+            alCambiarCantidad={(campo, cantidad) => alCambiarCantidad(cuerpo.id, campo, cantidad)}
+            alCambiarFondo={(lleva) => alCambiarFondo(cuerpo.id, lleva)}
+          />
+
           <Borrar
-            esRincon={esEsquinero(cuerpo)}
+            esRincon={esRincon}
             alBorrar={() => {
               alBorrar(cuerpo.id)
               cerrar()
@@ -180,6 +224,82 @@ function GrillaDeContenido({
             {PERSONALIZADO_NOMBRE}
           </span>
         </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Lo que existe pero no reclama atencion.
+ *
+ * Nace completo con lo que corresponde al pictograma, y esa es toda la apuesta:
+ * si los valores por defecto estan bien elegidos, Fernando no baja nunca hasta
+ * aca. Va debajo de una linea y con la letra mas chica para que se lea como lo
+ * que es —lo ya resuelto— y no como tres campos mas para llenar.
+ */
+function LoDemas({
+  cuerpo,
+  esRincon,
+  secundarios,
+  ancho,
+  escribiendo,
+  alCambiarAncho,
+  alCambiarCantidad,
+  alCambiarFondo,
+}: {
+  cuerpo: Cuerpo
+  esRincon: boolean
+  secundarios: CampoDeContenido[]
+  ancho: string
+  /** Si lo que se ve en el campo es lo tipeado y no el ancho guardado. */
+  escribiendo: boolean
+  alCambiarAncho: (texto: string) => void
+  alCambiarCantidad: (campo: CampoDeContenido, cantidad: number) => void
+  alCambiarFondo: (lleva: boolean) => void
+}) {
+  // El aviso ya no espera a que Fernando escriba. Un ancho guardado que no deja
+  // interior es igual de invalido leido que tipeado, y hasta la 3.6 la hoja se
+  // abria muda sobre el: avisaba recien a partir de la primera tecla.
+  const aviso = escribiendo || cuerpo.ancho > 0 ? avisoDelAncho(ancho) : null
+
+  return (
+    <div className="border-t border-linea pt-3">
+      <h3 className="text-xs text-tinta-3">{TITULO_DE_LO_DEMAS}</h3>
+
+      <div className="mt-3 flex flex-col gap-3">
+        {secundarios.map((campo) => (
+          <Cantidad
+            key={campo}
+            etiqueta={ETIQUETA_DE_CAMPO[campo]}
+            mas={UNO_MAS[campo]}
+            menos={UNO_MENOS[campo]}
+            valor={cuerpo[campo]}
+            alCambiar={(cantidad) => alCambiarCantidad(campo, cantidad)}
+          />
+        ))}
+
+        <DosOpciones
+          etiqueta={ETIQUETA_FONDO}
+          opciones={[
+            { valor: true, nombre: CON_FONDO },
+            { valor: false, nombre: SIN_FONDO },
+          ]}
+          valor={cuerpo.llevaFondo}
+          alElegir={alCambiarFondo}
+        />
+
+        {/* El rincon no tiene ancho editable: el suyo es la profundidad del
+            mueble, y por que no se toca ya esta dicho arriba de la hoja. */}
+        {!esRincon && (
+          <Campo
+            etiqueta={ETIQUETA_ANCHO}
+            valor={ancho}
+            alCambiar={alCambiarAncho}
+            inputMode="numeric"
+            ayuda={aviso ?? undefined}
+            ayudaEsAviso
+          />
+        )}
       </div>
     </div>
   )

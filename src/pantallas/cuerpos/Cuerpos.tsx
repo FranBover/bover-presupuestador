@@ -19,15 +19,18 @@ import {
   barraDeTramo,
   claveDeExtremo,
   claveDeUnion,
+  conCantidad,
   conContenidoElegido,
   conCuerpoAgregado,
   conCuerpoBorrado,
   conExtremo,
+  conFondo,
   conUnion,
   estadoDelTramo,
   filasDeTramo,
   type AnchoEscrito,
   type BloqueDeBarra,
+  type CampoDeContenido,
   type Cotizacion,
   type EleccionDeContenido,
   type FilaDeLista,
@@ -117,6 +120,15 @@ export function Cuerpos() {
     store.setState({
       mueble: conContenidoElegido(store.getState().mueble, cuerpoId, eleccion),
     })
+  }
+
+  /** La respuesta a la unica pregunta, y la de los campos de abajo. */
+  function cambiarCantidad(cuerpoId: string, campo: CampoDeContenido, cantidad: number) {
+    store.setState({ mueble: conCantidad(store.getState().mueble, cuerpoId, campo, cantidad) })
+  }
+
+  function cambiarFondo(cuerpoId: string, lleva: boolean) {
+    store.setState({ mueble: conFondo(store.getState().mueble, cuerpoId, lleva) })
   }
 
   function borrarCuerpo(cuerpoId: string) {
@@ -278,6 +290,8 @@ export function Cuerpos() {
         escrito={estado.anchoEscrito}
         alCambiarAncho={escribirAncho}
         alElegirContenido={elegirContenido}
+        alCambiarCantidad={cambiarCantidad}
+        alCambiarFondo={cambiarFondo}
         alBorrar={borrarCuerpo}
       />
 

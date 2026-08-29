@@ -420,6 +420,117 @@ export function conContenidoElegido(
   })
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Una sola pregunta
+//
+// Es LA restricción de diseño de ESPECIFICACION 6.5 y es la que hace que la
+// pantalla sirva: un pictograma y una pregunta, con la respuesta ya puesta en
+// el valor más común. No un formulario de ocho campos, que es lo que Fernando
+// no va a llenar parado en la casa de un cliente.
+//
+// Lo demás existe igual —fondo, bisagras, el ancho, y los estantes de un cuerpo
+// de puertas— pero no reclama atención: va abajo, ya completo con lo que
+// corresponde. Si el valor por defecto está bien elegido, no lo toca nunca, y
+// esa es la idea.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Los tres campos de contenido que se cuentan de a uno. */
+export type CampoDeContenido = 'puertas' | 'cajones' | 'estantes'
+
+const TODOS_LOS_CAMPOS: readonly CampoDeContenido[] = ['puertas', 'cajones', 'estantes']
+
+/**
+ * La única pregunta de seguimiento de cada tipo.
+ *
+ * **El hueco no tiene ninguna, y eso es el dato.** Un hueco de horno o de anafe
+ * es un lugar vacío: no lleva piso, no lleva estante y no lleva frente, porque
+ * lo que va adentro es el artefacto. Inventarle una pregunta para que la grilla
+ * quede pareja sería agregar un toque que no decide nada.
+ *
+ * El bajo pileta pregunta por las puertas y no por los estantes: lo que lo
+ * define es el fondo que no lleva —por el sifón— y eso ya lo puso el pictograma.
+ */
+export function preguntaDe(tipo: TipoCuerpo): CampoDeContenido | null {
+  switch (tipo) {
+    case 'puertas':
+    case 'bajo_pileta':
+      return 'puertas'
+    case 'cajones':
+      return 'cajones'
+    case 'estanteria':
+    case 'esquinero':
+      return 'estantes'
+    case 'hueco':
+      return null
+  }
+}
+
+/**
+ * Lo que además tiene ese tipo, y va abajo sin reclamar atención.
+ *
+ * Un cuerpo de puertas lleva un estante por defecto (ESPECIFICACION 6.5) y el
+ * estante no es la pregunta: la pregunta es cuántas puertas. Que el estante
+ * exista y esté puesto no significa que tenga que discutirse.
+ */
+const SECUNDARIOS: Record<TipoCuerpo, readonly CampoDeContenido[]> = {
+  puertas: ['estantes'],
+  bajo_pileta: ['estantes'],
+  cajones: [],
+  estanteria: [],
+  hueco: [],
+  esquinero: [],
+}
+
+export interface CamposDeContenido {
+  /** La pregunta, arriba y grande. Null cuando el tipo no tiene ninguna. */
+  pregunta: CampoDeContenido | null
+  /** Lo demás, abajo y ya completo. */
+  secundarios: CampoDeContenido[]
+}
+
+/**
+ * Qué campos muestra la hoja.
+ *
+ * Con `todo` en verdadero se muestran los tres, que es lo que hace
+ * "personalizado": empezar sin valores puestos y cargarlos a mano.
+ */
+export function camposDeContenido(tipo: TipoCuerpo, todo: boolean): CamposDeContenido {
+  const pregunta = preguntaDe(tipo)
+  const candidatos = todo ? TODOS_LOS_CAMPOS : SECUNDARIOS[tipo]
+  return { pregunta, secundarios: candidatos.filter((campo) => campo !== pregunta) }
+}
+
+/**
+ * Si la hoja tiene que mostrar los tres campos en vez de uno.
+ *
+ * Dos motivos, y son el mismo: **que la hoja nunca esconda algo que el cuerpo
+ * tiene cargado.** El primero es que Fernando tocó "Personalizado". El segundo
+ * es que el cuerpo ya tiene cajones y puertas a la vez —el único estado que
+ * rompe la regla de ESPECIFICACION 5.2— y ahí mostrar una sola pregunta le
+ * escondería justo la mitad que tiene que corregir.
+ */
+export function muestraTodosLosCampos(cuerpo: Cuerpo, pidioPersonalizado: boolean): boolean {
+  return pidioPersonalizado || (cuerpo.cajones > 0 && cuerpo.puertas > 0)
+}
+
+/** El mueble con otra cantidad en uno de los tres campos. Nunca negativa. */
+export function conCantidad(
+  mueble: MuebleGuardado,
+  cuerpoId: string,
+  campo: CampoDeContenido,
+  cantidad: number,
+): MuebleGuardado {
+  return conCuerpo(mueble, cuerpoId, (cuerpo) => ({
+    ...cuerpo,
+    [campo]: Math.max(0, Math.round(cantidad)),
+  }))
+}
+
+/** El mueble con o sin fondo en uno de sus cuerpos. */
+export function conFondo(mueble: MuebleGuardado, cuerpoId: string, lleva: boolean): MuebleGuardado {
+  return conCuerpo(mueble, cuerpoId, (cuerpo) => ({ ...cuerpo, llevaFondo: lleva }))
+}
+
 /**
  * Lo que hay TIPEADO en el campo de ancho de la hoja.
  *

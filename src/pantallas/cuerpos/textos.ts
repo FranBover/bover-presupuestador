@@ -8,7 +8,12 @@ import {
   type Union,
 } from '../../motor/motor.ts'
 import { contar, formatearPesos, interpretarMedida } from '../../formato.ts'
-import type { EstadoDelTramo, LadoDelTramo } from './logica.ts'
+import {
+  preguntaDe,
+  type CampoDeContenido,
+  type EstadoDelTramo,
+  type LadoDelTramo,
+} from './logica.ts'
 
 /** Lo que se comen los dos laterales. Es el minimo que pide `validarMueble`. */
 const INTERIOR_MINIMO = 2 * ESPESOR
@@ -284,6 +289,65 @@ export function loQueDejaElPictograma(tipo: TipoCuerpo): string {
 export function etiquetaDePictograma(tipo: TipoCuerpo): string {
   return `${NOMBRE_DE_TIPO[tipo]}: ${loQueDejaElPictograma(tipo)}`
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La pregunta de seguimiento, y lo demás
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** La pregunta, tal como se lee arriba del contador. */
+export const PREGUNTA_DE_CAMPO: Record<CampoDeContenido, string> = {
+  puertas: '¿Cuántas puertas?',
+  cajones: '¿Cuántos cajones?',
+  estantes: '¿Cuántos estantes?',
+}
+
+/** El mismo campo dicho abajo, donde ya no es una pregunta sino un dato puesto. */
+export const ETIQUETA_DE_CAMPO: Record<CampoDeContenido, string> = {
+  puertas: 'Puertas',
+  cajones: 'Cajones',
+  estantes: 'Estantes',
+}
+
+/** Lo que dicen los dos botones del contador, para quien no ve el + ni el −. */
+export const UNO_MAS: Record<CampoDeContenido, string> = {
+  puertas: 'Una puerta más',
+  cajones: 'Un cajón más',
+  estantes: 'Un estante más',
+}
+
+export const UNO_MENOS: Record<CampoDeContenido, string> = {
+  puertas: 'Una puerta menos',
+  cajones: 'Un cajón menos',
+  estantes: 'Un estante menos',
+}
+
+/**
+ * La única pregunta de este tipo, o null si no tiene ninguna.
+ *
+ * El hueco no tiene: lo que va adentro es el horno o el anafe, así que no hay
+ * nada que contar. Ver `preguntaDe` en logica.ts.
+ */
+export function preguntaDeSeguimiento(tipo: TipoCuerpo): string | null {
+  const campo = preguntaDe(tipo)
+  return campo ? PREGUNTA_DE_CAMPO[campo] : null
+}
+
+/** Lo que se lee en el lugar de la pregunta cuando el tipo no tiene ninguna. */
+export const HUECO_VA_VACIO =
+  'El hueco va vacío: lo que entra ahí es el horno o el anafe. Por eso no lleva piso ni estante, y no hay nada que contar.'
+
+/**
+ * El título de lo que va abajo.
+ *
+ * "Ya resuelto" no es una promesa vacía: los cuatro campos de abajo nacen
+ * completos con lo que corresponde al pictograma. Si el valor por defecto está
+ * bien elegido, Fernando no los toca nunca.
+ */
+export const TITULO_DE_LO_DEMAS = 'Lo demás, ya resuelto'
+
+export const ETIQUETA_FONDO = 'Fondo'
+export const CON_FONDO = 'Lleva'
+export const SIN_FONDO = 'No lleva'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El total en vivo
