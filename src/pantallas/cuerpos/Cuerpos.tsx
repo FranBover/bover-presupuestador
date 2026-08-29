@@ -15,7 +15,7 @@ import { HojaDeCuerpo } from './HojaDeCuerpo.tsx'
 import { HojaDeExtremo } from './HojaDeExtremo.tsx'
 import { HojaDeUnion } from './HojaDeUnion.tsx'
 import {
-  alEscribirAncho,
+  alEscribirMedida,
   barraDeTramo,
   claveDeExtremo,
   claveDeUnion,
@@ -29,7 +29,8 @@ import {
   conUnion,
   estadoDelTramo,
   filasDeTramo,
-  type AnchoEscrito,
+  type CampoDeMedida,
+  type MedidaEscrita,
   type BloqueDeBarra,
   type CampoDeContenido,
   type Cotizacion,
@@ -64,12 +65,13 @@ import {
 interface EstadoDeLaPantalla {
   mueble: MuebleGuardado
   /**
-   * Lo que hay tipeado en el campo de ancho de la hoja, que no siempre es un
-   * ancho: puede estar vacio a mitad de un borrado. Vive en el estado de la
-   * pantalla y no en la hoja para que cerrarla y volver a abrirla no se coma la
-   * ultima tecla, y para que el mueble y lo escrito cambien juntos.
+   * Lo que hay tipeado en uno de los dos campos de medida de la hoja, que no
+   * siempre es una medida: puede estar vacio a mitad de un borrado. Vive en el
+   * estado de la pantalla y no en la hoja para que cerrarla y volver a abrirla
+   * no se coma la ultima tecla, y para que el mueble y lo escrito cambien
+   * juntos.
    */
-  anchoEscrito: AnchoEscrito | null
+  medidaEscrita: MedidaEscrita | null
 }
 
 /**
@@ -93,7 +95,7 @@ export function Cuerpos() {
   const referenciaPresupuesto = useRef(presupuesto)
 
   const { estado, store, volcar } = useAutoguardado<EstadoDeLaPantalla>({
-    inicial: () => ({ mueble, anchoEscrito: null }),
+    inicial: () => ({ mueble, medidaEscrita: null }),
     interesa: (ahora, antes) => ahora.mueble !== antes.mueble,
     guardar: async (actual) => {
       const anterior = referenciaPresupuesto.current
@@ -107,13 +109,14 @@ export function Cuerpos() {
     store.setState({ mueble: conCuerpoAgregado(store.getState().mueble, indiceTramo, nuevoId()) })
   }
 
-  function escribirAncho(cuerpoId: string, texto: string) {
-    const { mueble: conElAncho, escrito } = alEscribirAncho(
+  function escribirMedida(cuerpoId: string, campo: CampoDeMedida, texto: string) {
+    const { mueble: conLaMedida, escrito } = alEscribirMedida(
       store.getState().mueble,
       cuerpoId,
+      campo,
       texto,
     )
-    store.setState({ mueble: conElAncho, anchoEscrito: escrito })
+    store.setState({ mueble: conLaMedida, medidaEscrita: escrito })
   }
 
   /** Un toque en la grilla llena la seccion entera y mueve el total. */
@@ -139,7 +142,7 @@ export function Cuerpos() {
   function borrarCuerpo(cuerpoId: string) {
     store.setState({
       mueble: conCuerpoBorrado(store.getState().mueble, cuerpoId),
-      anchoEscrito: null,
+      medidaEscrita: null,
     })
   }
 
@@ -292,8 +295,9 @@ export function Cuerpos() {
 
       <HojaDeCuerpo
         mueble={estado.mueble}
-        escrito={estado.anchoEscrito}
-        alCambiarAncho={escribirAncho}
+        acabados={acabados}
+        escrito={estado.medidaEscrita}
+        alEscribirMedida={escribirMedida}
         alElegirContenido={elegirContenido}
         alCambiarCantidad={cambiarCantidad}
         alCambiarFondo={cambiarFondo}

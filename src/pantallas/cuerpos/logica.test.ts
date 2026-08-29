@@ -12,7 +12,7 @@ import {
 } from '../../motor/motor.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
 import {
-  alEscribirAncho,
+  alEscribirMedida,
   ANCHO_HABITUAL,
   ANCHO_MINIMO,
   anchoSugerido,
@@ -331,27 +331,27 @@ describe('escribir un ancho', () => {
   const anchoDe = (x: MuebleGuardado) => x.tramos[0].cuerpos[0].ancho
 
   test('un número se aplica', () => {
-    const { mueble: despues, escrito } = alEscribirAncho(m, 'a', '120')
+    const { mueble: despues, escrito } = alEscribirMedida(m, 'a', 'ancho', '120')
 
     expect(anchoDe(despues)).toBe(120)
-    expect(escrito).toStrictEqual({ cuerpoId: 'a', texto: '120' })
+    expect(escrito).toStrictEqual({ cuerpoId: 'a', campo: 'ancho', texto: '120' })
   })
 
   test('un campo vacío no es un cero: el ancho queda como estaba', () => {
     // La regla que salió del defecto de la 3.3. Sin ella, borrar el último
     // dígito sería imposible: el campo se volvería a llenar solo.
-    const { mueble: despues, escrito } = alEscribirAncho(m, 'a', '')
+    const { mueble: despues, escrito } = alEscribirMedida(m, 'a', 'ancho', '')
 
     expect(anchoDe(despues)).toBe(90)
     expect(escrito.texto).toBe('')
   })
 
   test('un cero tampoco: una sección de 0 no es una sección', () => {
-    expect(anchoDe(alEscribirAncho(m, 'a', '0').mueble)).toBe(90)
+    expect(anchoDe(alEscribirMedida(m, 'a', 'ancho', '0').mueble)).toBe(90)
   })
 
   test('un ancho sin interior SÍ se aplica: la app no lo frena', () => {
-    expect(anchoDe(alEscribirAncho(m, 'a', '2').mueble)).toBe(2)
+    expect(anchoDe(alEscribirMedida(m, 'a', 'ancho', '2').mueble)).toBe(2)
   })
 })
 

@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Campo } from '../../componentes/Campo'
-import type { MuebleGuardado } from '../../datos/tipos.ts'
+import type { Acabado, MuebleGuardado } from '../../datos/tipos.ts'
 import { puertasDe, type Cuerpo, type TipoCuerpo } from '../../motor/motor.ts'
 import { textoDeMedida } from '../../formato.ts'
 import { PARAM_CUERPO } from '../../rutas/rutas'
 import { Hoja } from '../../superpuestas/Hoja'
 import { Cantidad, DosOpciones } from './campos.tsx'
 import {
+  avisosDelCuerpo,
+  AVISOS_DE_LA_PUERTA,
   bisagrasCorregidas,
   bisagrasPuestas,
   BISAGRAS_POSIBLES,
@@ -17,14 +19,16 @@ import {
   PERSONALIZADO,
   PICTOGRAMAS,
   ubicarCuerpo,
-  type AnchoEscrito,
   type CampoDeContenido,
+  type CampoDeMedida,
   type EleccionDeContenido,
+  type MedidaEscrita,
 } from './logica.ts'
 import { DibujoPersonalizado, Pictograma } from './pictogramas.tsx'
 import {
   anchoDelRincon,
   avisoDelAncho,
+  avisoDelCuerpo,
   BORRAR,
   CON_FONDO,
   ETIQUETA_BISAGRAS,
@@ -32,11 +36,14 @@ import {
   ETIQUETA_ANCHO,
   ETIQUETA_DE_CAMPO,
   ETIQUETA_FONDO,
+  ETIQUETA_PUERTA_RINCON,
+  ES_EL_RINCON,
   HUECO_VA_VACIO,
   NOMBRE_DE_TIPO,
   notaDeBisagras,
   PERSONALIZADO_NOMBRE,
   PERSONALIZADO_QUE,
+  POR_QUE_LA_PUERTA_DEL_RINCON,
   PREGUNTA_DE_CAMPO,
   RINCON_NO_SE_BORRA,
   SIN_FONDO,
@@ -65,8 +72,9 @@ import {
  */
 export function HojaDeCuerpo({
   mueble,
+  acabados,
   escrito,
-  alCambiarAncho,
+  alEscribirMedida,
   alElegirContenido,
   alCambiarCantidad,
   alCambiarFondo,
@@ -74,9 +82,11 @@ export function HojaDeCuerpo({
   alBorrar,
 }: {
   mueble: MuebleGuardado
-  /** Lo que hay TIPEADO en el campo, que no siempre es un ancho valido. */
-  escrito: AnchoEscrito | null
-  alCambiarAncho: (cuerpoId: string, texto: string) => void
+  /** El catalogo, para preguntarle al motor que problemas tiene esta seccion. */
+  acabados: Acabado[]
+  /** Lo que hay TIPEADO en uno de los dos campos, que no siempre es una medida. */
+  escrito: MedidaEscrita | null
+  alEscribirMedida: (cuerpoId: string, campo: CampoDeMedida, texto: string) => void
   alElegirContenido: (cuerpoId: string, eleccion: EleccionDeContenido) => void
   alCambiarCantidad: (cuerpoId: string, campo: CampoDeContenido, cantidad: number) => void
   alCambiarFondo: (cuerpoId: string, lleva: boolean) => void
@@ -101,6 +111,13 @@ export function HojaDeCuerpo({
 
   const { cuerpo, indiceTramo } = ubicado
   const esRincon = esEsquinero(cuerpo)
+  const avisos = avisosDelCuerpo(mueble, acabados, cuerpo.id)
+
+  /** Lo tipeado en ese campo, o lo guardado cuando no se esta tipeando ahi. */
+  const escritoEn = (campo: CampoDeMedida, guardado: number | undefined) =>
+    escrito?.cuerpoId === cuerpo.id && escrito.campo === campo
+      ? escrito.texto
+      : textoDeMedida(guardado ?? null)
 
   const { pregunta, secundarios } = camposDeContenido(
     cuerpo.tipo,
@@ -119,7 +136,24 @@ export function HojaDeCuerpo({
       {(cerrar) => (
         <div className="flex flex-col gap-4 pb-2">
           {esRincon ? (
-            <p className="text-sm text-tinta-2">{anchoDelRincon(mueble.profundidad)}</p>
+            <>
+              {/* Muestra que es el rincon y no ofrece cambiarlo: convertir una
+                  seccion en esquinero es una decision del mueble, no de la
+                  seccion, y se toma en la pantalla 3. */}
+              <p className="text-sm text-tinta-2">{ES_EL_RINCON}</p>
+              <p className="text-sm text-tinta-2">{anchoDelRincon(mueble.profundidad)}</p>
+
+              <PuertaDelRincon
+                valor={escritoEn('puertaEsquinero', cuerpo.anchoPuertaEsquinero)}
+                aviso={
+                  avisos
+                    .filter((codigo) => AVISOS_DE_LA_PUERTA.includes(codigo))
+                    .map((codigo) => avisoDelCuerpo(codigo, mueble.profundidad))
+                    .find((texto): texto is string => texto !== null) ?? null
+                }
+                alCambiar={(texto) => alEscribirMedida(cuerpo.id, 'puertaEsquinero', texto)}
+              />
+            </>
           ) : (
             <GrillaDeContenido
               tipo={cuerpo.tipo}
@@ -151,9 +185,9 @@ export function HojaDeCuerpo({
             esRincon={esRincon}
             altoPuerta={mueble.alto}
             secundarios={secundarios}
-            ancho={escrito?.cuerpoId === cuerpo.id ? escrito.texto : textoDeMedida(cuerpo.ancho)}
-            escribiendo={escrito?.cuerpoId === cuerpo.id}
-            alCambiarAncho={(texto) => alCambiarAncho(cuerpo.id, texto)}
+            ancho={escritoEn('ancho', cuerpo.ancho)}
+            escribiendo={escrito?.cuerpoId === cuerpo.id && escrito.campo === 'ancho'}
+            alCambiarAncho={(texto) => alEscribirMedida(cuerpo.id, 'ancho', texto)}
             alCambiarCantidad={(campo, cantidad) => alCambiarCantidad(cuerpo.id, campo, cantidad)}
             alCambiarFondo={(lleva) => alCambiarFondo(cuerpo.id, lleva)}
             alCambiarBisagras={(porPuerta) => alCambiarBisagras(cuerpo.id, porPuerta)}
@@ -403,6 +437,46 @@ function Bisagras({
           {volverALaSugerencia(altoPuerta)}
         </button>
       )}
+    </div>
+  )
+}
+
+/**
+ * El ancho de la puerta del rincon, y por que se lo estamos preguntando.
+ *
+ * **Es el unico numero del mueble que la app no puede calcular.** Todo lo demas
+ * sale de otra medida: el ancho de un estante sale del ancho del cuerpo, el alto
+ * de una puerta sale del alto del mueble. Este no sale de ninguna, porque parte
+ * del frente del rincon queda tapado por el retorno del cuerpo vecino y cuanto
+ * queda tapado depende de como se arma la esquina (ESPECIFICACION 5.2).
+ *
+ * La explicacion va ARRIBA del campo y no abajo: sin ella, un campo vacio se lee
+ * como un campo que falta llenar por olvido, y Fernando lo saltearia esperando
+ * que la app lo complete sola como completa todo lo demas. Cuando lo saltea, la
+ * puerta se cotiza en cero y el mueble sale por menos de lo que cuesta — que es
+ * exactamente lo que venia pasando desde la 3.3, sin que nadie lo dijera.
+ */
+function PuertaDelRincon({
+  valor,
+  aviso,
+  alCambiar,
+}: {
+  valor: string
+  /** Lo que levanta `validarMueble` sobre esta puerta, ya traducido. */
+  aviso: string | null
+  alCambiar: (texto: string) => void
+}) {
+  return (
+    <div>
+      <p className="mb-2 text-sm text-tinta-2">{POR_QUE_LA_PUERTA_DEL_RINCON}</p>
+      <Campo
+        etiqueta={ETIQUETA_PUERTA_RINCON}
+        valor={valor}
+        alCambiar={alCambiar}
+        inputMode="numeric"
+        ayuda={aviso ?? undefined}
+        ayudaEsAviso
+      />
     </div>
   )
 }

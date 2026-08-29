@@ -2,6 +2,7 @@ import {
   anchoOcupado,
   anchoUtilDe,
   bisagrasSugeridas,
+  validarMueble,
   cuerpoPorDefecto,
   cuerpoVacio,
   ESPESOR,
@@ -12,7 +13,8 @@ import {
   type TipoCuerpo,
   type Union,
 } from '../../motor/motor.ts'
-import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import type { Acabado, MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import { aMuebleDelMotor } from '../../datos/conversion.ts'
 import { interpretarMedida } from '../../formato.ts'
 
 // La logica pura de la pantalla 4. Nada de React y nada de base: recibe datos y
@@ -585,38 +587,115 @@ export function conFondo(mueble: MuebleGuardado, cuerpoId: string, lleva: boolea
 }
 
 /**
- * Lo que hay TIPEADO en el campo de ancho de la hoja.
+ * El ancho de la puerta del rincón.
  *
- * Es distinto del ancho guardado, y esa distincion es todo el punto: un campo a
- * medio borrar no es un cero. La regla salio de un defecto de la 3.3 que
- * encontro el navegador y no los tests, borrando un digito de un brazo de la
- * esquina; aca vuelve a hacer falta por la misma razon, y ademas porque sin ella
- * el campo se volveria a llenar solo y no se podria borrar el ultimo digito.
+ * **Es el único número del mueble que la app no puede calcular.** Parte del
+ * frente del esquinero queda tapado por el retorno del cuerpo vecino, y cuánto
+ * queda tapado depende de cómo se arma la esquina: eso es carpintería y lo sabe
+ * Fernando (ESPECIFICACION 5.2). Nace sin valor desde la 3.3, que es lo que
+ * levanta `esquinero_sin_ancho_de_puerta`.
+ *
+ * `undefined` borra la clave y devuelve el cuerpo a ese estado, que es legítimo
+ * y no un error: es el que hace que el aviso vuelva a aparecer.
  */
-export interface AnchoEscrito {
+export function conAnchoDePuertaEsquinero(
+  mueble: MuebleGuardado,
+  cuerpoId: string,
+  ancho: number | undefined,
+): MuebleGuardado {
+  return conCuerpo(mueble, cuerpoId, (cuerpo) => {
+    if (!esEsquinero(cuerpo)) return cuerpo
+    if (ancho !== undefined) return { ...cuerpo, anchoPuertaEsquinero: ancho }
+
+    const sinPuerta = { ...cuerpo }
+    delete sinPuerta.anchoPuertaEsquinero
+    return sinPuerta
+  })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las medidas escritas a mano
+//
+// La hoja tiene dos campos de teclado y ninguno de los dos puede leerse del
+// dato mientras se está tipeando: un campo a medio borrar no es un cero. La
+// regla salió de un defecto de la 3.3 que encontró el navegador y no los tests,
+// borrando un dígito de un brazo de la esquina.
+//
+// Los dos comparten el mismo hueco de estado porque nunca están abiertos a la
+// vez: el rincón no tiene ancho editable, y ninguna otra sección tiene puerta
+// de rincón.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type CampoDeMedida = 'ancho' | 'puertaEsquinero'
+
+/** Lo que hay TIPEADO en uno de los dos campos de medida de la hoja. */
+export interface MedidaEscrita {
   cuerpoId: string
+  campo: CampoDeMedida
   texto: string
 }
 
 /**
- * El mueble despues de escribir un ancho, y el texto que queda en el campo.
+ * El mueble después de escribir una medida, y el texto que queda en el campo.
  *
- * Solo se aplica un numero mayor que cero. Vacio y cero dejan el ancho como
- * estaba: los dos son estados de transito de alguien tipeando, no una medida.
- * Un ancho por debajo de los dos espesores SI se aplica —la app no lo frena,
- * que es la regla de CLAUDE.md— y el aviso lo dice.
+ * **Los dos campos tratan el vacío al revés, y a propósito.** El ancho de una
+ * sección no puede no existir, así que vacío y cero dejan el ancho como estaba:
+ * son estados de tránsito de alguien tipeando, no una medida. El ancho de la
+ * puerta del rincón sí puede no existir —nace así— así que borrarlo lo devuelve
+ * a no tener valor y el aviso vuelve a salir, que es la verdad.
+ *
+ * Un ancho por debajo de los dos espesores SÍ se aplica —la app no lo frena, que
+ * es la regla de CLAUDE.md— y el aviso lo dice.
  */
-export function alEscribirAncho(
+export function alEscribirMedida(
   mueble: MuebleGuardado,
   cuerpoId: string,
+  campo: CampoDeMedida,
   texto: string,
-): { mueble: MuebleGuardado; escrito: AnchoEscrito } {
+): { mueble: MuebleGuardado; escrito: MedidaEscrita } {
   const valor = interpretarMedida(texto)
+  const escrito: MedidaEscrita = { cuerpoId, campo, texto }
+  const hayNumero = valor !== null && valor > 0
+
+  if (campo === 'puertaEsquinero') {
+    return {
+      mueble: conAnchoDePuertaEsquinero(mueble, cuerpoId, hayNumero ? valor : undefined),
+      escrito,
+    }
+  }
+
   return {
-    mueble: valor !== null && valor > 0 ? conAnchoDeCuerpo(mueble, cuerpoId, valor) : mueble,
-    escrito: { cuerpoId, texto },
+    mueble: hayNumero ? conAnchoDeCuerpo(mueble, cuerpoId, valor) : mueble,
+    escrito,
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Lo que el motor tiene para decir de esta sección
+//
+// `validarMueble` levanta problemas desde el hito 1 y hasta la 3.6 no los
+// mostraba nadie: el ancho de la puerta del rincón quedaba en cero y el mueble
+// se cotizaba por debajo del costo sin que la app dijera una palabra.
+//
+// La pantalla NO reescribe ninguna de esas reglas. Pregunta por el cuerpo que
+// tiene abierto y traduce los códigos, que es lo único que el motor no hace:
+// sus mensajes llevan el id del cuerpo adentro y están escritos para nosotros.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Los códigos de `validarMueble` que le tocan a este cuerpo. */
+export function avisosDelCuerpo(
+  mueble: MuebleGuardado,
+  acabados: Acabado[],
+  cuerpoId: string,
+): string[] {
+  const { mueble: delMotor } = aMuebleDelMotor(mueble, acabados)
+  return validarMueble(delMotor)
+    .filter((problema) => problema.cuerpoId === cuerpoId)
+    .map((problema) => problema.codigo)
+}
+
+/** Los que hablan del ancho de la puerta del rincón, que se dicen bajo el campo. */
+export const AVISOS_DE_LA_PUERTA = ['esquinero_sin_ancho_de_puerta', 'puerta_esquinero_muy_ancha']
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La lista de la pared

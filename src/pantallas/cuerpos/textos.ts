@@ -211,6 +211,53 @@ export const RINCON_NO_SE_BORRA =
 /** Lo que se lee abajo del ancho mientras el campo esta vacio. */
 export const ANCHO_VACIO = 'Sin un número, el ancho queda como estaba.'
 
+// ─────────────────────────────────────────────────────────────────────────────
+// El cuerpo esquinero
+//
+// La hoja del rincón muestra lo único que la app NO puede calcular. Todo lo
+// demás del mueble sale de otra medida: el ancho de un estante sale del ancho
+// del cuerpo, el alto de una puerta sale del alto del mueble. El ancho de la
+// puerta del rincón no sale de ninguna, porque parte del frente queda tapado
+// por el retorno del cuerpo vecino y cuánto queda tapado depende de cómo se
+// arma la esquina (ESPECIFICACION 5.2).
+//
+// Por eso la explicación no es opcional: un campo vacío sin explicar parece un
+// campo que falta llenar por olvido, y Fernando lo saltearía esperando que la
+// app lo complete sola como completa todo lo demás.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Que esta sección es el rincón, y que no se cambia por otra. */
+export const ES_EL_RINCON =
+  'Esta sección es el rincón de la esquina. No se cambia por otra: la puso la app al crear la esquina, en la pantalla anterior.'
+
+export const ETIQUETA_PUERTA_RINCON = 'Ancho de la puerta del rincón (cm)'
+
+/** Por qué se lo estamos preguntando. Una línea, y va arriba del campo. */
+export const POR_QUE_LA_PUERTA_DEL_RINCON =
+  'Este es el único número del mueble que la app no puede sacar de ninguna otra medida: parte del frente del rincón queda tapado por el retorno de la sección de al lado, y cuánto queda tapado lo sabés vos.'
+
+/**
+ * Lo que el motor tiene para decir de esta sección, dicho para Fernando.
+ *
+ * Los mensajes de `validarMueble` llevan el id del cuerpo adentro y están
+ * escritos para nosotros. Traducirlos acá es lo único que la pantalla agrega:
+ * las reglas siguen siendo las del motor, sin una segunda copia.
+ *
+ * Devuelve null para los códigos que esta hoja no muestra —los que ya se dicen
+ * en otro lado, como el ancho sin interior— para que agregar un problema nuevo
+ * al motor no haga aparecer un texto crudo en la pantalla.
+ */
+export function avisoDelCuerpo(codigo: string, profundidad: number): string | null {
+  switch (codigo) {
+    case 'esquinero_sin_ancho_de_puerta':
+      return 'Sin este número la puerta del rincón se cotiza en cero, así que el mueble sale por menos de lo que cuesta.'
+    case 'puerta_esquinero_muy_ancha':
+      return `La puerta no puede medir más que el frente del rincón, que son ${enCentimetros(profundidad)} cm.`
+    default:
+      return null
+  }
+}
+
 /**
  * Que pasa con lo que hay escrito en el campo de ancho.
  *
