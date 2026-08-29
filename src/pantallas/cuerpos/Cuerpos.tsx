@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { useLoaderData, useNavigate, useSearchParams } from 'react-router-dom'
+import { useLoaderData, useSearchParams } from 'react-router-dom'
 import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
@@ -9,7 +9,7 @@ import { aMuebleDelMotor, exteriorEsRevestido } from '../../datos/conversion.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { avisoDeFalla, formatearPesos } from '../../formato.ts'
-import { PARAM_CUERPO, PARAM_EXTREMO, PARAM_UNION, rutas } from '../../rutas/rutas'
+import { PARAM_CUERPO, PARAM_EXTREMO, PARAM_UNION } from '../../rutas/rutas'
 import type { DatosDeCuerpos } from './cargador.ts'
 import { HojaDeCuerpo } from './HojaDeCuerpo.tsx'
 import { HojaDeExtremo } from './HojaDeExtremo.tsx'
@@ -42,7 +42,6 @@ import {
   AGREGAR,
   agregarEnLaPared,
   contadorDeTramo,
-  CONTINUAR,
   diferenciaDePrecio,
   enCentimetros,
   ESTADO_DE_EXTREMO,
@@ -87,14 +86,13 @@ interface EstadoDeLaPantalla {
  */
 export function Cuerpos() {
   const { presupuesto, mueble, lista, acabados } = useLoaderData() as DatosDeCuerpos
-  const navegar = useNavigate()
 
   // El presupuesto se guarda entero en cada cambio, asi que hay que conservar la
   // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
   const [parametros, ponerParametros] = useSearchParams()
   const referenciaPresupuesto = useRef(presupuesto)
 
-  const { estado, store, volcar } = useAutoguardado<EstadoDeLaPantalla>({
+  const { estado, store } = useAutoguardado<EstadoDeLaPantalla>({
     inicial: () => ({ mueble, medidaEscrita: null }),
     interesa: (ahora, antes) => ahora.mueble !== antes.mueble,
     guardar: async (actual) => {
@@ -144,12 +142,6 @@ export function Cuerpos() {
       mueble: conCuerpoBorrado(store.getState().mueble, cuerpoId),
       medidaEscrita: null,
     })
-  }
-
-  async function continuar() {
-    // Lo pendiente se escribe antes de irse.
-    await volcar()
-    void navegar(rutas.terminaciones(presupuesto.id, estado.mueble.id))
   }
 
   /** Tocar un bloque abre su hoja. En la 3.6 esa hoja es la de contenido. */
@@ -236,12 +228,16 @@ export function Cuerpos() {
               un ancho seria irse en el unico momento en que hace falta. */}
           <TotalEnVivo intento={intento} />
 
-          {/* La fila que rota. Un boton por pared: con la cocina en L hay dos
-              barras y un solo "agregar" no podria decir a cual de las dos va.
-              Por eso con dos paredes Continuar baja a su propia fila: tres
-              botones en una sola dejan 114 px cada uno en un telefono de 390, y
-              "Agregar en la pared 1" no entra. La barra crece 52 px, pero para
-              un mueble dado no cambia mas de alto, que es lo que la 2.4 pedia. */}
+          {/* Un boton por pared: con la cocina en L hay dos barras y un solo
+              "agregar" no podria decir a cual de las dos va.
+
+              **No hay Continuar.** Llevaba a Terminaciones, que esta vacia, y
+              el resumen tambien lo esta: cualquier salida de esta pantalla
+              termina hoy en una pantalla en blanco. Un boton verde lleno abajo
+              a la derecha —donde va el "siguiente" de toda la vida— es
+              exactamente lo que Fernando va a tocar primero, y lo unico que
+              puede pasar es que se rompa la unica observacion que no se puede
+              repetir. Vuelve con la pantalla 6, en el hito 4. */}
           <div className="mt-2 flex gap-2">
             {tramos.map((_, i) => (
               <button
@@ -254,27 +250,7 @@ export function Cuerpos() {
                 {tramos.length === 1 ? AGREGAR : agregarEnLaPared(i)}
               </button>
             ))}
-            {tramos.length === 1 && (
-              <button
-                type="button"
-                onClick={() => void continuar()}
-                className="tocable flex-1 rounded-xl bg-verde px-2 text-base font-semibold text-white"
-              >
-                {CONTINUAR}
-              </button>
-            )}
           </div>
-
-          {tramos.length !== 1 && (
-            <button
-              type="button"
-              onClick={() => void continuar()}
-              className="tocable mt-2 w-full rounded-xl bg-verde px-2 text-base font-semibold
-                         text-white"
-            >
-              {CONTINUAR}
-            </button>
-          )}
         </>
       }
     >

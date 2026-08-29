@@ -26,7 +26,6 @@ import { Cuerpos } from './Cuerpos.tsx'
 const rutas = [
   { path: patrones.cuerpos, element: <Cuerpos />, loader: cargarCuerpos },
   { path: patrones.muebleNuevo, element: <p>pantalla de mueble</p> },
-  { path: patrones.terminaciones, element: <p>pantalla de terminaciones</p> },
   { path: patrones.inicio, element: <p>pantalla de inicio</p> },
 ]
 
@@ -367,6 +366,34 @@ describe('tocar una sección', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // La barra de abajo
 // ─────────────────────────────────────────────────────────────────────────────
+
+describe('la salida de la pantalla', () => {
+  test('no hay Continuar: no hay adónde ir todavía', async () => {
+    // Llevaba a Terminaciones, que está vacía, y el resumen también lo está.
+    // Un botón verde lleno abajo a la derecha —donde va el "siguiente" de toda
+    // la vida— es lo primero que Fernando va a tocar, y lo único que puede
+    // pasar es que la observación termine en una pantalla en blanco.
+    //
+    // Este test existe para que no vuelva por descuido antes que la pantalla 6.
+    const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
+    await montar(p.id)
+
+    expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Agregar sección' })).toBeInTheDocument()
+  })
+
+  test('con la cocina en L quedan los dos agregar, uno por pared', async () => {
+    const p = await conMueble([
+      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
+      tramo(28),
+    ])
+    await montar(p.id)
+
+    expect(screen.getByRole('button', { name: 'Agregar en la pared 1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Agregar en la pared 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
+  })
+})
 
 describe('el total en vivo', () => {
   test('un presupuesto sin secciones muestra cero y dice cómo moverlo', async () => {

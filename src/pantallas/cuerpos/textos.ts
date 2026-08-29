@@ -44,7 +44,10 @@ const INTERIOR_MINIMO = 2 * ESPESOR
 export const TITULO = 'Secciones'
 
 export const AGREGAR = 'Agregar sección'
-export const CONTINUAR = 'Continuar'
+
+// CONTINUAR se fue en la 3.6, con el boton. Llevaba a Terminaciones, que esta
+// vacia, y el resumen tambien lo esta: cualquier salida de esta pantalla
+// termina hoy en una pantalla en blanco. Vuelve con la pantalla 6.
 
 /**
  * El boton de agregar cuando hay dos paredes.
