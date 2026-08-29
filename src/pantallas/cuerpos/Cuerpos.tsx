@@ -19,6 +19,7 @@ import {
   barraDeTramo,
   claveDeExtremo,
   claveDeUnion,
+  conContenidoElegido,
   conCuerpoAgregado,
   conCuerpoBorrado,
   conExtremo,
@@ -28,6 +29,7 @@ import {
   type AnchoEscrito,
   type BloqueDeBarra,
   type Cotizacion,
+  type EleccionDeContenido,
   type FilaDeLista,
   type LadoDelTramo,
 } from './logica.ts'
@@ -108,6 +110,13 @@ export function Cuerpos() {
       texto,
     )
     store.setState({ mueble: conElAncho, anchoEscrito: escrito })
+  }
+
+  /** Un toque en la grilla llena la seccion entera y mueve el total. */
+  function elegirContenido(cuerpoId: string, eleccion: EleccionDeContenido) {
+    store.setState({
+      mueble: conContenidoElegido(store.getState().mueble, cuerpoId, eleccion),
+    })
   }
 
   function borrarCuerpo(cuerpoId: string) {
@@ -268,6 +277,7 @@ export function Cuerpos() {
         mueble={estado.mueble}
         escrito={estado.anchoEscrito}
         alCambiarAncho={escribirAncho}
+        alElegirContenido={elegirContenido}
         alBorrar={borrarCuerpo}
       />
 

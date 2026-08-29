@@ -1,11 +1,13 @@
 import {
+  cuerpoPorDefecto,
   ESPESOR,
+  type Cuerpo,
   type Extremo,
   type Material,
   type TipoCuerpo,
   type Union,
 } from '../../motor/motor.ts'
-import { formatearPesos, interpretarMedida } from '../../formato.ts'
+import { contar, formatearPesos, interpretarMedida } from '../../formato.ts'
 import type { EstadoDelTramo, LadoDelTramo } from './logica.ts'
 
 /** Lo que se comen los dos laterales. Es el minimo que pide `validarMueble`. */
@@ -220,6 +222,67 @@ export function avisoDelAncho(texto: string): string | null {
     return `Con ${enCentimetros(valor)} cm no queda nada adentro: los dos laterales se comen ${enCentimetros(INTERIOR_MINIMO)} cm.`
   }
   return null
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La grilla de contenido
+//
+// ESPECIFICACION 6.5. Seis botones: los cinco tipos de una seccion normal y
+// "personalizado", que no es un tipo sino empezar sin valores puestos.
+//
+// Lo que cada pictograma DEJA no se escribe a mano en ningun texto: sale de
+// `cuerpoPorDefecto`, que es donde viven esos valores desde el hito 1. Una
+// frase escrita aparte diria la verdad el dia que se escribe y mentiria el dia
+// que alguien toque el motor.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const TITULO_DE_LA_GRILLA = '¿Qué lleva?'
+
+export const PERSONALIZADO_NOMBRE = 'Personalizado'
+
+/**
+ * Que hace el boton de personalizado, dicho en la propia grilla.
+ *
+ * Es el unico de los seis que no describe una seccion sino una accion, y tiene
+ * que leerse asi: los otros cinco contestan "que es", este contesta "que hago".
+ */
+export const PERSONALIZADO_QUE = 'Todo en cero y lo cargás vos'
+
+/**
+ * Lo que tiene una seccion, en una linea.
+ *
+ * Las cantidades primero y las piezas que faltan despues, que es el orden en
+ * que se mira un mueble: cuantas puertas tiene, y despues si le falta el fondo.
+ * Una seccion sin nada no dice una lista vacia: dice que esta vacia.
+ */
+export function resumenDeContenido(cuerpo: Cuerpo): string {
+  const partes: string[] = []
+  if (cuerpo.puertas > 0) partes.push(contar(cuerpo.puertas, 'puerta', 'puertas'))
+  if (cuerpo.cajones > 0) partes.push(contar(cuerpo.cajones, 'cajón', 'cajones'))
+  if (cuerpo.estantes > 0) partes.push(contar(cuerpo.estantes, 'estante', 'estantes'))
+  if (!cuerpo.llevaFondo) partes.push('sin fondo')
+  if (!cuerpo.llevaPiso) partes.push('sin piso')
+  if (!cuerpo.llevaTecho) partes.push('sin techo')
+
+  if (partes.length === 0) return 'Vacía'
+  const texto = partes.join(' · ')
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+/** Con que queda la seccion si toca este pictograma. Sale del motor, no de acá. */
+export function loQueDejaElPictograma(tipo: TipoCuerpo): string {
+  return resumenDeContenido(cuerpoPorDefecto('pictograma', tipo, 0))
+}
+
+/**
+ * Como se nombra un pictograma para quien no ve el dibujo.
+ *
+ * El dibujo va con `aria-hidden` y el nombre visible es una palabra sola, asi
+ * que sin esto el boton no dice que hace: "Puertas" no cuenta que deja dos
+ * puertas y un estante.
+ */
+export function etiquetaDePictograma(tipo: TipoCuerpo): string {
+  return `${NOMBRE_DE_TIPO[tipo]}: ${loQueDejaElPictograma(tipo)}`
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

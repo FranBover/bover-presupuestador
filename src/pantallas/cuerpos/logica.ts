@@ -2,6 +2,7 @@ import {
   anchoOcupado,
   anchoUtilDe,
   cuerpoPorDefecto,
+  cuerpoVacio,
   ESPESOR,
   sinCuerpoEn,
   type Cuerpo,
@@ -339,6 +340,84 @@ export function conCuerpoBorrado(mueble: MuebleGuardado, cuerpoId: string): Mueb
     ...mueble,
     tramos: mueble.tramos.map((t, i) => (i === indiceTramo ? nuevo : t)),
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El contenido de la sección
+//
+// ESPECIFICACION 6.5: una grilla de pictogramas, y elegir uno llena todo con
+// los valores por defecto. Esos valores NO se escriben acá: viven en
+// `cuerpoPorDefecto`, en el motor, porque son reglas del dominio y no una
+// decisión de esta pantalla. La grilla los elige; no los define.
+//
+// **El esquinero no está en la grilla.** Convertir una sección en esquinero
+// obligaría a crear un segundo tramo —un mueble en esquina tiene dos paredes—
+// y eso es una decisión del mueble, que se toma en la pantalla 3. Esta grilla
+// cambia el CONTENIDO de una sección, no la forma del mueble.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Los cinco pictogramas de una sección normal, en el orden en que se muestran. */
+export const PICTOGRAMAS: readonly TipoCuerpo[] = [
+  'puertas',
+  'cajones',
+  'bajo_pileta',
+  'hueco',
+  'estanteria',
+]
+
+/**
+ * Empezar sin valores puestos.
+ *
+ * No es un tipo, y ESPECIFICACION 6.5 es explícita: el cuerpo sigue siendo de
+ * puertas, de cajones o de estantería, y por eso `TipoCuerpo` tiene seis valores
+ * y no siete. Es una ACCION —poner todo en cero y cargarlo a mano— y en la
+ * grilla se ve distinta de los cinco pictogramas: los cinco dicen qué ES la
+ * sección, este dice qué HACER con ella.
+ *
+ * Como no es un tipo, tampoco se puede quedar "elegido": lo que la grilla marca
+ * es siempre el tipo del cuerpo, incluso justo después de tocar este botón.
+ */
+export const PERSONALIZADO = 'personalizado'
+
+export type EleccionDeContenido = TipoCuerpo | typeof PERSONALIZADO
+
+/** El mueble con otro cuerpo en el lugar del que tenga ese id. */
+export function conCuerpo(
+  mueble: MuebleGuardado,
+  cuerpoId: string,
+  cambiar: (cuerpo: Cuerpo) => Cuerpo,
+): MuebleGuardado {
+  return {
+    ...mueble,
+    tramos: mueble.tramos.map((tramo) => ({
+      ...tramo,
+      cuerpos: tramo.cuerpos.map((c) => (c.id === cuerpoId ? cambiar(c) : c)),
+    })),
+  }
+}
+
+/**
+ * El mueble después de elegir un pictograma.
+ *
+ * Se conserva el ancho —es la medida de la pared, no del contenido— y se pierde
+ * todo lo demás, incluida la corrección de bisagras: elegir un pictograma es
+ * empezar esa sección de nuevo, y una corrección vieja sobre un contenido que ya
+ * no está sería un número que Fernando nunca puso.
+ *
+ * El esquinero no se cambia por ninguna otra cosa: lo puso la app al crear la
+ * esquina, y su hoja no ofrece la grilla.
+ */
+export function conContenidoElegido(
+  mueble: MuebleGuardado,
+  cuerpoId: string,
+  eleccion: EleccionDeContenido,
+): MuebleGuardado {
+  return conCuerpo(mueble, cuerpoId, (cuerpo) => {
+    if (esEsquinero(cuerpo)) return cuerpo
+    return eleccion === PERSONALIZADO
+      ? cuerpoVacio(cuerpo.id, cuerpo.tipo, cuerpo.ancho)
+      : cuerpoPorDefecto(cuerpo.id, eleccion, cuerpo.ancho)
+  })
 }
 
 /**
