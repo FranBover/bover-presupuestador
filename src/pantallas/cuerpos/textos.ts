@@ -253,6 +253,8 @@ export function avisoDelCuerpo(codigo: string, profundidad: number): string | nu
       return 'Sin este número la puerta del rincón se cotiza en cero, así que el mueble sale por menos de lo que cuesta.'
     case 'puerta_esquinero_muy_ancha':
       return `La puerta no puede medir más que el frente del rincón, que son ${enCentimetros(profundidad)} cm.`
+    case 'cajones_y_puertas':
+      return 'Esta sección tiene cajones y puertas a la vez. Si un cuerpo lleva cajones, no lleva puertas: dejá una de las dos en cero.'
     default:
       return null
   }

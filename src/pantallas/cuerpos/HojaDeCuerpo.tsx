@@ -180,6 +180,14 @@ export function HojaDeCuerpo({
             <p className="text-sm text-tinta-2">{HUECO_VA_VACIO}</p>
           )}
 
+          {/* Lo que el motor tiene para decir de esta seccion. Avisa y no
+              bloquea, que es la regla de CLAUDE.md: el motor informa y la
+              interfaz decide como decirlo. */}
+          <Avisos
+            codigos={avisos.filter((codigo) => !AVISOS_DE_LA_PUERTA.includes(codigo))}
+            profundidad={mueble.profundidad}
+          />
+
           <LoDemas
             cuerpo={cuerpo}
             esRincon={esRincon}
@@ -478,5 +486,44 @@ function PuertaDelRincon({
         ayudaEsAviso
       />
     </div>
+  )
+}
+
+/**
+ * Lo que el motor tiene para decir de esta seccion, dicho para Fernando.
+ *
+ * El caso que importa es la regla que no se negocia: **si un cuerpo tiene
+ * cajones, no tiene puertas** (ESPECIFICACION 5.2). Los pictogramas la respetan
+ * solos —elegir cajones deja las puertas en cero— asi que el unico camino para
+ * romperla es personalizado, cargando las dos cosas a mano.
+ *
+ * `validarMueble` lo detecta desde el hito 1 con el codigo `cajones_y_puertas`
+ * y hasta hoy no lo mostraba nadie. **Avisa y no bloquea**: el motor informa y
+ * quien decide que hacer es la interfaz, que es lo que dice `Problema` en
+ * dominio.ts y lo que pide el principio de diseno de CLAUDE.md. Fernando puede
+ * tener un motivo que nosotros no vemos; lo que no puede es no enterarse.
+ *
+ * Los tres campos quedan abiertos solos en ese estado —lo decide
+ * `muestraTodosLosCampos`— asi que el aviso siempre cae al lado de los dos
+ * numeros que lo causan.
+ */
+function Avisos({ codigos, profundidad }: { codigos: string[]; profundidad: number }) {
+  const textos = codigos
+    .map((codigo) => avisoDelCuerpo(codigo, profundidad))
+    .filter((texto): texto is string => texto !== null)
+
+  if (textos.length === 0) return null
+
+  return (
+    <ul className="flex flex-col gap-2">
+      {textos.map((texto) => (
+        <li
+          key={texto}
+          className="rounded-xl border border-alerta bg-alerta/5 px-3 py-2 text-sm text-alerta"
+        >
+          {texto}
+        </li>
+      ))}
+    </ul>
   )
 }
