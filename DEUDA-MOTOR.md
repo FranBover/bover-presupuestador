@@ -426,7 +426,8 @@ altura que no es.
 
 ### 20 · El escalón de media placa domina las decisiones de un panel, y a veces las da vuelta
 
-> **SIN RESOLVER.** Encontrado en la tarea 3.5, usando la pantalla 4 despacio.
+> **SIN RESOLVER.** Encontrado en la tarea 3.5, usando la pantalla 4 despacio, y
+> **ampliado en la 3.6** con la medición del contenido (al final de la sección).
 > Anotado sin tocar: el arreglo es cómo se cobra el sobrante, y eso es
 > exactamente lo que el hito 6 calibra contra el cuaderno.
 
@@ -478,6 +479,51 @@ Tres salidas posibles, y ninguna se elige sin los diez presupuestos del hito 6:
 **Va antes del hito 6, o mejor dicho: se decide EN el hito 6.** Es la primera
 pregunta que hay que hacerle a los diez presupuestos, porque de la respuesta
 depende si la pantalla 4 puede prometer lo que promete.
+
+#### Lo que agregó la tarea 3.6: el contenido también lo sufre, pero menos
+
+Con la hoja de contenido terminada se pudo medir lo mismo del otro lado: no ya
+poner o sacar un panel, sino **cambiar lo que la sección lleva adentro**.
+Sesenta combinaciones —uno a cuatro cuerpos, blanco y revestido, alto de bajo
+mesada y de placard— tocando un contenido por vez:
+
+| Cambio | Mueve el precio |
+|---|---|
+| **+1 puerta** | **siempre** |
+| **puertas → cajones** | **siempre** |
+| **bisagras 2 → 3** | siempre con puerta baja; **nunca** con puerta de placard |
+| **sacar el fondo** | a veces |
+| **+1 estante** | **casi nunca** |
+
+**Cincuenta de sesenta mueven el número**, contra la minoría que movían las
+uniones y las puntas. El motivo es bueno y vale la pena escribirlo: puertas,
+cajones, bisagras, correderas y manijas **tienen precio por unidad** y no
+dependen del escalón de la placa. Por eso la hoja de contenido es mucho más
+"viva" que las de unión y extremo, sin que hubiera que hacer nada especial.
+
+El **estante** es la excepción, y es puro §20: es placa sola, así que uno más
+casi nunca cruza media placa. Medido: un cuerpo de 90 con 1 estante y con 2 sale
+**exactamente lo mismo** —$353.375— aunque el segundo estante agrega 4.666 cm².
+Por eso el test de componente de "el total sigue visible" prueba con una puerta y
+no con un estante.
+
+Y apareció **un caso nuevo de la inversión**, ahora por el lado del contenido:
+
+| Dos secciones de 90, exterior revestido | Placas | Herrajes | Efectivo |
+|---|---|---|---|
+| Las dos con **2 puertas** | blanca 1 · revestida **1** | 8 bisagras, 4 manijas | **738.925** |
+| Una con **3 cajones** | blanca 1 · revestida **0,5** | 4 bisagras, 3 correderas, 5 manijas | **727.650** |
+
+**La cajonera sale $11.275 más barata** que el par de puertas, aunque lleva tres
+juegos de correderas y una manija más. La causa es la misma de siempre: tres
+frentes de cajón ocupan menos placa revestida que dos puertas enteras, la pila
+revestida cae de 1 placa a 0,5, y ese medio escalón se come la diferencia de
+herrajes.
+
+No cambia ninguna de las tres salidas de arriba ni la pregunta de prioridad 1.
+Lo agrego porque **amplía el alcance del defecto**: no es solo "los paneles", es
+todo lo que se corta de placa, y ahora que la pantalla de contenido existe
+Fernando lo va a ver más seguido.
 
 ---
 
