@@ -17,6 +17,7 @@
     "generar-iconos": "pwa-assets-generator"
   },
   "dependencies": {
+    "@react-pdf/renderer": "4.9.0",
     "dexie": "4.4.5",
     "react": "19.2.8",
     "react-dom": "19.2.8",

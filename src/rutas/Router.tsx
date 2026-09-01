@@ -78,6 +78,16 @@ const router = createBrowserRouter([
         HydrateFallback: CargandoPrecios,
         errorElement: <FalloDePrecios />,
       },
+      // SPIKE descartable de la tarea 4.1, no una pantalla del producto: por
+      // eso no sale de patrones.ts como las demás. A propósito no hay ningún
+      // botón ni enlace que lleve acá — se llega escribiendo la URL a mano.
+      // `lazy` es lo que mantiene a @react-pdf/renderer fuera del chunk
+      // inicial: el import() solo corre cuando alguien navega a esta ruta.
+      // Se borra entera en la tarea 4.3.
+      {
+        path: '/dev/pdf',
+        lazy: () => import('../dev/PruebaPdf.tsx').then((m) => ({ Component: m.PruebaPdf })),
+      },
       { path: '*', element: <Navigate to={patrones.inicio} replace /> },
     ],
   },

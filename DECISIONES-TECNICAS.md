@@ -71,12 +71,13 @@ versiones exactas, sin `^`.
 
 ### Runtime
 
-| Paquete | Versión |
-|---|---|
-| react / react-dom | 19.2.8 |
-| react-router-dom | 7.18.2 |
-| zustand | 5.0.15 |
-| dexie | 4.4.5 |
+| Paquete | Versión | Nota |
+|---|---|---|
+| react / react-dom | 19.2.8 | |
+| react-router-dom | 7.18.2 | |
+| zustand | 5.0.15 | |
+| dexie | 4.4.5 | |
+| @react-pdf/renderer | 4.9.0 | entra en la tarea 4.1, con carga diferida — ver §6 |
 
 ### Desarrollo
 
@@ -109,7 +110,17 @@ versiones exactas, sin `^`.
 | @testing-library/jest-dom | 7.0.1 | |
 | jsdom | 30.0.1 | **no happy-dom**, ver abajo |
 
-Se agregan más adelante: `@react-pdf/renderer` (hito 4), `three` (hito 5).
+`@react-pdf/renderer` entró en la tarea 4.1. Se agrega más adelante: `three`
+(hito 5).
+
+Versión verificada contra el registro de npm el 1 de septiembre de 2026:
+**4.9.0** es la que el propio `npm view @react-pdf/renderer dist-tags` marca
+como `latest`, publicada cinco días antes. El changelog de la 4.7 a la 4.9 no
+trae cambios rotos ni nada de iOS o Safari: la 4.7 metió un motor de paginación
+opcional (no se usa acá), la 4.8 cambió el `pdfkit` interno por el oficial —de
+adentro, no toca la API pública— y la 4.9 solo suma un modo de conformidad
+PDF/A que tampoco se usa. Trae sus propios tipos (`@react-pdf/types`), así que
+no hace falta un paquete `@types/` aparte.
 
 **`dexie-react-hooks` no está y no entra todavía.** Existe y es tentador, pero
 primero hay que ver cómo queda el cableado con el store de Zustand que ya
