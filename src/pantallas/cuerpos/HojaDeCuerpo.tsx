@@ -6,7 +6,8 @@ import { puertasDe, type Cuerpo, type TipoCuerpo } from '../../motor/motor.ts'
 import { textoDeMedida } from '../../formato.ts'
 import { PARAM_CUERPO } from '../../rutas/rutas'
 import { Hoja } from '../../superpuestas/Hoja'
-import { Cantidad, DosOpciones } from './campos.tsx'
+import { DosOpciones } from '../../componentes/DosOpciones.tsx'
+import { Cantidad } from './campos.tsx'
 import {
   avisosDelCuerpo,
   AVISOS_DE_LA_PUERTA,

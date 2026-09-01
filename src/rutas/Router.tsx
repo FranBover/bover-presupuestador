@@ -8,7 +8,8 @@ import { Mueble } from '../pantallas/mueble/Mueble'
 import { cargarMueble } from '../pantallas/mueble/cargador'
 import { Cuerpos } from '../pantallas/cuerpos/Cuerpos'
 import { cargarCuerpos } from '../pantallas/cuerpos/cargador'
-import { Terminaciones } from '../pantallas/Terminaciones'
+import { Terminaciones } from '../pantallas/terminaciones/Terminaciones'
+import { cargarTerminaciones } from '../pantallas/terminaciones/cargador'
 import { Resumen } from '../pantallas/Resumen'
 import { Precios } from '../pantallas/precios/Precios'
 import { cargarPrecios } from '../pantallas/precios/cargador'
@@ -60,7 +61,13 @@ const router = createBrowserRouter([
         HydrateFallback: CargandoCuerpos,
         errorElement: <FalloDeCuerpos />,
       },
-      { path: patrones.terminaciones, element: <Terminaciones /> },
+      {
+        path: patrones.terminaciones,
+        element: <Terminaciones />,
+        loader: cargarTerminaciones,
+        HydrateFallback: CargandoTerminaciones,
+        errorElement: <FalloDeTerminaciones />,
+      },
       { path: patrones.resumen, element: <Resumen /> },
       {
         path: patrones.precios,
@@ -141,6 +148,24 @@ function CargandoCuerpos() {
 function FalloDeCuerpos() {
   return (
     <Marco titulo="Secciones">
+      <p className="mt-4 text-sm text-alerta">
+        No se pudo abrir el mueble. Volvé a la lista y entrá de nuevo.
+      </p>
+    </Marco>
+  )
+}
+
+function CargandoTerminaciones() {
+  return (
+    <Marco titulo="Terminaciones">
+      <p className="mt-4 text-sm text-tinta-2">Cargando…</p>
+    </Marco>
+  )
+}
+
+function FalloDeTerminaciones() {
+  return (
+    <Marco titulo="Terminaciones">
       <p className="mt-4 text-sm text-alerta">
         No se pudo abrir el mueble. Volvé a la lista y entrá de nuevo.
       </p>

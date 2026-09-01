@@ -54,9 +54,9 @@ port no corrían, porque `motor.test.ts` importaba de una ruta que no existía y
 - [x] Uniones tocables: línea fina = un panel, línea gruesa = dos
 - [x] Extremos tocables con los tres estados
 - [x] **Pantalla 5 · Contenido**: pictogramas, pregunta de seguimiento, defaults correctos
-- [ ] **Pantalla 6 · Terminaciones**, arrancando con los valores del mueble anterior
+- [x] **Pantalla 6 · Terminaciones**, arrancando con los valores del mueble anterior
 - [x] Barra de total en vivo, presente desde la pantalla 4
-- [ ] Agregar otro mueble o ir al resumen
+- [x] Agregar otro mueble o ir al resumen
 
 > La pantalla 4 es la de mayor riesgo de diseño de todo el proyecto. Conviene hacerla sola, probarla con Fernando, y recién después seguir.
 

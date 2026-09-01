@@ -599,6 +599,25 @@ lugar donde esta pantalla es cara: la barra proporcional trae clases que no
 existían —el rayado de lo libre, la marca de la pared, los bloques— y ninguna se
 reusa de otra pantalla.
 
+### Al cerrar la tarea 3.7 (cierra el hito 3)
+
+```
+dist/assets/index-*.js    491,01 KB   (gzip 153,95 KB)
+dist/assets/index-*.css    20,70 KB   (gzip   4,78 KB)
+precache                   15 entradas, 527,29 KiB
+```
+
+Contra los 459,18 / 19,63 KB de la 3.4 —la última cifra anotada acá— son
+**+31,83 KB de JS (gzip +8,68 KB) y +1,07 KB de CSS (gzip +0,18 KB)**. La
+comparación no es limpia: las tareas 3.5 y 3.6 no dejaron su propia cifra
+anotada, así que este número incluye esas dos además de la pantalla 6. Ninguna
+dependencia nueva entró en ningún punto de ese tramo.
+
+De la 3.7 en sí es la pantalla 6 entera: seis campos, el selector de acabados
+con el estado de "sin precio", y la franja de total con el motor de verdad
+enchufado. `DosOpciones`, que se mudó a `componentes/`, no cuesta dos veces
+por estar en otro archivo.
+
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
 
@@ -621,10 +640,12 @@ y anotarlo acá.
   motor se mueva a `src/motor/` en el hito 1 entra a lintearse solo, y va a dar
   rojo: eso está previsto en `DEUDA-MOTOR.md` §2.
 - **Navegación de andamiaje** en `componentes/NavegacionDeAndamiaje.tsx`,
-  renderizada desde `Marco.tsx`. **Se borró en la tarea 3.6**, que es la última
-  del hito 3, tal como decía este documento desde el hito 0: cuando el flujo
-  llegó solo desde inicio hasta la pantalla 4 y las dos pantallas que siguen
-  vacías dejaron de hacer falta para lo que viene.
+  renderizada desde `Marco.tsx`. **Se borró en la tarea 3.6**, que en ese
+  momento se pensaba la última del hito 3 —tal como decía este documento desde
+  el hito 0—, pero no lo fue: la última terminó siendo la 3.7, que sumó la
+  pantalla 6 y cerró el hito de verdad. Lo que sí valía cuando se borró era el
+  motivo: el flujo llegaba solo desde inicio hasta la pantalla 4 y las dos
+  pantallas que seguían vacías dejaron de hacer falta para lo que venía.
 
   El motivo de fondo no era técnico: **a Fernando no se le puede mostrar una
   pantalla con botones de depuración encima.** La observación que viene después
