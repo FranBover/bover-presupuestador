@@ -11,7 +11,6 @@ import {
   estaSinCargar,
   estaVencido,
   formatearPorcentaje,
-  interpretarPesos,
   interpretarPorcentaje,
   resumirAjuste,
 } from './logica.ts'
@@ -115,33 +114,9 @@ describe('categorias de los doce items', () => {
   })
 })
 
-// El formato de los pesos se testea en src/formato.test.ts, con la funcion.
-// Lo que queda aca es interpretarPesos, que es de esta pantalla: es lo que se
-// hace con lo que Fernando tipea en el campo de precio.
-describe('interpretar lo que se tipea', () => {
-  test('lo que se tipea se interpreta bien', () => {
-    expect(interpretarPesos('93000')).toBe(93000)
-    expect(interpretarPesos('93.000')).toBe(93000)
-    expect(interpretarPesos('1.234.567')).toBe(1234567)
-    // Con espacios y con el signo de pesos, que alguien puede pegar.
-    expect(interpretarPesos(' $ 93.000 ')).toBe(93000)
-    // Coma decimal: los precios van enteros, asi que redondea.
-    expect(interpretarPesos('93.000,60')).toBe(93001)
-  })
-
-  test('lo que no se entiende devuelve null, no cero', () => {
-    // Devolver 0 seria peor que devolver null: 0 significa "sin cargar".
-    expect(interpretarPesos('')).toBe(null)
-    expect(interpretarPesos('   ')).toBe(null)
-    expect(interpretarPesos('abc')).toBe(null)
-  })
-
-  test('formatear y volver da el mismo numero', () => {
-    for (const n of [0, 999, 1000, 93000, 122200, 1234567]) {
-      expect(interpretarPesos(formatearPesos(n))).toBe(n)
-    }
-  })
-})
+// interpretarPesos se mudo a src/formato.ts en la tarea 4.2, con sus tests:
+// la pantalla de resumen la necesita igual que esta, para el campo de
+// redondeo.
 
 describe('cambios entre dos versiones', () => {
   const base = { a: conFecha('2026-01-01', 100), b: conFecha('2026-01-01', 200) }

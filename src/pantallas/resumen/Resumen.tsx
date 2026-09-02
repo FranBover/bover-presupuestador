@@ -1,0 +1,408 @@
+import { useMemo, useRef, useState } from 'react'
+import { useLoaderData } from 'react-router-dom'
+import { Campo } from '../../componentes/Campo'
+import { DosOpciones } from '../../componentes/DosOpciones'
+import { Marco } from '../../componentes/Marco'
+import { aMuebleDelMotor } from '../../datos/conversion.ts'
+import { db } from '../../datos/db.ts'
+import { guardarPresupuesto } from '../../datos/repositorios.ts'
+import type {
+  Acabado,
+  FallaDeCalculo,
+  ListaPreciosGuardada,
+  MuebleGuardado,
+} from '../../datos/tipos.ts'
+import type { IntentoDeMueble } from '../../datos/totales.ts'
+import { avisoDeFalla, formatearPesos, interpretarPesos } from '../../formato.ts'
+import { descripcionMueble, sugerenciasRedondeo, type LineaMateriales } from '../../motor/motor.ts'
+import type { DatosDeResumen } from './cargador.ts'
+import { useAutoguardado } from '../../estado/useAutoguardado.ts'
+import {
+  alEscribirMultiplicador,
+  cadenaDesde,
+  conDescripcion,
+  cotizarCadaMueble,
+  efectivoSinRedondear as calcularEfectivoSinRedondear,
+  primeraFalla,
+  redondeoDesactualizado,
+  textoDeMultiplicador,
+  valorElegido,
+  type MultiplicadorEscrito,
+} from './logica.ts'
+import {
+  AYUDA_MULTIPLICADOR,
+  AYUDA_REDONDEO,
+  COLUMNAS_DE_MATERIALES,
+  ETIQUETAS,
+  efectivoDeMueble,
+  identificadorDeMueble,
+  SIN_MUEBLES,
+  TITULO,
+  avisoDeRedondeoDesactualizado,
+  textoDeSugerencia,
+} from './textos.ts'
+
+const SI_NO = [
+  { valor: true, nombre: 'Sí' },
+  { valor: false, nombre: 'No' },
+]
+
+/** Lo que la pantalla tiene entre manos: los muebles y el redondeo elegido. */
+interface EstadoDeLaPantalla {
+  muebles: MuebleGuardado[]
+  totalCobrado: number | undefined
+  totalCobradoBasadoEn: number | undefined
+  multiplicadorEscrito: MultiplicadorEscrito | null
+}
+
+/**
+ * Pantalla 8 · Resumen.
+ *
+ * Una sección por mueble —descripción editable, materiales, multiplicador— y
+ * al pie los tres totales del presupuesto entero: efectivo, bancarizado y
+ * tarjeta. No hay botones de PDF ni de compartir: son de la tarea 4.3.
+ */
+export function Resumen() {
+  const { presupuesto, lista, acabados } = useLoaderData() as DatosDeResumen
+  const [modoCliente, setModoCliente] = useState(false)
+
+  // El presupuesto se guarda entero en cada cambio, asi que hay que conservar
+  // la ultima version escrita: la del loader queda vieja apenas se guarda una
+  // vez. Mismo patron que cuerpos/Cuerpos.tsx y terminaciones/Terminaciones.tsx.
+  const referenciaPresupuesto = useRef(presupuesto)
+
+  const { estado, store } = useAutoguardado<EstadoDeLaPantalla>({
+    inicial: () => ({
+      muebles: presupuesto.muebles,
+      totalCobrado: presupuesto.totalCobrado,
+      totalCobradoBasadoEn: presupuesto.totalCobradoBasadoEn,
+      multiplicadorEscrito: null,
+    }),
+    interesa: (ahora, antes) =>
+      ahora.muebles !== antes.muebles ||
+      ahora.totalCobrado !== antes.totalCobrado ||
+      ahora.totalCobradoBasadoEn !== antes.totalCobradoBasadoEn,
+    guardar: async (actual) => {
+      const anterior = referenciaPresupuesto.current
+      const { presupuesto: escrito } = await guardarPresupuesto(db, {
+        ...anterior,
+        muebles: actual.muebles,
+        totalCobrado: actual.totalCobrado,
+        totalCobradoBasadoEn: actual.totalCobradoBasadoEn,
+      })
+      referenciaPresupuesto.current = escrito
+    },
+  })
+
+  function cambiarDescripcion(muebleId: string, texto: string) {
+    store.setState({ muebles: conDescripcion(store.getState().muebles, muebleId, texto) })
+  }
+
+  function escribirMultiplicador(muebleId: string, texto: string) {
+    const { muebles, escrito } = alEscribirMultiplicador(store.getState().muebles, muebleId, texto)
+    store.setState({ muebles, multiplicadorEscrito: escrito })
+  }
+
+  function elegirRedondeo(monto: number) {
+    if (efectivo === null) return
+    store.setState({ totalCobrado: monto, totalCobradoBasadoEn: efectivo })
+  }
+
+  // Se recalcula con cada tecla, con el motor de verdad: mismo patron que
+  // cuerpos/Cuerpos.tsx y terminaciones/Terminaciones.tsx. Cada mueble se
+  // cotiza por separado -ESPECIFICACION 5.6, cada uno con su propio
+  // multiplicador- y uno que falla no tira abajo a los demas.
+  const cotizaciones = useMemo(
+    () => cotizarCadaMueble(estado.muebles, lista, acabados),
+    [estado.muebles, lista, acabados],
+  )
+  const cotizacionPorMueble = useMemo(
+    () => new Map(cotizaciones.map((c) => [c.muebleId, c])),
+    [cotizaciones],
+  )
+
+  const efectivo = calcularEfectivoSinRedondear(cotizaciones)
+  const montoElegido = valorElegido(estado.totalCobrado, efectivo)
+  const cadena = montoElegido === null ? null : cadenaDesde(montoElegido)
+  const falla = primeraFalla(cotizaciones)
+  const desactualizado = redondeoDesactualizado(
+    { totalCobrado: estado.totalCobrado, totalCobradoBasadoEn: estado.totalCobradoBasadoEn },
+    efectivo,
+  )
+
+  return (
+    <Marco
+      titulo={TITULO}
+      barra={<FranjaDeTotalFija montoElegido={montoElegido} falla={falla} />}
+    >
+      <div className="mt-4">
+        <DosOpciones
+          etiqueta={ETIQUETAS.modoCliente}
+          opciones={SI_NO}
+          valor={modoCliente}
+          alElegir={setModoCliente}
+        />
+      </div>
+
+      {estado.muebles.length === 0 ? (
+        <p className="mt-6 text-sm text-tinta-2">{SIN_MUEBLES}</p>
+      ) : (
+        estado.muebles.map((mueble) => (
+          <SeccionDeMueble
+            key={mueble.id}
+            mueble={mueble}
+            intento={cotizacionPorMueble.get(mueble.id)?.intento}
+            lista={lista}
+            acabados={acabados}
+            modoCliente={modoCliente}
+            multiplicadorEscrito={estado.multiplicadorEscrito}
+            alCambiarDescripcion={cambiarDescripcion}
+            alEscribirMultiplicador={escribirMultiplicador}
+          />
+        ))
+      )}
+
+      <section className="mt-6 rounded-xl border border-linea bg-white p-3">
+        {modoCliente ? (
+          <FilaDeTotal etiqueta={ETIQUETAS.efectivo} valor={montoElegido} />
+        ) : (
+          <>
+            <FilaDeTotal etiqueta={ETIQUETAS.sinRedondear} valor={efectivo} />
+
+            <div className="mt-3">
+              <CampoDeRedondeo valor={montoElegido ?? 0} alCambiar={elegirRedondeo} />
+              <p className="mt-1 text-xs text-tinta-3">{AYUDA_REDONDEO}</p>
+
+              {efectivo !== null && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {sugerenciasRedondeo(efectivo).map((sugerencia) => (
+                    <button
+                      key={sugerencia}
+                      type="button"
+                      onClick={() => elegirRedondeo(sugerencia)}
+                      className="tocable min-h-11 min-w-11 rounded-lg border border-linea bg-white
+                                 px-3 text-sm text-tinta"
+                    >
+                      {textoDeSugerencia(sugerencia)}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {desactualizado &&
+                estado.totalCobradoBasadoEn !== undefined &&
+                efectivo !== null && (
+                  <p className="mt-2 rounded-lg border border-alerta bg-alerta/5 px-3 py-2 text-xs text-alerta">
+                    {avisoDeRedondeoDesactualizado(estado.totalCobradoBasadoEn, efectivo)}
+                  </p>
+                )}
+            </div>
+          </>
+        )}
+
+        <div className="mt-3 flex flex-col gap-1">
+          <FilaDeTotal etiqueta={ETIQUETAS.bancarizado} valor={cadena?.bancarizado ?? null} />
+          <FilaDeTotal etiqueta={ETIQUETAS.tarjeta} valor={cadena?.tarjeta ?? null} />
+        </div>
+      </section>
+    </Marco>
+  )
+}
+
+/**
+ * Una sección por mueble. Con modo cliente activo se esconden los materiales
+ * y el multiplicador; queda el identificador y la descripción, que es lo que
+ * se está cotizando.
+ */
+function SeccionDeMueble({
+  mueble,
+  intento,
+  lista,
+  acabados,
+  modoCliente,
+  multiplicadorEscrito,
+  alCambiarDescripcion,
+  alEscribirMultiplicador,
+}: {
+  mueble: MuebleGuardado
+  intento: IntentoDeMueble | undefined
+  lista: ListaPreciosGuardada
+  acabados: Acabado[]
+  modoCliente: boolean
+  multiplicadorEscrito: MultiplicadorEscrito | null
+  alCambiarDescripcion: (muebleId: string, texto: string) => void
+  alEscribirMultiplicador: (muebleId: string, texto: string) => void
+}) {
+  // El texto inicial es el que genera el motor; si Fernando ya lo editó, se
+  // muestra y persiste ese, y no se vuelve a generar (tipos.ts).
+  const descripcionGenerada = useMemo(
+    () => descripcionMueble(aMuebleDelMotor(mueble, acabados).mueble),
+    [mueble, acabados],
+  )
+  const descripcionActual = mueble.descripcion ?? descripcionGenerada
+
+  return (
+    <section className="mt-6 rounded-xl border border-linea bg-white p-3">
+      <h2 className="text-base font-semibold text-tinta">{identificadorDeMueble(mueble)}</h2>
+
+      <div className="mt-2">
+        <label className="text-sm text-tinta-2" htmlFor={`descripcion-${mueble.id}`}>
+          {ETIQUETAS.descripcion}
+        </label>
+        <textarea
+          id={`descripcion-${mueble.id}`}
+          value={descripcionActual}
+          onChange={(e) => alCambiarDescripcion(mueble.id, e.target.value)}
+          rows={3}
+          className="mt-1 w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm text-tinta"
+        />
+      </div>
+
+      {!modoCliente && intento?.ok && (
+        <>
+          <TablaDeMateriales lineas={intento.cotizacion.lineas} lista={lista} />
+
+          <div className="mt-3">
+            <Campo
+              etiqueta={ETIQUETAS.multiplicador}
+              valor={textoDeMultiplicador([mueble], mueble.id, multiplicadorEscrito)}
+              alCambiar={(texto) => alEscribirMultiplicador(mueble.id, texto)}
+              inputMode="decimal"
+              ayuda={AYUDA_MULTIPLICADOR}
+            />
+          </div>
+
+          <p className="mt-2 text-sm text-tinta-2">
+            {efectivoDeMueble(intento.cotizacion.efectivo)}
+          </p>
+        </>
+      )}
+
+      {!modoCliente && intento && !intento.ok && (
+        <FallaDelMueble falla={intento.falla} />
+      )}
+    </section>
+  )
+}
+
+function TablaDeMateriales({ lineas, lista }: { lineas: LineaMateriales[]; lista: ListaPreciosGuardada }) {
+  if (lineas.length === 0) return null
+  return (
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-tinta-3">
+            <th className="pb-1 font-normal">{COLUMNAS_DE_MATERIALES.item}</th>
+            <th className="pb-1 text-right font-normal">{COLUMNAS_DE_MATERIALES.cantidad}</th>
+            <th className="pb-1 text-right font-normal">{COLUMNAS_DE_MATERIALES.precioUnitario}</th>
+            <th className="pb-1 text-right font-normal">{COLUMNAS_DE_MATERIALES.subtotal}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lineas.map((linea) => (
+            <tr key={linea.codigo} className="border-t border-linea">
+              <td className="py-1 pr-2 text-tinta">
+                {lista.items[linea.codigo]?.descripcion ?? linea.codigo}
+              </td>
+              <td className="py-1 text-right tabular-nums text-tinta-2">{linea.cantidad}</td>
+              <td className="py-1 text-right tabular-nums text-tinta-2">
+                ${formatearPesos(linea.precioUnitario)}
+              </td>
+              <td className="py-1 text-right tabular-nums text-tinta">
+                ${formatearPesos(linea.subtotal)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function FallaDelMueble({ falla }: { falla: FallaDeCalculo }) {
+  const aviso = avisoDeFalla(falla)
+  if (!aviso) return null
+  return (
+    <p className="mt-2 rounded-lg border border-alerta bg-alerta/5 px-3 py-2 text-sm text-alerta">
+      <strong>{aviso.titulo}</strong> {aviso.accion}
+    </p>
+  )
+}
+
+/**
+ * El campo de redondeo. Mismo patron que ItemDePrecio.tsx: crudo mientras
+ * esta en foco, formateado con puntos de miles fuera de foco.
+ */
+function CampoDeRedondeo({ valor, alCambiar }: { valor: number; alCambiar: (valor: number) => void }) {
+  const [enFoco, setEnFoco] = useState(false)
+  const [texto, setTexto] = useState('')
+
+  return (
+    <div>
+      <label className="text-sm text-tinta-2" htmlFor="campo-redondeo">
+        {ETIQUETAS.redondeo}
+      </label>
+      <div className="mt-1 flex items-center gap-1">
+        <span className="text-sm text-tinta-3">$</span>
+        <input
+          id="campo-redondeo"
+          inputMode="numeric"
+          value={enFoco ? texto : formatearPesos(valor)}
+          onFocus={() => {
+            setTexto(valor === 0 ? '' : String(valor))
+            setEnFoco(true)
+          }}
+          onChange={(e) => {
+            setTexto(e.target.value)
+            const nuevo = interpretarPesos(e.target.value)
+            if (nuevo !== null && nuevo >= 0) alCambiar(nuevo)
+          }}
+          onBlur={() => setEnFoco(false)}
+          className="h-11 w-full rounded-lg border border-linea bg-white px-2 text-base tabular-nums text-tinta"
+        />
+      </div>
+    </div>
+  )
+}
+
+function FilaDeTotal({ etiqueta, valor }: { etiqueta: string; valor: number | null }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="text-sm text-tinta-2">{etiqueta}</span>
+      <span className="text-lg font-semibold tabular-nums text-tinta">
+        {valor === null ? '—' : `$${formatearPesos(valor)}`}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * El total en efectivo, en vivo, en la franja fija de arriba de la barra.
+ * Mismo patron que cuerpos/Cuerpos.tsx y terminaciones/Terminaciones.tsx.
+ */
+function FranjaDeTotalFija({
+  montoElegido,
+  falla,
+}: {
+  montoElegido: number | null
+  falla: FallaDeCalculo | undefined
+}) {
+  const aviso = avisoDeFalla(falla)
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm text-tinta-2">{ETIQUETAS.totalEnEfectivo}</span>
+        <span
+          className={`text-2xl font-semibold tabular-nums ${aviso ? 'text-tinta-3' : 'text-tinta'}`}
+        >
+          {montoElegido === null ? '—' : `$${formatearPesos(montoElegido)}`}
+        </span>
+      </div>
+      {aviso && (
+        <p className="mt-0.5 text-xs text-alerta">
+          <strong>{aviso.titulo}</strong> {aviso.accion}
+        </p>
+      )}
+    </div>
+  )
+}

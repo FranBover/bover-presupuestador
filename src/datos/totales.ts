@@ -2,10 +2,17 @@ import {
   cotizarMueble,
   PiezaQueNoEntra,
   PrecioFaltante,
+  type Cotizacion,
   type ListaPrecios,
 } from '../motor/motor.ts'
 import { aMuebleDelMotor, codigoRevestidaDe, type AvisoConversion } from './conversion.ts'
-import type { Acabado, FallaDeCalculo, ListaPreciosGuardada, Presupuesto } from './tipos.ts'
+import type {
+  Acabado,
+  FallaDeCalculo,
+  ListaPreciosGuardada,
+  MuebleGuardado,
+  Presupuesto,
+} from './tipos.ts'
 
 // El total de un presupuesto. Puro: recibe el presupuesto, la lista y el
 // catalogo de acabados, y devuelve un numero.
@@ -68,6 +75,37 @@ export function intentarTotalEfectivo(
   try {
     const { total, avisos } = calcularTotalEfectivo(presupuesto, lista, acabados)
     return { ok: true, total, avisos }
+  } catch (error) {
+    return { ok: false, falla: comoFalla(error, ahora) }
+  }
+}
+
+export type IntentoDeMueble =
+  { ok: true; cotizacion: Cotizacion } | { ok: false; falla: FallaDeCalculo }
+
+/**
+ * `cotizarMueble` para UN mueble del presupuesto, con el motivo en vez de
+ * tirar.
+ *
+ * La pantalla de resumen (4.2) necesita el desglose de CADA mueble por
+ * separado —líneas, subtotal, multiplicador propio— y no solo la suma que da
+ * `calcularTotalEfectivo`. Que un mueble no se pueda cotizar no puede tirar
+ * abajo la sección de los demás: se guarda el motivo, igual que
+ * `intentarTotalEfectivo`, y esta función reusa la misma `comoFalla` para no
+ * traducir el error dos veces.
+ */
+export function intentarCotizarMueble(
+  guardado: MuebleGuardado,
+  lista: ListaPrecios,
+  acabados: Acabado[],
+  ahora: string = new Date().toISOString(),
+): IntentoDeMueble {
+  try {
+    const { mueble } = aMuebleDelMotor(guardado, acabados)
+    const cotizacion = cotizarMueble(mueble, lista, {
+      codigoRevestida: codigoRevestidaDe(guardado, acabados),
+    })
+    return { ok: true, cotizacion }
   } catch (error) {
     return { ok: false, falla: comoFalla(error, ahora) }
   }

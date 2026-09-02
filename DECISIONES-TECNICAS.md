@@ -424,6 +424,29 @@ al modelo del motor, en la tarea 1.3, porque `cotizarMueble` lo necesitaba.
 La regla de `CLAUDE.md` sigue mandando: el motor es puro. Si la unificación
 obliga a meterle algo de la aplicación al motor, está mal resuelta.
 
+### Los campos de la pantalla 8, tarea 4.2
+
+Tres campos nuevos, todos sin indexar —igual que `totalEfectivo` y
+`totalAnterior`— así que entraron sin migración de esquema.
+
+- **`MuebleGuardado.descripcion?: string`.** La descripción larga editada a
+  mano. `descripcionMueble(mueble)` (motor.ts) sigue siendo el valor por
+  defecto; en cuanto Fernando la toca, este campo manda y no se vuelve a
+  generar. Mismo patrón que `Cliente.direccion`: un campo opcional que, si
+  está, gana.
+- **`Presupuesto.totalCobrado?: number`.** El campo de redondeo: lo que
+  Fernando decidió cobrar. Arranca en la suma de los efectivos y es editable a
+  mano. Mismo nombre que `SnapshotCalculo.totalCobrado` —que ya existía desde
+  la tarea 2.1— a propósito: es el mismo concepto, uno en vivo y el otro
+  congelado al emitir. Cuando la 4.3 congele el snapshot, este es el valor que
+  copia.
+- **`Presupuesto.totalCobradoBasadoEn?: number`.** La suma de los efectivos en
+  el momento en que se guardó `totalCobrado`. Sirve para detectar cuando el
+  redondeo quedó desactualizado —cambió un multiplicador, se actualizaron los
+  precios—: si no coincide con la suma en vivo, la pantalla avisa y no pisa
+  `totalCobrado` en silencio. Mismo patrón que `totalAnterior` con
+  `totalEfectivo`.
+
 ### Los tests del motor no corren desde el repositorio
 
 Los 14 tests pasan, pero **solo si se los arma en el layout que esperan**:
@@ -631,6 +654,24 @@ por estar en otro archivo.
 
 Eso es React, Router y Zustand. **Las dos bibliotecas pesadas que faltan van
 las dos con carga diferida**, no solo Three.js:
+
+### Al cerrar la tarea 4.2
+
+```
+dist/assets/index-*.js    501,89 KB   (gzip 156,59 KB)
+dist/assets/index-*.css    20,99 KB   (gzip   4,84 KB)
+precache                   17 entradas, 2.003,32 KiB
+```
+
+**+10,88 KB de JS (gzip +2,64 KB) y +0,29 KB de CSS (gzip +0,06 KB)** contra
+los 491,01 / 20,70 KB de la 3.7. Es la pantalla 8 entera: seis piezas
+—`Resumen.tsx`, `logica.ts`, `textos.ts`, `cargador.ts` y los dos archivos de
+test— más `interpretarPesos`, que se mudó de `precios/logica.ts` a
+`formato.ts` sin duplicarse. Ninguna dependencia nueva: es React, Router y el
+motor que ya estaba.
+
+El `PruebaPdf-*.js` de 1.209,62 KB sigue en su propio chunk diferido, de la
+4.1: no se toca hasta la 4.3.
 
 - `three` (hito 5), como ya dice `CLAUDE.md`
 - `@react-pdf/renderer` (hito 4), que pesa parecido y solo se usa al final del

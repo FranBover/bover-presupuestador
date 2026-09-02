@@ -41,29 +41,8 @@ export function estadoDelItem(item: ItemPrecio, hoy: string): EstadoItem {
   return 'al_dia'
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Pesos
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Lo que se tipea, de vuelta a numero. Devuelve null si no se entiende.
- *
- * Se interpreta a la argentina: el punto separa miles y la coma decimales. Los
- * precios van en pesos enteros (CLAUDE.md), asi que los decimales se redondean.
- */
-export function interpretarPesos(texto: string): number | null {
-  const limpio = texto.replace(/[^\d.,-]/g, '').trim()
-  if (limpio === '' || limpio === '-') return null
-
-  const negativo = limpio.startsWith('-')
-  const sinSigno = limpio.replace(/-/g, '')
-  // Punto = miles, coma = decimales.
-  const normalizado = sinSigno.replace(/\./g, '').replace(',', '.')
-  const valor = Number(normalizado)
-  if (!Number.isFinite(valor)) return null
-
-  return Math.round(negativo ? -valor : valor)
-}
+// interpretarPesos se mudo a src/formato.ts en la tarea 4.2: la pantalla de
+// resumen necesita la misma lectura de pesos para el campo de redondeo.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Cambios entre dos versiones

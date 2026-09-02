@@ -66,6 +66,16 @@ export interface MuebleGuardado {
   llevaZocalo: boolean
   alturaZocalo?: number
   multiplicadorManoObra: number
+  /**
+   * La descripción larga, editada a mano en la pantalla de resumen.
+   *
+   * `descripcionMueble(mueble)` (motor.ts) genera el valor inicial, pero
+   * ESPECIFICACION 8 la quiere editable para el PDF. Mientras este campo no
+   * esté, la pantalla sigue mostrando la generada; en cuanto Fernando la
+   * toca, queda esto y no se vuelve a generar — así una reapertura trae lo
+   * que él escribió, no lo que el motor volvería a armar.
+   */
+  descripcion?: string
 }
 
 /**
@@ -227,6 +237,26 @@ export interface Presupuesto {
    *  las dos cosas son ciertas y por eso no se tocan. Se limpia sola en cuanto
    *  el calculo vuelve a funcionar. */
   fallaDeCalculo?: FallaDeCalculo
+  /**
+   * Lo que Fernando decidió cobrar: el campo de redondeo de la pantalla de
+   * resumen (ESPECIFICACION 6.8, 5.6). Arranca en la suma de los efectivos de
+   * cada mueble y es editable a mano — puede quedar igual a esa suma o más
+   * abajo, nunca por arriba (ESPECIFICACION 5.6: "Fernando resigna dinero
+   * según el caso"). Es el mismo campo que `SnapshotCalculo.totalCobrado`
+   * congela al emitir: criterio comercial, no se recalcula solo, y si no se
+   * guarda se pierde.
+   */
+  totalCobrado?: number
+  /**
+   * La suma de los efectivos en el momento en que se guardó `totalCobrado`.
+   *
+   * Sirve para detectar cuando el redondeo quedó desactualizado: si el
+   * efectivo en vivo ya no coincide con este número —cambió un multiplicador,
+   * se actualizaron los precios— hay que avisar, no pisar `totalCobrado` en
+   * silencio ni dejarlo mostrando un número que ya no corresponde a la cuenta
+   * de abajo (mismo patrón que `totalAnterior`).
+   */
+  totalCobradoBasadoEn?: number
 }
 
 // ESPECIFICACION 4.4. La fila es la lista entera, no un diff contra la

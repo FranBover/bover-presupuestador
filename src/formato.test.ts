@@ -4,6 +4,7 @@ import {
   contar,
   formatearPesos,
   interpretarMedida,
+  interpretarPesos,
   textoDeMedida,
 } from './formato.ts'
 
@@ -24,6 +25,33 @@ describe('pesos a la argentina', () => {
   test('redondea, no trunca', () => {
     expect(formatearPesos(1000.6)).toBe('1.001')
     expect(formatearPesos(1000.4)).toBe('1.000')
+  })
+})
+
+// Nacio en precios/logica.ts (pantalla 9) y se mudo aca cuando la pantalla de
+// resumen necesito la misma lectura para el campo de redondeo.
+describe('interpretar lo que se tipea en pesos', () => {
+  test('lo que se tipea se interpreta bien', () => {
+    expect(interpretarPesos('93000')).toBe(93000)
+    expect(interpretarPesos('93.000')).toBe(93000)
+    expect(interpretarPesos('1.234.567')).toBe(1234567)
+    // Con espacios y con el signo de pesos, que alguien puede pegar.
+    expect(interpretarPesos(' $ 93.000 ')).toBe(93000)
+    // Coma decimal: los precios van enteros, asi que redondea.
+    expect(interpretarPesos('93.000,60')).toBe(93001)
+  })
+
+  test('lo que no se entiende devuelve null, no cero', () => {
+    // Devolver 0 seria peor que devolver null: 0 significa "sin cargar".
+    expect(interpretarPesos('')).toBe(null)
+    expect(interpretarPesos('   ')).toBe(null)
+    expect(interpretarPesos('abc')).toBe(null)
+  })
+
+  test('formatear y volver da el mismo numero', () => {
+    for (const n of [0, 999, 1000, 93000, 122200, 1234567]) {
+      expect(interpretarPesos(formatearPesos(n))).toBe(n)
+    }
   })
 })
 

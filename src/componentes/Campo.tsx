@@ -11,7 +11,7 @@ interface PropsCampo {
   valor: string
   alCambiar: (valor: string) => void
   tipo?: string
-  inputMode?: 'tel' | 'numeric'
+  inputMode?: 'tel' | 'numeric' | 'decimal'
   autoCapitalize?: 'none' | 'words'
   ayuda?: string
   /** La ayuda es un aviso: se pinta en rojo. Nunca bloquea. */

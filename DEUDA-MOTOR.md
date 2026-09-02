@@ -626,9 +626,15 @@ testeadas.
   pendientes.
 - `personalizado` aparece en la grilla de pictogramas de §6.5 y no existe en
   `TipoCuerpo`
-- `Presupuesto` no guarda el total, pero la pantalla 1 lista "nombre, fecha,
+- ~~`Presupuesto` no guarda el total, pero la pantalla 1 lista "nombre, fecha,
   total y estado". Recalcularlo en cada render de la lista es caro: conviene un
-  campo cacheado
+  campo cacheado~~ · **RESUELTO**, ya en el código antes de esta nota —quedó
+  sin tachar. `Presupuesto.totalEfectivo` (tipos.ts) es la suma cacheada, y
+  `datos/totales.ts` la calcula sumando el efectivo de CADA mueble por
+  separado, cada uno con su propio `multiplicadorManoObra` vía
+  `cotizarMueble()` (ESPECIFICACION 5.6) — nunca combinando materiales de
+  todos los muebles bajo un solo multiplicador. Confirmado leyendo el código
+  en la tarea 4.2, paso 0, antes de construir la pantalla 8 encima.
 - El retranqueo de 2 cm del estante (`d: prof - 2`) no está documentado en
   ningún lado
 - No está dicho si la placa de fondo de 3 mm mide también 183 × 275. El
