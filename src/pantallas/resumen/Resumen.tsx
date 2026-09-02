@@ -22,6 +22,7 @@ import {
   cadenaDesde,
   conDescripcion,
   cotizarCadaMueble,
+  datosMuebleParaPdf,
   efectivoSinRedondear as calcularEfectivoSinRedondear,
   primeraFalla,
   redondeoDesactualizado,
@@ -36,6 +37,7 @@ import {
   ETIQUETAS,
   efectivoDeMueble,
   identificadorDeMueble,
+  PDF,
   SIN_MUEBLES,
   TITULO,
   avisoDeRedondeoDesactualizado,
@@ -63,8 +65,10 @@ interface EstadoDeLaPantalla {
  * tarjeta. No hay botones de PDF ni de compartir: son de la tarea 4.3.
  */
 export function Resumen() {
-  const { presupuesto, lista, acabados } = useLoaderData() as DatosDeResumen
+  const { presupuesto, cliente, lista, acabados } = useLoaderData() as DatosDeResumen
   const [modoCliente, setModoCliente] = useState(false)
+  const [estadoPdf, setEstadoPdf] = useState<'ocioso' | 'generando' | 'error'>('ocioso')
+  const [errorPdf, setErrorPdf] = useState('')
 
   // El presupuesto se guarda entero en cada cambio, asi que hay que conservar
   // la ultima version escrita: la del loader queda vieja apenas se guarda una
@@ -129,6 +133,44 @@ export function Resumen() {
     { totalCobrado: estado.totalCobrado, totalCobradoBasadoEn: estado.totalCobradoBasadoEn },
     efectivo,
   )
+
+  // Carga diferida a proposito (DECISIONES-TECNICAS §6): @react-pdf/renderer
+  // solo se descarga cuando se toca este boton, nunca en el arranque de la
+  // app. Ver el comentario de cabecera de pdf/DocumentoPresupuesto.tsx.
+  async function generarPdf() {
+    if (montoElegido === null || cadena === null) return
+    setEstadoPdf('generando')
+    setErrorPdf('')
+
+    // La pestaña se abre ACA, sincrono con el toque, y no despues del await:
+    // Safari e iOS tratan un window.open() posterior a un await como un
+    // popup no pedido por el usuario y lo bloquean en silencio -se probo en
+    // Chrome de escritorio durante esta tarea y paso exactamente eso-. La
+    // pestaña en blanco navega a la URL del blob recien cuando esta lista.
+    const pestana = window.open('', '_blank')
+
+    try {
+      const { generarBlobPdfParticular } = await import('../../pdf/DocumentoPresupuesto.tsx')
+      const blob = await generarBlobPdfParticular({
+        cliente,
+        fecha: presupuesto.fecha,
+        diasEntrega: presupuesto.diasEntrega,
+        diasValidez: presupuesto.diasValidez,
+        muebles: estado.muebles.map((m) => datosMuebleParaPdf(m, acabados)),
+        montoElegido,
+        bancarizado: cadena.bancarizado,
+        tarjeta: cadena.tarjeta,
+      })
+      const url = URL.createObjectURL(blob)
+      if (pestana) pestana.location.href = url
+      else window.open(url, '_blank')
+      setEstadoPdf('ocioso')
+    } catch (error) {
+      pestana?.close()
+      setEstadoPdf('error')
+      setErrorPdf(error instanceof Error ? error.message : PDF.errorGenerico)
+    }
+  }
 
   return (
     <Marco
@@ -205,6 +247,24 @@ export function Resumen() {
           <FilaDeTotal etiqueta={ETIQUETAS.tarjeta} valor={cadena?.tarjeta ?? null} />
         </div>
       </section>
+
+      {/* Provisorio, tarea 4.3: valida el diseño del PDF de cliente
+          Particular. La variación Empresa y compartir por WhatsApp quedan
+          para tareas siguientes de ESPECIFICACION 7.4 y 8. */}
+      <div className="mt-6">
+        <button
+          type="button"
+          onClick={() => void generarPdf()}
+          disabled={estadoPdf === 'generando' || montoElegido === null}
+          className="tocable w-full rounded-xl bg-verde text-base font-semibold text-white
+                     disabled:opacity-50"
+        >
+          {estadoPdf === 'generando' ? PDF.generando : PDF.boton}
+        </button>
+        {estadoPdf === 'error' && (
+          <p className="mt-2 text-sm text-alerta">{errorPdf || PDF.errorGenerico}</p>
+        )}
+      </div>
     </Marco>
   )
 }

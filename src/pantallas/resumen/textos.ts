@@ -72,3 +72,16 @@ export const AYUDA_MULTIPLICADOR =
 
 export const AYUDA_REDONDEO =
   'Bancarizado y tarjeta se calculan a partir de este número, redondeado o no.'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El botón de PDF, provisorio (tarea 4.3)
+//
+// Solo la variación de cliente Particular, para validar el diseño. La de
+// Empresa y el envío por WhatsApp (ESPECIFICACION 7.4) quedan afuera.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const PDF = {
+  boton: 'Generar PDF (vista previa)',
+  generando: 'Generando…',
+  errorGenerico: 'No se pudo generar el PDF.',
+} as const

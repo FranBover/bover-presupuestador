@@ -6,6 +6,7 @@ import {
   cadenaDesde,
   conDescripcion,
   cotizarCadaMueble,
+  datosMuebleParaPdf,
   efectivoSinRedondear,
   interpretarMultiplicador,
   primeraFalla,
@@ -244,5 +245,45 @@ describe('alEscribirMultiplicador y textoDeMultiplicador', () => {
       String(MULTIPLICADOR_MANO_OBRA),
     )
     expect(textoDeMultiplicador(muebles, 'a', null)).toBe('2.5')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Los datos de cada mueble para el PDF (tarea 4.3)
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('datosMuebleParaPdf', () => {
+  const acabadosDePrueba: Acabado[] = [
+    {
+      id: 'blanco',
+      nombre: 'Blanco',
+      colorHex: '#FFFFFF',
+      codigoPrecio: 'melamina_blanca',
+      esBlanco: true,
+      confianzaPrecio: 'inferido',
+      origen: 'test',
+    },
+  ]
+
+  test('usa la descripcion generada cuando el mueble no tiene una editada', () => {
+    const datos = datosMuebleParaPdf(unMueble(), acabadosDePrueba)
+    expect(datos.identificador).toBe('Bajo mesada · 74 × 56 cm')
+    expect(datos.descripcion.length).toBeGreaterThan(0)
+    expect(datos.acabadoInterior).toBe('Blanco')
+    expect(datos.acabadoExterior).toBe('Blanco')
+  })
+
+  test('prioriza la descripcion editada a mano sobre la generada', () => {
+    const datos = datosMuebleParaPdf(
+      unMueble({ descripcion: 'Descripción escrita a mano' }),
+      acabadosDePrueba,
+    )
+    expect(datos.descripcion).toBe('Descripción escrita a mano')
+  })
+
+  test('un acabado que no esta en el catalogo se muestra con un guion, no rompe', () => {
+    const datos = datosMuebleParaPdf(unMueble(), [])
+    expect(datos.acabadoInterior).toBe('—')
+    expect(datos.acabadoExterior).toBe('—')
   })
 })

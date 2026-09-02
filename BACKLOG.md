@@ -65,8 +65,8 @@ port no corrían, porque `motor.test.ts` importaba de una ruta que no existía y
 - [x] **Pantalla 8 · Resumen**: materiales, tres totales, multiplicador editable
 - [x] Campo de redondeo con las tres sugerencias
 - [x] Modo cliente: oculta materiales, multiplicador y margen
-- [ ] Plantilla de PDF con `@react-pdf/renderer`, logo y paleta de marca
-- [ ] Variaciones de particular y empresa
+- [x] Plantilla de PDF con `@react-pdf/renderer`, logo y paleta de marca
+- [ ] Variaciones de particular y empresa (falta la de Empresa; Particular ya tiene su plantilla)
 - [x] Descripción del mueble generada y editable
 - [ ] Congelar el snapshot al emitir; editar genera versión nueva
 - [ ] `navigator.share` con el archivo

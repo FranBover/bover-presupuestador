@@ -681,6 +681,45 @@ Si alguna de las dos entra en el bundle inicial, Fernando espera de más cada
 vez que abre la app para cargar un mueble. Medir el bundle al cerrar cada hito
 y anotarlo acá.
 
+### Al cerrar la tarea 4.3
+
+```
+dist/assets/index-*.js               503,19 KB   (gzip 156,99 KB)
+dist/assets/index-*.css               21,03 KB   (gzip   4,84 KB)
+dist/assets/DocumentoPresupuesto-*.js 1.209,45 KB (gzip 447,47 KB)
+precache                              17 entradas, 2.004,46 KiB
+```
+
+**+1,30 KB de JS (gzip +0,41 KB) contra los 501,89 / 156,58 de la 4.2.** Es el
+botón de la pantalla 8, su manejador, `datosMuebleParaPdf` en
+`resumen/logica.ts` y el cliente que ahora trae el loader de Resumen —nada de
+eso toca `@react-pdf/renderer`. El CSS no se movió de forma relevante (+0,04
+KB): el botón reusa las mismas clases que ya generaban Cliente.tsx y
+Cuerpos.tsx.
+
+El chunk `DocumentoPresupuesto-*.js` reemplaza a `PruebaPdf-*.js` de la 4.1
+—que se borró entero, como decía su propio comentario—: mismo tamaño dentro
+del margen de ruido (1.209,45 contra 1.209,62 KB), porque es la misma
+biblioteca cargando el mismo logo. Sigue sin tocar `index.js`: Resumen.tsx
+llega a `pdf/DocumentoPresupuesto.tsx` con `import()`, nunca de forma
+estática, así que Vite lo separa igual que hacía la ruta `lazy` del spike.
+
+`pdf/DocumentoPresupuesto.tsx` a su vez separa el componente
+(`DocumentoParticular.tsx`) de la función que genera el blob, y los tipos
+puros van en `pdf/datos.ts`: es lo que le permite a `resumen/logica.ts`
+importar el tipo `MueblePdf` con `import type` sin arrastrar la biblioteca a
+ningún chunk que no sea el del botón — mismo patrón que "el store importa
+tipos de la capa de datos, nunca valores" de más arriba en esta sección.
+
+**Un detalle de plataforma, no de esta tarea:** `window.open()` llamado
+después de un `await` —para abrir la pestaña con el PDF recién generado— lo
+bloquea el navegador por no ser parte del mismo gesto del usuario. Se probó en
+Chrome de escritorio durante esta tarea y pasó exactamente eso. Se arregla
+abriendo la pestaña en blanco de forma síncrona con el toque y navegándola
+recién cuando el blob está listo, mismo patrón que cualquier descarga
+generada de forma asincrónica. Sigue pendiente confirmar si Safari de iOS
+necesita el mismo tratamiento o algo más estricto.
+
 ---
 
 ## 7. Decisiones menores que ya se tomaron

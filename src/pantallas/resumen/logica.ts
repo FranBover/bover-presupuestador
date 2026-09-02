@@ -1,4 +1,5 @@
-import { cotizarDesdeLineas, type Cotizacion } from '../../motor/motor.ts'
+import { aMuebleDelMotor } from '../../datos/conversion.ts'
+import { cotizarDesdeLineas, descripcionMueble, type Cotizacion } from '../../motor/motor.ts'
 import {
   comoListaDelMotor,
   intentarCotizarMueble,
@@ -11,6 +12,8 @@ import type {
   MuebleGuardado,
   Presupuesto,
 } from '../../datos/tipos.ts'
+import type { MueblePdf } from '../../pdf/datos.ts'
+import { identificadorDeMueble } from './textos.ts'
 
 // La logica pura de la pantalla 8. Nada de React y nada de base: recibe datos
 // y devuelve datos, igual que el resto de las pantallas.
@@ -187,6 +190,30 @@ export function textoDeMultiplicador(
   if (escrito !== null && escrito.muebleId === muebleId) return escrito.texto
   const mueble = muebles.find((m) => m.id === muebleId)
   return mueble ? String(mueble.multiplicadorManoObra) : ''
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Los datos de cada mueble para el PDF (ESPECIFICACION 8, tarea 4.3)
+//
+// El PDF no importa un MuebleGuardado entero: solo lo que se imprime. Armarlo
+// aca, en logica pura, en vez de en Resumen.tsx, es lo mismo que ya hace
+// SeccionDeMueble para la descripcion generada -aMuebleDelMotor +
+// descripcionMueble-, asi que no se duplica esa cuenta.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** El nombre de un acabado por su id, o un guion si no esta en el catalogo. */
+function nombreDeAcabado(acabados: Acabado[], id: string): string {
+  return acabados.find((a) => a.id === id)?.nombre ?? '—'
+}
+
+export function datosMuebleParaPdf(mueble: MuebleGuardado, acabados: Acabado[]): MueblePdf {
+  const descripcionGenerada = descripcionMueble(aMuebleDelMotor(mueble, acabados).mueble)
+  return {
+    identificador: identificadorDeMueble(mueble),
+    descripcion: mueble.descripcion ?? descripcionGenerada,
+    acabadoInterior: nombreDeAcabado(acabados, mueble.acabadoInterior),
+    acabadoExterior: nombreDeAcabado(acabados, mueble.acabadoExterior),
+  }
 }
 
 export type { Cotizacion }
