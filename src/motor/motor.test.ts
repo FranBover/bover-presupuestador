@@ -22,6 +22,9 @@ import {
   cuerpoPorDefecto,
   ALTURA_ZOCALO,
   HOLGURA_FRENTE,
+  ESPESOR,
+  PROFUNDIDAD_FAJA_SUPERIOR,
+  areaCorte,
   type Cuerpo,
   type Mueble,
   type Tramo,
@@ -215,6 +218,123 @@ describe('geometria del mueble', () => {
     expect(redondearMediaPlaca(2.5)).toBe(2.5)
     expect(redondearMediaPlaca(1.2)).toBe(1.5)
     expect(redondearMediaPlaca(3.0)).toBe(3)
+  })
+})
+
+describe('el bajo mesada no lleva techo: lleva dos fajas', () => {
+  // Arriba de un bajo mesada va el marmol, apoyado en los laterales. No hay
+  // techo de placa: hay dos fajas estructurales, una al frente y otra al
+  // fondo, que le dan escuadra y tope a las puertas.
+  const bajoMesada = (extra: Partial<Cuerpo> = {}): Mueble => ({
+    nombre: 'Bajo mesada',
+    arquetipo: 'bajo_mesada',
+    alto: 74,
+    profundidad: 56,
+    exteriorRevestido: false,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: false,
+    tramos: [
+      {
+        cuerpos: [{ ...cuerpoVacio('a', 'puertas', 80), puertas: 2, ...extra }],
+        uniones: [],
+        extremoIzq: 'visible',
+        extremoDer: 'visible',
+      },
+    ],
+  })
+
+  test('no emite techo: emite dos faja_superior en su lugar', () => {
+    const piezas = piezasDeMueble(bajoMesada())
+    expect(piezas.filter((p) => p.tipo === 'techo').length).toBe(0)
+    expect(piezas.filter((p) => p.tipo === 'faja_superior').length).toBe(2)
+  })
+
+  test('cada faja mide lo mismo de ancho que el techo, y 15 de profundidad', () => {
+    const fajas = piezasDeMueble(bajoMesada()).filter((p) => p.tipo === 'faja_superior')
+    const anchoDelTecho = 80 - 2 * ESPESOR
+    for (const f of fajas) {
+      expect(f.caja.w).toBe(anchoDelTecho)
+      expect(f.caja.d).toBe(PROFUNDIDAD_FAJA_SUPERIOR)
+      expect(f.caja.h).toBe(ESPESOR)
+      expect(f.espesorEje).toBe('y')
+      expect(f.visible).toBe(false)
+      expect(f.vetaVertical).toBe(false)
+      expect(f.material).toBe('blanca')
+    }
+  })
+
+  test('una faja va al frente (z = 0) y la otra al fondo', () => {
+    const zetas = piezasDeMueble(bajoMesada())
+      .filter((p) => p.tipo === 'faja_superior')
+      .map((p) => p.caja.z)
+      .sort((a, b) => a - b)
+    expect(zetas).toStrictEqual([0, 56 - PROFUNDIDAD_FAJA_SUPERIOR])
+  })
+
+  test('un cuerpo sin techo (llevaTecho: false) tampoco lleva faja', () => {
+    const piezas = piezasDeMueble(bajoMesada({ llevaTecho: false }))
+    expect(piezas.some((p) => p.tipo === 'techo' || p.tipo === 'faja_superior')).toBe(false)
+  })
+
+  test('sin arquetipo, sigue llevando el techo entero de siempre', () => {
+    const sinArquetipo: Mueble = {
+      nombre: 'Bajo mesada',
+      alto: 74,
+      profundidad: 56,
+      exteriorRevestido: false,
+      cierreSuavePuertas: false,
+      cierreSuaveCajones: false,
+      llevaManijas: false,
+      tramos: [
+        {
+          cuerpos: [{ ...cuerpoVacio('a', 'puertas', 80), puertas: 2 }],
+          uniones: [],
+          extremoIzq: 'visible',
+          extremoDer: 'visible',
+        },
+      ],
+    }
+    const piezas = piezasDeMueble(sinArquetipo)
+    const techo = piezas.find((p) => p.tipo === 'techo')
+    expect(techo?.caja.d).toBe(56)
+    expect(piezas.filter((p) => p.tipo === 'faja_superior').length).toBe(0)
+  })
+
+  test('otro arquetipo (placard) tambien sigue llevando el techo entero', () => {
+    const placard: Mueble = { ...bajoMesada(), arquetipo: 'placard' }
+    const piezas = piezasDeMueble(placard)
+    expect(piezas.filter((p) => p.tipo === 'techo').length).toBe(1)
+    expect(piezas.filter((p) => p.tipo === 'faja_superior').length).toBe(0)
+  })
+
+  test('las dos fajas ocupan menos placa que el techo que reemplazan', () => {
+    const fajas = piezasDeMueble(bajoMesada()).filter((p) => p.tipo === 'faja_superior')
+    const areaFajas = fajas.reduce((a, p) => a + areaCorte(p), 0)
+    const anchoDelTecho = 80 - 2 * ESPESOR
+    const areaTechoQueReemplazan = anchoDelTecho * 56
+    expect(areaFajas).toBeCloseTo(anchoDelTecho * PROFUNDIDAD_FAJA_SUPERIOR * 2, 10)
+    expect(areaFajas).toBeLessThan(areaTechoQueReemplazan)
+  })
+
+  test('con dos cuerpos con techo en el mismo tramo, salen cuatro fajas', () => {
+    const dosCuerpos: Mueble = {
+      ...bajoMesada(),
+      tramos: [
+        {
+          cuerpos: [
+            { ...cuerpoVacio('a', 'puertas', 80), puertas: 2 },
+            { ...cuerpoVacio('b', 'cajones', 60), cajones: 3 },
+          ],
+          uniones: ['doble'],
+          extremoIzq: 'visible',
+          extremoDer: 'visible',
+        },
+      ],
+    }
+    const piezas = piezasDeMueble(dosCuerpos)
+    expect(piezas.filter((p) => p.tipo === 'faja_superior').length).toBe(4)
+    expect(piezas.filter((p) => p.tipo === 'techo').length).toBe(0)
   })
 })
 

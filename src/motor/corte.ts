@@ -136,6 +136,7 @@ const NOMBRE_DE_PIEZA: Record<Pieza['tipo'], string> = {
   frente_cajon: 'Un frente de cajón',
   fondo: 'El fondo',
   zocalo: 'El zócalo',
+  faja_superior: 'La faja superior',
 }
 
 /**

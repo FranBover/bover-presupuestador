@@ -568,6 +568,48 @@ describe('muebleDelFormulario', () => {
     // uniones = cuerpos - 1, o el motor avisa uniones_descuadradas.
     expect(m.tramos[0].uniones).toHaveLength(m.tramos[0].cuerpos.length - 1)
   })
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // orientacionEsquina · hito 5, para la vista 3D
+  // ───────────────────────────────────────────────────────────────────────────
+
+  test('entrar en esquina guarda la orientación elegida', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', orientacionEsquina: 'izquierda' }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.orientacionEsquina).toBe('izquierda')
+  })
+
+  test('sin tocarla, la orientación por defecto es "derecha"', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.orientacionEsquina).toBe('derecha')
+  })
+
+  test('salir de esquina borra la orientación: fuera de esquina no significa nada', () => {
+    const ids = nuevoIdDePrueba()
+    const enEsquina = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', orientacionEsquina: 'izquierda' }),
+      ids,
+    )
+    const salido = muebleDelFormulario(enEsquina, form({ ubicacion: 'suelto' }), ids)
+    expect(salido.orientacionEsquina).toBeUndefined()
+  })
+
+  test('fuera de esquina, la orientación del formulario no se guarda', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'entre_paredes', anchoEspacio: '270', orientacionEsquina: 'izquierda' }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.orientacionEsquina).toBeUndefined()
+  })
 })
 
 describe('el formulario de un mueble ya guardado', () => {
@@ -617,6 +659,26 @@ describe('el formulario de un mueble ya guardado', () => {
   test('sin mueble es el formulario vacío', () => {
     expect(formularioDe(null)).toEqual(FORMULARIO_VACIO)
     expect(hayArquetipo(FORMULARIO_VACIO)).toBe(false)
+  })
+
+  test('una esquina guardada vuelve con la orientación que se eligió', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', orientacionEsquina: 'izquierda' }),
+      nuevoIdDePrueba(),
+    )
+    expect(formularioDe(m).orientacionEsquina).toBe('izquierda')
+  })
+
+  test('una esquina de antes de este campo vuelve en "derecha"', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
+      nuevoIdDePrueba(),
+    )
+    // Simula un mueble guardado antes de que orientacionEsquina existiera.
+    const sinCampo = { ...m, orientacionEsquina: undefined }
+    expect(formularioDe(sinCampo).orientacionEsquina).toBe('derecha')
   })
 })
 

@@ -378,6 +378,7 @@ export function Cuerpos() {
       <Vista3D
         mueble={muebleDelMotor}
         acabadoExterior={acabadoExteriorResuelto}
+        orientacionEsquina={estado.mueble.orientacionEsquina}
         alAdjuntarCaptura={guardarCaptura3D}
       />
     </Marco>

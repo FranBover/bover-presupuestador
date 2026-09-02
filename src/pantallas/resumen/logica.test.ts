@@ -97,7 +97,11 @@ describe('cotizarCadaMueble', () => {
 
 describe('efectivoSinRedondear', () => {
   test('suma el efectivo de todos los muebles', () => {
-    const cotizaciones = cotizarCadaMueble([unMueble({ id: 'a' }), unMueble({ id: 'b' })], lista, acabados)
+    const cotizaciones = cotizarCadaMueble(
+      [unMueble({ id: 'a' }), unMueble({ id: 'b' })],
+      lista,
+      acabados,
+    )
     const suma = efectivoSinRedondear(cotizaciones)
     const [{ intento: i1 }, { intento: i2 }] = cotizaciones
     expect(i1.ok && i2.ok).toBe(true)
@@ -285,7 +289,11 @@ function unaCotizacion(efectivo: number) {
   }
 }
 
-function unSnapshotMueble(muebleId: string, efectivo: number, extra: Partial<SnapshotMueble> = {}): SnapshotMueble {
+function unSnapshotMueble(
+  muebleId: string,
+  efectivo: number,
+  extra: Partial<SnapshotMueble> = {},
+): SnapshotMueble {
   return {
     muebleId,
     nombre: 'Bajo mesada',
@@ -297,7 +305,10 @@ function unSnapshotMueble(muebleId: string, efectivo: number, extra: Partial<Sna
   }
 }
 
-function unSnapshot(muebles: SnapshotMueble[], extra: Partial<SnapshotCalculo> = {}): SnapshotCalculo {
+function unSnapshot(
+  muebles: SnapshotMueble[],
+  extra: Partial<SnapshotCalculo> = {},
+): SnapshotCalculo {
   const efectivo = Math.round(muebles.reduce((a, m) => a + m.cotizacion.efectivo, 0))
   return {
     generadoEn: '2026-08-28T12:00:00.000Z',
@@ -332,12 +343,19 @@ const clienteEmpresa: Cliente = {
 
 describe('datosPdfParticular', () => {
   test('tira si el presupuesto no tiene snapshot: no hay de donde leer los numeros', () => {
-    const presupuesto = { muebles: [unMueble()], fecha: '2026-08-28', diasEntrega: 25, diasValidez: 5 }
+    const presupuesto = {
+      muebles: [unMueble()],
+      fecha: '2026-08-28',
+      diasEntrega: 25,
+      diasValidez: 5,
+    }
     expect(() => datosPdfParticular(presupuesto, null, acabadosDePrueba)).toThrow()
   })
 
   test('la descripcion y los totales salen del snapshot, no se recalculan', () => {
-    const snapshot = unSnapshot([unSnapshotMueble('m1', 500_000, { descripcion: 'Descripción congelada' })])
+    const snapshot = unSnapshot([
+      unSnapshotMueble('m1', 500_000, { descripcion: 'Descripción congelada' }),
+    ])
     const presupuesto = {
       muebles: [unMueble()],
       fecha: '2026-08-28',
@@ -417,6 +435,8 @@ describe('datosPdfEmpresa', () => {
       diasValidez: 5,
       snapshot,
     }
-    expect(datosPdfEmpresa(presupuesto, clienteEmpresa, acabadosDePrueba).validezHasta).toBe('2026-09-02')
+    expect(datosPdfEmpresa(presupuesto, clienteEmpresa, acabadosDePrueba).validezHasta).toBe(
+      '2026-09-02',
+    )
   })
 })

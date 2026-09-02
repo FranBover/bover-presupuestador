@@ -113,6 +113,16 @@ export const PANTALLA_VACIA = {
 
 export const NUEVO_PRESUPUESTO = 'Nuevo presupuesto'
 
+/**
+ * El botón permanente a la pantalla de precios.
+ *
+ * DECISIONES-TECNICAS §7 documenta que a `/precios` se llega desde el aviso
+ * de arriba, pero ese aviso solo existe con la lista vencida
+ * (`avisoDeListaVieja`): con la lista al día no hay ningún camino. Este
+ * botón no depende de ningún aviso, así que siempre hay una entrada.
+ */
+export const CONFIGURACION_DE_PRECIOS = 'Configuración de precios'
+
 // ─────────────────────────────────────────────────────────────────────────────
 // De que build es esto
 // ─────────────────────────────────────────────────────────────────────────────

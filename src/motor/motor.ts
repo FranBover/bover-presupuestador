@@ -9,6 +9,7 @@ import {
   ALTO_PUERTA_TRES_BISAGRAS,
   ALTURA_ZOCALO,
   HOLGURA_FRENTE,
+  PROFUNDIDAD_FAJA_SUPERIOR,
   PLACA_ALTO,
   KERF,
   type Cuerpo,
@@ -153,14 +154,45 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
       push('piso', cuerpo.id, { x: ix, y: 0, z: 0, w: iw, h: ESPESOR, d: prof }, 'y', false, false)
     }
     if (cuerpo.llevaTecho) {
-      push(
-        'techo',
-        cuerpo.id,
-        { x: ix, y: alto - ESPESOR, z: 0, w: iw, h: ESPESOR, d: prof },
-        'y',
-        false,
-        false,
-      )
+      if (mueble.arquetipo === 'bajo_mesada') {
+        // Arriba va el marmol, apoyado en los laterales: no hay techo, hay dos
+        // fajas que dan escuadra y tope a las puertas, una al frente y otra al
+        // fondo. Mismo ancho que hubiera tenido el techo, misma altura de
+        // espesor, misma visibilidad y material: lo unico que cambia es la
+        // profundidad de cada una.
+        push(
+          'faja_superior',
+          cuerpo.id,
+          { x: ix, y: alto - ESPESOR, z: 0, w: iw, h: ESPESOR, d: PROFUNDIDAD_FAJA_SUPERIOR },
+          'y',
+          false,
+          false,
+        )
+        push(
+          'faja_superior',
+          cuerpo.id,
+          {
+            x: ix,
+            y: alto - ESPESOR,
+            z: prof - PROFUNDIDAD_FAJA_SUPERIOR,
+            w: iw,
+            h: ESPESOR,
+            d: PROFUNDIDAD_FAJA_SUPERIOR,
+          },
+          'y',
+          false,
+          false,
+        )
+      } else {
+        push(
+          'techo',
+          cuerpo.id,
+          { x: ix, y: alto - ESPESOR, z: 0, w: iw, h: ESPESOR, d: prof },
+          'y',
+          false,
+          false,
+        )
+      }
     }
     for (let j = 0; j < cuerpo.estantes; j++) {
       const y = (alto * (j + 1)) / (cuerpo.estantes + 1)
@@ -790,6 +822,7 @@ export {
   FONDO_ESPESOR,
   ALTURA_ZOCALO,
   ALTO_PUERTA_TRES_BISAGRAS,
+  PROFUNDIDAD_FAJA_SUPERIOR,
   PLACA_ANCHO,
   PLACA_ALTO,
   KERF,
@@ -816,6 +849,7 @@ export type {
   Gravedad,
   Herrajes,
   ConsumoPlacas,
+  Arquetipo,
 } from './dominio.ts'
 export { LISTA_CUADERNO, pendientes, PrecioFaltante } from './precios.ts'
 export type { ItemPrecio, ListaPrecios, Confianza, CategoriaPrecio } from './precios.ts'

@@ -1,5 +1,5 @@
 import type { Gravedad, Mueble } from '../motor/motor.ts'
-import type { Acabado, MuebleGuardado } from './tipos.ts'
+import type { Acabado, MuebleGuardado, OrientacionEsquina } from './tipos.ts'
 
 // El puente entre el mueble que se guarda y el que entiende el motor.
 //
@@ -122,6 +122,44 @@ export function aMueblesDelMotor(
     muebles: convertidos.map((c) => c.mueble),
     avisos: convertidos.flatMap((c) => c.avisos),
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El giro del segundo tramo, para la vista 3D
+//
+// ESPECIFICACION 10 decidio no construir una herramienta de dibujo para la
+// pantalla 4 -dos barras planas alcanzan-, y por eso el motor nunca supo de
+// geometria real: cada tramo arranca en su propio x=0 y `piezasDeMueble` los
+// concatena sin ningun offset entre ellos (motor.ts). La vista 3D si necesita
+// esa geometria para no dibujar el mueble en L como una linea recta, y
+// agregarsela al motor violaria la regla de CLAUDE.md -el motor es puro, y
+// esto no mueve ningun precio ni ningun corte-, asi que el angulo se calcula
+// aca, en el puente, y lo aplica quien de verdad tiene los objetos:
+// Escena3D.tsx.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Cuanto gira el segundo tramo de un mueble en esquina, en radianes, para que
+ * la vista 3D arme una L de verdad.
+ *
+ * Los dos tramos arrancan en el mismo vertice -el cuerpo esquinero, que solo
+ * vive en el primero (mueble/logica.ts, `tramosDeEsquina`)-, asi que alcanza
+ * con un giro de 90 grados sin ninguna traslacion: el primer tramo sigue
+ * extendiendose en +X sin tocarse, y el segundo gira sobre ese mismo origen
+ * hacia el lado que corresponda.
+ *
+ * "Izquierda" y "derecha" no tienen una definicion geometrica unica -no hay
+ * ningun plano de la casa del lado de aca-, asi que es una convencion y no una
+ * medida: lo que importa es que las dos opciones sean consistentes y opuestas
+ * entre si, no cual es "la" izquierda de verdad. Fernando prueba una, mira la
+ * vista 3D, y si el rincon dobla para el lado que no es, toca la otra.
+ *
+ * Sin orientacion elegida —muebles en esquina de antes de este campo— gira
+ * "derecha": el mismo default que usa la pantalla 3 al releer el formulario.
+ */
+export function anguloDelSegundoTramo(orientacion: OrientacionEsquina | undefined): number {
+  const signo = orientacion === 'izquierda' ? -1 : 1
+  return signo * (Math.PI / 2)
 }
 
 /**

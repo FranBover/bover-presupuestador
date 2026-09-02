@@ -960,6 +960,109 @@ nombres de acabado —§6, tarea 4.3—. La razón es la misma: no es un número
 el motor pueda mover, así que freezarla no suma nada, y este campo en
 particular ni siquiera es algo que el motor conozca.
 
+### Sesión de pulido: precios sin aviso, resumen sin salida, y el mueble en L
+
+```
+dist/assets/index-*.js                509,92 KB   (gzip 158,64 KB)
+dist/assets/Escena3D-*.js              565,84 KB   (gzip 142,57 KB)
+dist/assets/DocumentoPresupuesto-*.js 1.213,29 KB   (gzip 447,99 KB)
+precache                               18 entradas, 2.570,30 KiB
+```
+
+**+2,42 KB en `index.js` (gzip +0,49 KB), por cuatro arreglos de UX, ninguno
+librería nueva.** Un botón en Inicio, una fila de tres botones en Resumen, un
+selector de orientación en Mueble.tsx y el puente de `anguloDelSegundoTramo`
+en conversion.ts. El chunk de la vista 3D subió 1,37 KB: la rotación del
+segundo tramo, el ícono del ojo y el botón de colapsar, todo dentro del chunk
+que ya estaba diferido.
+
+**"Configuración de precios" queda al pie, chico y gris.** No en la barra: ahí
+vive `botonNuevo`, que ESPECIFICACION 6.1 quiere "siempre visible, al alcance
+del pulgar" para el flujo principal. Este es configuración, no flujo, y
+además tiene que estar TAMBIÉN cuando no hay presupuestos —la pantalla vacía
+no tiene barra— así que va suelto en el contenido, afuera del condicional que
+separa la lista del estado vacío.
+
+**En Resumen, "Editar muebles" con más de un mueble no abre una lista nueva.**
+La tarea pedía "la pantalla 4 del primer mueble, o una lista si hay varios",
+y la pantalla YA ES esa lista: cada sección de mueble tiene su identificador
+arriba, uno por mueble. Convertir ese título en un link a su propia
+`/cuerpos` —con la flecha `›` que ya usa `EnlaceAHistorial` en precios— cubre
+"hay varios" sin una pantalla nueva. El botón de abajo sigue llevando siempre
+al primero; `textoDeEditarMuebles` se lo aclara ("Editar el primer mueble")
+cuando hay más de uno.
+
+**El botón de ojo vive afuera de la tarjeta de controles, no adentro.** Tiene
+que seguir visible cuando la tarjeta está colapsada —es el único camino de
+vuelta—, así que es un hermano de `PanelDeControles` y no un hijo: un
+`position: absolute` propio, arriba a la derecha, en vez de en la esquina de
+la tarjeta que se apaga con ella.
+
+#### El mueble en L se dibujaba como una línea recta, y por qué
+
+`piezasDeMueble` (motor.ts) concatena los tramos sin ningún offset entre
+ellos: cada uno arranca en su propio `x = 0`. Tiene sentido para lo que hace
+el motor —cortar y cotizar no necesitan saber que hay un ángulo de 90° entre
+dos paredes— pero significa que la vista 3D, que sí necesita esa geometría,
+no la tenía de ningún lado.
+
+**La rotación no entra al motor.** Meterle un ángulo a `Tramo` o a `Mueble`
+sería la misma grieta que §5 ya evitó con `anchoEspacio`: un campo que el
+motor no usa, adentro del motor. Así que vive en dos lugares que sí son
+suyos:
+
+- **`orientacionEsquina` en `MuebleGuardado`** (datos/tipos.ts), al lado de
+  `descripcion`: persistida, pero ajena al motor y al `SnapshotCalculo`. La
+  pantalla 3 la pregunta solo en esquina —"¿Hacia qué lado dobla el
+  rincón?"—, con un default ("derecha") que hace que nunca haga falta
+  bloquear nada. La ayuda no explica la convención en palabras: manda a
+  mirar la vista 3D y tocar la otra opción si dobla para el lado que no es,
+  porque no hay ningún plano de la casa acá adentro que diga cuál es "la"
+  izquierda de verdad.
+- **`anguloDelSegundoTramo(orientacion)` en conversion.ts**, el puente: ±90°
+  según la orientación, sin traducción a ningún tipo del motor. La aplica
+  quien tiene los objetos de Three.js, `Escena3D.tsx`.
+
+**La aplicación es un giro sin traslación.** Los dos tramos de una esquina
+arrancan en el mismo vértice —el cuerpo esquinero, que solo vive en el
+primero (mueble/logica.ts, `tramosDeEsquina`)—, así que ese vértice ya es un
+origen compartido: alcanza con rotar cada pieza del segundo tramo `angulo`
+grados alrededor del origen, nada más. `Escena3D.tsx` arma
+`tramoDeCuerpo: Map<cuerpoId, índiceDeTramo>` desde `mueble.tramos` —dato que
+`Pieza` no trae— y con eso decide, pieza por pieza, si rota o no.
+
+Rotar de a 90° exactos simplificó dos cosas que con un ángulo cualquiera
+hubieran sido más código: la caja envolvente de una pieza rotada sigue siendo
+axis-aligned, así que `cajaEnvolvente` solo necesita rotar dos esquinas
+opuestas y no las cuatro; y la posición final de cada pieza se obtiene
+rotando su centro con `rotarXZ` y usándola directo como `mesh.position` en el
+`grupo` de siempre —sin un sub-grupo rotado aparte—, porque `mesh.rotation.y
+= angulo` alcanza para que el panel y su borde queden orientados igual que su
+nueva posición.
+
+**Las puertas del segundo tramo no perdieron su lado de bisagra por el giro.**
+`bisagraIzquierda` seguía comparando en coordenadas LOCALES para el caso de
+dos o más puertas —"la de más a la izquierda a la izquierda"—, que sigue
+siendo correcto tal cual: el pivote entero gira en bloque, así que "hacia
+afuera del cuerpo" sigue siendo hacia afuera después de rotar. El caso de una
+sola puerta SÍ comparaba contra `centroX`, que es del mueble entero y está en
+coordenadas de mundo: ahí hacía falta rotar la puerta antes de comparar, o la
+regla comparaba peras con manzanas para cualquier puerta del segundo tramo.
+
+Y el ángulo de apertura de una puerta del segundo tramo no es `0` a `±100°`
+sino `angulo` a `angulo ± 100°`: `InfoPuerta` pasó de guardar un `signo` a
+guardar `cerrado` y `abierto`, los dos ángulos absolutos, para que
+`animarPuerta` no tenga que saber nada del giro de la pared.
+
+**Verificado en el navegador, con los dos brazos de QTH (128 y 84) y una
+sección con puertas en cada pared.** El segundo tramo aparece como un brazo
+de verdad, perpendicular al primero y sin superponerse —antes los dos
+ocupaban el mismo tramo de línea—, y cambiar la orientación en la pantalla 3
+lo manda al lado espejado. El despiece, aplicado con el mueble entero
+seleccionado, separa los dos brazos en direcciones distintas: si la rotación
+no estuviera aplicada, las piezas del segundo tramo explotarían en la misma
+dirección que las del primero.
+
 ---
 
 ## 7. Decisiones menores que ya se tomaron

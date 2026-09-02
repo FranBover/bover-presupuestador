@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useLoaderData } from 'react-router-dom'
+import { Link, useLoaderData, useNavigate } from 'react-router-dom'
 import { Campo } from '../../componentes/Campo'
 import { DosOpciones } from '../../componentes/DosOpciones'
 import { Marco } from '../../componentes/Marco'
@@ -16,6 +16,7 @@ import type {
 import type { IntentoDeMueble } from '../../datos/totales.ts'
 import { avisoDeFalla, formatearPesos, interpretarPesos } from '../../formato.ts'
 import { descripcionMueble, sugerenciasRedondeo, type LineaMateriales } from '../../motor/motor.ts'
+import { rutas } from '../../rutas/rutas'
 import type { DatosDeResumen } from './cargador.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import {
@@ -33,6 +34,7 @@ import {
   type MultiplicadorEscrito,
 } from './logica.ts'
 import {
+  AGREGAR_OTRO_MUEBLE,
   AYUDA_MULTIPLICADOR,
   AYUDA_REDONDEO,
   COLUMNAS_DE_MATERIALES,
@@ -42,9 +44,11 @@ import {
   identificadorDeMueble,
   PDF,
   SIN_MUEBLES,
+  textoDeEditarMuebles,
   TITULO,
   avisoDeRedondeoDesactualizado,
   textoDeSugerencia,
+  VOLVER_AL_INICIO,
 } from './textos.ts'
 
 const SI_NO = [
@@ -71,6 +75,7 @@ interface EstadoDeLaPantalla {
  */
 export function Resumen() {
   const { presupuesto, cliente, lista, acabados } = useLoaderData() as DatosDeResumen
+  const navegar = useNavigate()
   const [modoCliente, setModoCliente] = useState(false)
   const [estadoPdf, setEstadoPdf] = useState<'ocioso' | 'generando' | 'error'>('ocioso')
   const [errorPdf, setErrorPdf] = useState('')
@@ -119,6 +124,29 @@ export function Resumen() {
   function elegirRedondeo(monto: number) {
     if (efectivo === null) return
     store.setState({ totalCobrado: monto, totalCobradoBasadoEn: efectivo })
+  }
+
+  /**
+   * Las tres salidas de la pantalla, agregadas en el hito 5: hasta ahora no
+   * habia ninguna salvo "Compartir". Mismo motivo que arreglo la trampa de la
+   * pantalla 4 -DECISIONES-TECNICAS §7- y ninguna espera el guardado
+   * automatico, por la misma razon de ahi: sin cambios sin guardar, no hay
+   * nada que esperar.
+   */
+  function volverAlInicio() {
+    void navegar(rutas.inicio())
+  }
+
+  /** Al primero: con mas de un mueble, cada seccion de abajo tambien lleva a
+   *  SU pantalla 4 -son la lista que pide la tarea-, este boton solo puede
+   *  llevar a uno. */
+  function editarMuebles() {
+    const primero = estado.muebles[0]
+    if (primero) void navegar(rutas.cuerpos(presupuesto.id, primero.id))
+  }
+
+  function agregarOtroMueble() {
+    void navegar(rutas.muebleNuevo(presupuesto.id))
   }
 
   // Se recalcula con cada tecla, con el motor de verdad: mismo patron que
@@ -181,9 +209,8 @@ export function Resumen() {
       }
       if (!actual.snapshot) throw new Error(PDF.errorGenerico)
 
-      const { generarBlobPdfParticular, generarBlobPdfEmpresa } = await import(
-        '../../pdf/DocumentoPresupuesto.tsx'
-      )
+      const { generarBlobPdfParticular, generarBlobPdfEmpresa } =
+        await import('../../pdf/DocumentoPresupuesto.tsx')
 
       let blob: Blob
       if (cliente && cliente.tipo === 'empresa') {
@@ -221,10 +248,7 @@ export function Resumen() {
   }
 
   return (
-    <Marco
-      titulo={TITULO}
-      barra={<FranjaDeTotalFija montoElegido={montoElegido} falla={falla} />}
-    >
+    <Marco titulo={TITULO} barra={<FranjaDeTotalFija montoElegido={montoElegido} falla={falla} />}>
       <div className="mt-4">
         <DosOpciones
           etiqueta={ETIQUETAS.modoCliente}
@@ -240,6 +264,7 @@ export function Resumen() {
         estado.muebles.map((mueble) => (
           <SeccionDeMueble
             key={mueble.id}
+            presupuestoId={presupuesto.id}
             mueble={mueble}
             intento={cotizacionPorMueble.get(mueble.id)?.intento}
             lista={lista}
@@ -279,13 +304,11 @@ export function Resumen() {
                 </div>
               )}
 
-              {desactualizado &&
-                estado.totalCobradoBasadoEn !== undefined &&
-                efectivo !== null && (
-                  <p className="mt-2 rounded-lg border border-alerta bg-alerta/5 px-3 py-2 text-xs text-alerta">
-                    {avisoDeRedondeoDesactualizado(estado.totalCobradoBasadoEn, efectivo)}
-                  </p>
-                )}
+              {desactualizado && estado.totalCobradoBasadoEn !== undefined && efectivo !== null && (
+                <p className="mt-2 rounded-lg border border-alerta bg-alerta/5 px-3 py-2 text-xs text-alerta">
+                  {avisoDeRedondeoDesactualizado(estado.totalCobradoBasadoEn, efectivo)}
+                </p>
+              )}
             </div>
           </>
         )}
@@ -310,8 +333,44 @@ export function Resumen() {
           <p className="mt-2 text-sm text-alerta">{errorPdf || PDF.errorGenerico}</p>
         )}
         {snapshot && (
-          <p className="mt-2 text-xs text-tinta-3">{avisoDeEnviado(snapshot.generadoEn.slice(0, 10))}</p>
+          <p className="mt-2 text-xs text-tinta-3">
+            {avisoDeEnviado(snapshot.generadoEn.slice(0, 10))}
+          </p>
         )}
+      </div>
+
+      {/* La salida de la pantalla, agregada en el hito 5: hasta ahora no
+          habia ninguna salvo "Compartir". "Agregar otro mueble" sigue el
+          flujo normal de ESPECIFICACION 6.3 y va primero, con mas peso
+          visual; "Editar muebles" y "Volver al inicio" son las dos formas de
+          volver atras y van juntas, abajo. */}
+      <div className="mt-8 flex flex-col gap-2 border-t border-linea pt-6">
+        <button
+          type="button"
+          onClick={agregarOtroMueble}
+          className="tocable w-full rounded-xl border border-verde bg-white text-base font-medium
+                     text-verde"
+        >
+          {AGREGAR_OTRO_MUEBLE}
+        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={editarMuebles}
+            disabled={estado.muebles.length === 0}
+            className="tocable flex-1 rounded-xl border border-linea bg-white text-base text-tinta-2
+                       disabled:opacity-50"
+          >
+            {textoDeEditarMuebles(estado.muebles.length)}
+          </button>
+          <button
+            type="button"
+            onClick={volverAlInicio}
+            className="tocable flex-1 rounded-xl border border-linea bg-white text-base text-tinta-2"
+          >
+            {VOLVER_AL_INICIO}
+          </button>
+        </div>
       </div>
     </Marco>
   )
@@ -323,6 +382,7 @@ export function Resumen() {
  * se está cotizando.
  */
 function SeccionDeMueble({
+  presupuestoId,
   mueble,
   intento,
   lista,
@@ -332,6 +392,7 @@ function SeccionDeMueble({
   alCambiarDescripcion,
   alEscribirMultiplicador,
 }: {
+  presupuestoId: string
   mueble: MuebleGuardado
   intento: IntentoDeMueble | undefined
   lista: ListaPreciosGuardada
@@ -351,7 +412,20 @@ function SeccionDeMueble({
 
   return (
     <section className="mt-6 rounded-xl border border-linea bg-white p-3">
-      <h2 className="text-base font-semibold text-tinta">{identificadorDeMueble(mueble)}</h2>
+      {/* El titulo es el link a la pantalla 4 DE ESTE mueble: con mas de uno,
+          esta lista de secciones es la forma de elegir cual, que es lo que
+          pide la tarea de "Editar muebles" cuando hay varios. */}
+      <h2 className="text-base font-semibold text-tinta">
+        <Link
+          to={rutas.cuerpos(presupuestoId, mueble.id)}
+          className="tocable -mx-1 inline-flex items-center gap-1 rounded-lg px-1"
+        >
+          {identificadorDeMueble(mueble)}
+          <span aria-hidden className="text-tinta-3">
+            ›
+          </span>
+        </Link>
+      </h2>
 
       <div className="mt-2">
         <label className="text-sm text-tinta-2" htmlFor={`descripcion-${mueble.id}`}>
@@ -386,14 +460,18 @@ function SeccionDeMueble({
         </>
       )}
 
-      {!modoCliente && intento && !intento.ok && (
-        <FallaDelMueble falla={intento.falla} />
-      )}
+      {!modoCliente && intento && !intento.ok && <FallaDelMueble falla={intento.falla} />}
     </section>
   )
 }
 
-function TablaDeMateriales({ lineas, lista }: { lineas: LineaMateriales[]; lista: ListaPreciosGuardada }) {
+function TablaDeMateriales({
+  lineas,
+  lista,
+}: {
+  lineas: LineaMateriales[]
+  lista: ListaPreciosGuardada
+}) {
   if (lineas.length === 0) return null
   return (
     <div className="mt-3 overflow-x-auto">
@@ -441,7 +519,13 @@ function FallaDelMueble({ falla }: { falla: FallaDeCalculo }) {
  * El campo de redondeo. Mismo patron que ItemDePrecio.tsx: crudo mientras
  * esta en foco, formateado con puntos de miles fuera de foco.
  */
-function CampoDeRedondeo({ valor, alCambiar }: { valor: number; alCambiar: (valor: number) => void }) {
+function CampoDeRedondeo({
+  valor,
+  alCambiar,
+}: {
+  valor: number
+  alCambiar: (valor: number) => void
+}) {
   const [enFoco, setEnFoco] = useState(false)
   const [texto, setTexto] = useState('')
 

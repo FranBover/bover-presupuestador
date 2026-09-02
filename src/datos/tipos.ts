@@ -23,6 +23,16 @@ export interface Cliente {
 export type Arquetipo = 'placard' | 'bajo_mesada' | 'alacena' | 'comoda' | 'cajonera' | 'estanteria'
 
 /**
+ * Hacia qué lado dobla el rincón, en un mueble de dos tramos.
+ *
+ * Puramente visual: no mueve ningún precio ni ningún corte, así que el motor
+ * no la conoce (CLAUDE.md, el motor es puro). La usa la vista 3D para dibujar
+ * la L de verdad en vez de una línea recta —`anguloDelSegundoTramo` en
+ * conversion.ts— y solo tiene sentido cuando `tramos.length > 1`.
+ */
+export type OrientacionEsquina = 'izquierda' | 'derecha'
+
+/**
  * El tramo como lo guarda la aplicacion: el del motor mas el ancho de la pared.
  *
  * `anchoEspacio` estaba en el mueble (ESPECIFICACION 4.2) y estaba mal. Un
@@ -66,6 +76,13 @@ export interface MuebleGuardado {
   llevaZocalo: boolean
   alturaZocalo?: number
   multiplicadorManoObra: number
+  /**
+   * Solo con `tramos.length > 1`, es decir, en esquina. Ver `OrientacionEsquina`.
+   * `undefined` fuera de esquina, y también en muebles en esquina creados
+   * antes de que este campo existiera —la pantalla 3 y la vista 3D lo tratan
+   * como "derecha" cuando falta.
+   */
+  orientacionEsquina?: OrientacionEsquina
   /**
    * La descripción larga, editada a mano en la pantalla de resumen.
    *

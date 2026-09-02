@@ -32,7 +32,9 @@ export const COLUMNAS_DE_MATERIALES = {
  * pantalla 3; al lado va el alto y la profundidad, la misma medida que
  * muestra la tarjeta de esa pantalla.
  */
-export function identificadorDeMueble(mueble: Pick<MuebleGuardado, 'nombre' | 'alto' | 'profundidad'>): string {
+export function identificadorDeMueble(
+  mueble: Pick<MuebleGuardado, 'nombre' | 'alto' | 'profundidad'>,
+): string {
   const nombre = mueble.nombre.trim() || 'Módulo'
   return `${nombre} · ${mueble.alto} × ${mueble.profundidad} cm`
 }
@@ -96,4 +98,25 @@ export const PDF = {
  */
 export function avisoDeEnviado(fecha: string): string {
   return `Presupuesto enviado el ${fecha}. El PDF ya compartido no cambia aunque seguí editando.`
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La salida de la pantalla
+//
+// Hasta ahora esta pantalla no tenia ninguna: se llegaba y no habia adonde
+// seguir salvo "Compartir". Mismo motivo que resolvio la trampa de la
+// pantalla 4 en el hito 5 (DECISIONES-TECNICAS §7), pero acá con tres
+// caminos en vez de dos: el presupuesto puede tener mas de un mueble.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const VOLVER_AL_INICIO = 'Volver al inicio'
+export const AGREGAR_OTRO_MUEBLE = 'Agregar otro mueble'
+
+/**
+ * Con un solo mueble dice "editar" a secas: hay un solo lugar adonde ir. Con
+ * mas de uno aclara que cualquiera de las secciones de arriba tambien lleva a
+ * SU pantalla 4 -son la lista-, porque el boton solo puede llevar a una.
+ */
+export function textoDeEditarMuebles(cuantos: number): string {
+  return cuantos > 1 ? 'Editar el primer mueble' : 'Editar el mueble'
 }

@@ -5,7 +5,7 @@ import { Marco } from '../../componentes/Marco'
 import { SelloConfianza } from '../../componentes/SelloConfianza'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
-import type { Arquetipo } from '../../datos/tipos.ts'
+import type { Arquetipo, OrientacionEsquina } from '../../datos/tipos.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { rutas } from '../../rutas/rutas'
 import type { DatosDeMueble } from './cargador.ts'
@@ -32,6 +32,7 @@ import {
   AYUDA_ANCHO_ESPACIO,
   AYUDA_BRAZOS,
   AYUDA_NOMBRE,
+  AYUDA_ORIENTACION_ESQUINA,
   avisoDeEsquina,
   CONTINUAR,
   avisoDeSalirDeEsquina,
@@ -42,6 +43,7 @@ import {
   explicacionDePreset,
   FALTA_EL_LADO,
   motivoDeFalta,
+  ORIENTACION_ESQUINA,
   resumenDeEsquina,
   resumenDeExtremos,
   selloDePreset,
@@ -339,6 +341,28 @@ export function Mueble() {
                     </div>
                   </div>
                   <p className="mt-1 text-xs text-tinta-3">{AYUDA_BRAZOS}</p>
+
+                  {/* Hacia donde dobla el rincon, para la vista 3D (hito 5).
+                      No mueve ningun numero de aca abajo, asi que va suelta y
+                      sin bloquear nada: siempre tiene un valor puesto. */}
+                  <div className="mt-3">
+                    <p className="text-sm text-tinta-2">{ETIQUETAS.orientacionEsquina}</p>
+                    <div
+                      role="radiogroup"
+                      aria-label={ETIQUETAS.orientacionEsquina}
+                      className="mt-1 flex gap-2"
+                    >
+                      {(['izquierda', 'derecha'] as OrientacionEsquina[]).map((orientacion) => (
+                        <BotonDeOpcion
+                          key={orientacion}
+                          etiqueta={ORIENTACION_ESQUINA[orientacion]}
+                          elegido={estado.orientacionEsquina === orientacion}
+                          alElegir={() => store.setState({ orientacionEsquina: orientacion })}
+                        />
+                      ))}
+                    </div>
+                    <p className="mt-1 text-xs text-tinta-3">{AYUDA_ORIENTACION_ESQUINA}</p>
+                  </div>
 
                   {avisoEsquina && <p className="mt-2 text-xs text-alerta">{avisoEsquina}</p>}
 

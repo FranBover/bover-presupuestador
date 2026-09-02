@@ -56,7 +56,15 @@ export const ALTURA_ZOCALO = 10
 export type Material = 'blanca' | 'revestida' | 'fondo'
 
 export type TipoPieza =
-  'lateral' | 'piso' | 'techo' | 'estante' | 'frente_puerta' | 'frente_cajon' | 'fondo' | 'zocalo'
+  | 'lateral'
+  | 'piso'
+  | 'techo'
+  | 'estante'
+  | 'frente_puerta'
+  | 'frente_cajon'
+  | 'fondo'
+  | 'zocalo'
+  | 'faja_superior'
 
 export type Eje = 'x' | 'y' | 'z'
 
@@ -141,6 +149,14 @@ export interface Mueble {
   llevaZocalo?: boolean
   /** Si no viene, manda ALTURA_ZOCALO, que es una suposicion sin confirmar. */
   alturaZocalo?: number
+  /**
+   * Que mueble es. Opcional para no romper a quien construye un `Mueble` sin
+   * saberlo: sin este dato, el mueble se sigue comportando como hasta ahora.
+   *
+   * El unico valor que el motor mira es 'bajo_mesada': ese mueble no lleva
+   * techo, lleva dos `faja_superior` (ver `piezasDeTramo` en motor.ts).
+   */
+  arquetipo?: Arquetipo
 }
 
 export type Gravedad = 'error' | 'aviso'
@@ -216,3 +232,16 @@ export function cuerpoPorDefecto(id: string, tipo: TipoCuerpo, ancho: number): C
 }
 
 export const FONDO_ESPESOR = 0.4
+
+// Un bajo mesada no lleva techo: arriba va el marmol, apoyado sobre los
+// laterales, y lo que da escuadra y tope a las puertas son dos fajas
+// estructurales, una al frente y otra al fondo. La profundidad de cada faja es
+// fija y no depende de la del mueble.
+export const PROFUNDIDAD_FAJA_SUPERIOR = 15
+
+// Que mueble es. Vive tambien en datos/tipos.ts (Arquetipo) sin que el motor
+// importe de aca: el motor es puro y no accede a datos (CLAUDE.md), asi que es
+// una segunda declaracion estructuralmente igual, no una dependencia. Al
+// motor solo le hace falta distinguir 'bajo_mesada' para saber que no lleva
+// techo.
+export type Arquetipo = 'placard' | 'bajo_mesada' | 'alacena' | 'comoda' | 'cajonera' | 'estanteria'

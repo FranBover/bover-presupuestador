@@ -1,4 +1,5 @@
 import type { Confianza, Extremo } from '../../motor/motor.ts'
+import type { OrientacionEsquina } from '../../datos/tipos.ts'
 import type { AnchosDeEsquina, Esquina, FaltaEnElMueble, Ubicacion } from './logica.ts'
 import { anchosDeEsquina, brazosQueNoEntran } from './logica.ts'
 
@@ -19,6 +20,7 @@ export const ETIQUETAS = {
   derecha: 'A la derecha',
   brazoA: 'Brazo A (cm)',
   brazoB: 'Brazo B (cm)',
+  orientacionEsquina: '¿Hacia qué lado dobla el rincón?',
 } as const
 
 export const CONTINUAR = 'Continuar'
@@ -121,6 +123,26 @@ export const ANCHO_DESDE_LOS_BRAZOS =
 /** Como se miden los brazos. Es la mitad de la aritmetica de ESPECIFICACION 5.2. */
 export const AYUDA_BRAZOS =
   'Los dos brazos se miden desde el rincón, cada uno por su pared. Se solapan en la esquina, así que la app descuenta esa parte una sola vez.'
+
+/**
+ * Las dos opciones de hacia donde dobla el rincon (hito 5).
+ *
+ * No hay una "izquierda" geometrica unica —ningun plano de la casa dice cual
+ * es—, asi que la ayuda de abajo (`AYUDA_ORIENTACION_ESQUINA`) manda a mirar
+ * la vista 3D en vez de explicar la convencion en palabras.
+ */
+export const ORIENTACION_ESQUINA: Record<OrientacionEsquina, string> = {
+  izquierda: 'Rincón a la izquierda',
+  derecha: 'Rincón a la derecha',
+}
+
+/**
+ * Por que esta pregunta no se parece a las demas de esta pantalla: no cambia
+ * ningun numero del presupuesto, asi que no hay un numero que mostrar para
+ * decidir cual esta bien. La unica forma de saberlo es mirando.
+ */
+export const AYUDA_ORIENTACION_ESQUINA =
+  'Es solo para la vista 3D: no cambia ningún precio. Si al mirarla el rincón dobla para el lado que no es, tocá la otra opción.'
 
 /**
  * El aviso del brazo que no entra, con el numero.

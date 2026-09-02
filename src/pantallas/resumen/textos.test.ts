@@ -3,6 +3,7 @@ import {
   avisoDeRedondeoDesactualizado,
   efectivoDeMueble,
   identificadorDeMueble,
+  textoDeEditarMuebles,
   textoDeSugerencia,
 } from './textos.ts'
 
@@ -37,5 +38,16 @@ describe('textoDeSugerencia', () => {
 describe('efectivoDeMueble', () => {
   test('la frase completa, con el monto formateado', () => {
     expect(efectivoDeMueble(570_750)).toBe('Efectivo de este mueble: $570.750')
+  })
+})
+
+describe('textoDeEditarMuebles', () => {
+  test('con un solo mueble, dice "el mueble" a secas', () => {
+    expect(textoDeEditarMuebles(1)).toBe('Editar el mueble')
+  })
+
+  test('con más de uno, aclara que es el primero: los demás se editan tocando su sección', () => {
+    expect(textoDeEditarMuebles(2)).toBe('Editar el primer mueble')
+    expect(textoDeEditarMuebles(3)).toBe('Editar el primer mueble')
   })
 })

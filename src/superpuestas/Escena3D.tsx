@@ -10,7 +10,8 @@ import {
   type Pieza,
   type TipoCuerpo,
 } from '../motor/motor.ts'
-import type { Acabado } from '../datos/tipos.ts'
+import { anguloDelSegundoTramo } from '../datos/conversion.ts'
+import type { Acabado, OrientacionEsquina } from '../datos/tipos.ts'
 
 /**
  * Componente por defecto: es el que llega con `lazy()` desde Vista3D.tsx, así
@@ -20,8 +21,9 @@ import type { Acabado } from '../datos/tipos.ts'
  * Es el puerto de `vista-previa-3d.html`: misma cámara, mismas luces, mismos
  * controles, mismo render bajo demanda. Lo que cambia es de dónde salen las
  * piezas —acá de `piezasDeMueble(mueble)`, con el mueble de verdad, no de un
- * mueble de prueba fijo— y que ahora suma las cinco interacciones del hito 5:
- * despiece, aislar, abrir puertas, el acabado real y la captura para el PDF.
+ * mueble de prueba fijo— y que ahora suma despiece, aislar, abrir puertas, el
+ * acabado real, la captura para el PDF y el giro del segundo tramo en un
+ * mueble en L.
  */
 
 /** Las piezas blancas y de fondo no corresponden a ningún acabado elegible:
@@ -54,6 +56,8 @@ const CERRAR_PUERTAS = 'Cerrar puertas'
 const ADJUNTAR_AL_PDF = 'Adjuntar al PDF'
 const ADJUNTADA_AL_PDF = 'Adjuntada al PDF'
 const SEGUNDOS_DE_LA_CONFIRMACION = 2000
+const OCULTAR_CONTROLES = 'Ocultar controles'
+const MOSTRAR_CONTROLES = 'Mostrar controles'
 
 /** Cuánto se abre una puerta, sugerido: una bisagra de mueble no pasa de acá. */
 const ANGULO_PUERTA_ABIERTA = THREE.MathUtils.degToRad(100)
@@ -68,25 +72,55 @@ interface Caja3D {
   maxZ: number
 }
 
-function cajaEnvolvente(piezas: Pieza[]): Caja3D {
+/**
+ * Gira un punto (x, z) alrededor del origen, en el plano horizontal. Mismo
+ * `Ry(θ)` que ya usan las puertas para girar sobre su bisagra, acá aplicado
+ * al mueble entero para el segundo tramo de una esquina.
+ */
+function rotarXZ(x: number, z: number, angulo: number): [number, number] {
+  if (angulo === 0) return [x, z]
+  const cos = Math.cos(angulo)
+  const sin = Math.sin(angulo)
+  return [x * cos + z * sin, -x * sin + z * cos]
+}
+
+/**
+ * La caja envolvente, en coordenadas de mundo. `angulo` gira cada pieza antes
+ * de acumularla: sin esto, el segundo tramo de una esquina —que gira 90°,
+ * ver `anguloDelSegundoTramo`— se mediría con su ancho y su profundidad
+ * cambiados de eje, y el encuadre de la cámara saldría mal para cualquier
+ * mueble en L.
+ *
+ * Girar de a 90° exactos alcanza con dos esquinas opuestas de la caja: una
+ * caja con los ejes alineados sigue con los ejes alineados despues de un
+ * giro de 90/180/270°, asi que no hace falta rotar las cuatro.
+ */
+function cajaEnvolvente(piezas: Pieza[], angulo: (pieza: Pieza) => number): Caja3D {
   const caja: Caja3D = { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 }
   piezas.forEach((p, i) => {
     const { x, y, z, w, h, d } = p.caja
+    const a = angulo(p)
+    const [x1, z1] = rotarXZ(x, z, a)
+    const [x2, z2] = rotarXZ(x + w, z + d, a)
+    const minX = Math.min(x1, x2)
+    const maxX = Math.max(x1, x2)
+    const minZ = Math.min(z1, z2)
+    const maxZ = Math.max(z1, z2)
     if (i === 0) {
-      caja.minX = x
-      caja.maxX = x + w
+      caja.minX = minX
+      caja.maxX = maxX
       caja.minY = y
       caja.maxY = y + h
-      caja.minZ = z
-      caja.maxZ = z + d
+      caja.minZ = minZ
+      caja.maxZ = maxZ
       return
     }
-    caja.minX = Math.min(caja.minX, x)
-    caja.maxX = Math.max(caja.maxX, x + w)
+    caja.minX = Math.min(caja.minX, minX)
+    caja.maxX = Math.max(caja.maxX, maxX)
     caja.minY = Math.min(caja.minY, y)
     caja.maxY = Math.max(caja.maxY, y + h)
-    caja.minZ = Math.min(caja.minZ, z)
-    caja.maxZ = Math.max(caja.maxZ, z + d)
+    caja.minZ = Math.min(caja.minZ, minZ)
+    caja.maxZ = Math.max(caja.maxZ, maxZ)
   })
   return caja
 }
@@ -129,8 +163,15 @@ interface PiezaRegistrada {
 interface InfoPuerta {
   pivote: THREE.Group
   abierta: boolean
-  /** Hacia qué lado gira al abrirse: -1 bisagra a la izquierda, +1 a la derecha. */
-  signo: -1 | 1
+  /**
+   * El ángulo de reposo (cerrada) y el de apertura, en radianes absolutos —no
+   * relativos a la bisagra—. Para el primer tramo son 0 y ±100°; para el
+   * segundo tramo de una esquina llevan sumado el giro de ese tramo, así que
+   * la puerta sigue abriendo hacia afuera de su propia pared aunque esa
+   * pared esté rotada 90°.
+   */
+  cerrado: number
+  abierto: number
   cancelar: (() => void) | null
 }
 
@@ -146,6 +187,7 @@ interface ApiEscena {
 export default function Escena3D({
   mueble,
   acabadoExterior,
+  orientacionEsquina,
   alAdjuntarCaptura,
 }: {
   mueble: Mueble
@@ -153,6 +195,8 @@ export default function Escena3D({
    *  faltar si el id guardado ya no está en el catálogo — mismo caso límite
    *  que ya contempla `aMuebleDelMotor`. */
   acabadoExterior: Acabado | undefined
+  /** Solo importa con dos tramos —un mueble en L—. Ver `anguloDelSegundoTramo`. */
+  orientacionEsquina: OrientacionEsquina | undefined
   alAdjuntarCaptura: (dataUrlPng: string) => void
 }) {
   const referenciaCanvas = useRef<HTMLCanvasElement>(null)
@@ -163,6 +207,10 @@ export default function Escena3D({
   const [aislado, setAislado] = useState<string | null>(null)
   const [puertasAbiertas, setPuertasAbiertas] = useState(false)
   const [capturaConfirmada, setCapturaConfirmada] = useState(false)
+  // El panel tapa el modelo en muebles chicos o en telefonos angostos. Se
+  // puede colapsar entero, dejando el canvas limpio, y el boton que lo hace
+  // sigue visible siempre para poder volver a mostrarlo.
+  const [panelVisible, setPanelVisible] = useState(true)
 
   // El aviso de "Adjuntada al PDF" se apaga solo. Mismo patron que el
   // "cuanto se movio" de TotalEnVivo en cuerpos/Cuerpos.tsx.
@@ -235,10 +283,25 @@ export default function Escena3D({
 
     const piezas = piezasDeMueble(mueble)
 
+    // El giro del segundo tramo, para el mueble en L. `piezasDeMueble`
+    // concatena los tramos sin ningun offset entre ellos —cada uno arranca
+    // en su propio x=0—, asi que sin esto un esquinero se dibuja como una
+    // linea recta. `tramoDeCuerpo` es lo que le falta a `Pieza`: el motor no
+    // guarda de que tramo salio cada una, pero `mueble.tramos` si lo sabe.
+    const tramoDeCuerpo = new Map<string, number>()
+    mueble.tramos.forEach((tramo, indiceTramo) => {
+      tramo.cuerpos.forEach((cuerpo) => tramoDeCuerpo.set(cuerpo.id, indiceTramo))
+    })
+    const esEnL = mueble.tramos.length === 2
+    const anguloTramo2 = esEnL ? anguloDelSegundoTramo(orientacionEsquina) : 0
+    function anguloDe(cuerpoId: string): number {
+      return tramoDeCuerpo.get(cuerpoId) === 1 ? anguloTramo2 : 0
+    }
+
     // La caja envolvente sube antes del loop de mallas: la necesitan tanto el
     // encuadre de la cámara (mas abajo) como la direccion de despiece y la
     // bisagra de cada puerta (aca adentro).
-    const caja = cajaEnvolvente(piezas)
+    const caja = cajaEnvolvente(piezas, (p) => anguloDe(p.cuerpoId))
     const centroX = (caja.minX + caja.maxX) / 2
     const centroZ = (caja.minZ + caja.maxZ) / 2
     const centroDespiece = new THREE.Vector3(centroX, mueble.alto / 2, centroZ)
@@ -268,14 +331,29 @@ export default function Escena3D({
      *
      * Con dos o más puertas en el mismo cuerpo, las bisagras van hacia afuera
      * —la de más a la izquierda a la izquierda, la de más a la derecha a la
-     * derecha—, que es como se arma un mueble de dos puertas de verdad. Con
-     * una sola puerta no hay "afuera" del cuerpo: se compara contra el centro
-     * de TODO el mueble, para que una puerta de la punta izquierda abra hacia
-     * la izquierda y no hacia el pasillo del medio.
+     * derecha—, que es como se arma un mueble de dos puertas de verdad. Esa
+     * regla se expresa en coordenadas LOCALES del cuerpo y sigue valiendo tal
+     * cual en el segundo tramo de una esquina: como la puerta entera gira en
+     * bloque con su pared, "hacia afuera del cuerpo" sigue siendo hacia
+     * afuera despues del giro.
+     *
+     * Con una sola puerta no hay "afuera" del cuerpo: se compara contra el
+     * centro de TODO el mueble, para que una puerta de la punta izquierda
+     * abra hacia la izquierda y no hacia el pasillo del medio. Esta
+     * comparacion SI es en coordenadas de mundo —`centroX` lo es—, asi que la
+     * puerta se rota antes de comparar.
      */
     function bisagraIzquierda(pieza: Pieza): boolean {
       const grupo = puertasPorCuerpo.get(pieza.cuerpoId) ?? [pieza]
-      if (grupo.length === 1) return pieza.caja.x + pieza.caja.w / 2 < centroX
+      if (grupo.length === 1) {
+        const angulo = anguloDe(pieza.cuerpoId)
+        const [xMundo] = rotarXZ(
+          pieza.caja.x + pieza.caja.w / 2,
+          pieza.caja.z + pieza.caja.d / 2,
+          angulo,
+        )
+        return xMundo < centroX
+      }
       return grupo.indexOf(pieza) < grupo.length / 2
     }
 
@@ -334,6 +412,7 @@ export default function Escena3D({
 
     for (const pieza of piezas) {
       const c = pieza.caja
+      const angulo = anguloDe(pieza.cuerpoId)
       const geometria = new THREE.BoxGeometry(c.w, c.h, c.d)
       const material = materialParaTipo(pieza.material)
       geometrias.push(geometria)
@@ -347,15 +426,19 @@ export default function Escena3D({
 
       if (pieza.tipo === 'frente_puerta') {
         const izquierda = bisagraIzquierda(pieza)
-        const bisagraX = izquierda ? c.x : c.x + c.w
+        const bisagraXLocal = izquierda ? c.x : c.x + c.w
+        const [bisagraX, bisagraZ] = rotarXZ(bisagraXLocal, c.z + c.d / 2, angulo)
 
         // La puerta no gira sobre su propio centro: gira sobre el borde de la
         // bisagra. Un `Group` puesto justo ahí, con la malla corrida adentro,
         // es la forma estándar de rotar alrededor de un borde en vez del
-        // centro en three.js.
+        // centro en three.js. `angulo` es el reposo del pivote —la pared a la
+        // que pertenece la puerta—; abrir y cerrar suma o resta a partir de
+        // ahí, nunca lo reemplaza (ver `animarPuerta`).
         const pivote = new THREE.Group()
-        pivote.position.set(bisagraX, 0, c.z + c.d / 2)
-        mesh.position.set(c.x + c.w / 2 - bisagraX, c.y + c.h / 2, 0)
+        pivote.position.set(bisagraX, 0, bisagraZ)
+        pivote.rotation.y = angulo
+        mesh.position.set(c.x + c.w / 2 - bisagraXLocal, c.y + c.h / 2, 0)
         pivote.add(mesh)
         grupo.add(pivote)
 
@@ -367,15 +450,19 @@ export default function Escena3D({
           direccion: direccionDesde(posOriginal),
         })
 
+        const signoBisagra = izquierda ? -1 : 1
         infoPuertas.set(mesh, {
           pivote,
           abierta: false,
-          signo: izquierda ? -1 : 1,
+          cerrado: angulo,
+          abierto: angulo + ANGULO_PUERTA_ABIERTA * signoBisagra,
           cancelar: null,
         })
         objetosDePuertas.push(mesh)
       } else {
-        mesh.position.set(c.x + c.w / 2, c.y + c.h / 2, c.z + c.d / 2)
+        const [x, z] = rotarXZ(c.x + c.w / 2, c.z + c.d / 2, angulo)
+        mesh.position.set(x, c.y + c.h / 2, z)
+        mesh.rotation.y = angulo
         grupo.add(mesh)
 
         const posOriginal = mesh.position.clone()
@@ -436,7 +523,7 @@ export default function Escena3D({
       info.cancelar?.()
       const desde = info.pivote.rotation.y
       info.abierta = !info.abierta
-      const hacia = info.abierta ? ANGULO_PUERTA_ABIERTA * info.signo : 0
+      const hacia = info.abierta ? info.abierto : info.cerrado
       const inicio = performance.now()
       let idCuadro = 0
 
@@ -544,7 +631,7 @@ export default function Escena3D({
       materiales.forEach((m) => m.dispose())
       matBorde.dispose()
     }
-  }, [mueble, acabadoExterior])
+  }, [mueble, acabadoExterior, orientacionEsquina])
 
   const secciones = useMemo(
     () => etiquetasDeSecciones(mueble.tramos.flatMap((t) => t.cuerpos)),
@@ -590,10 +677,29 @@ export default function Escena3D({
     }, SEGUNDOS_DE_LA_CONFIRMACION)
   }
 
+  const hayControles = secciones.length > 0
+
   return (
     <div className="relative h-full w-full touch-none">
       <canvas ref={referenciaCanvas} className="block h-full w-full" />
-      {secciones.length > 0 && (
+
+      {/* Fijo arriba a la derecha y no adentro de la tarjeta: tiene que
+          seguir visible aunque el panel este colapsado, porque es el unico
+          camino de vuelta. */}
+      {hayControles && (
+        <button
+          type="button"
+          onClick={() => setPanelVisible((visible) => !visible)}
+          aria-pressed={panelVisible}
+          aria-label={panelVisible ? OCULTAR_CONTROLES : MOSTRAR_CONTROLES}
+          className="tocable absolute right-3 top-3 rounded-full border border-linea
+                     bg-white/95 text-tinta-2 shadow-lg backdrop-blur"
+        >
+          <IconoOjo abierto={panelVisible} />
+        </button>
+      )}
+
+      {hayControles && panelVisible && (
         <PanelDeControles
           secciones={secciones}
           aislado={aislado}
@@ -738,5 +844,31 @@ function Chip({
     >
       {children}
     </button>
+  )
+}
+
+/**
+ * Ojo abierto o tachado, para el botón que colapsa el panel. Un SVG en línea
+ * y no una librería de íconos: es uno solo, y no vale la pena una dependencia
+ * nueva —ni siquiera diferida, esto ya vive en el chunk de Three.js— por un
+ * dibujo de diez líneas.
+ */
+function IconoOjo({ abierto }: { abierto: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M2 12c2.4-4.4 6-6.6 10-6.6s7.6 2.2 10 6.6c-2.4 4.4-6 6.6-10 6.6S4.4 16.4 2 12Z" />
+      <circle cx="12" cy="12" r="2.6" />
+      {!abierto && <path d="M3 3l18 18" />}
+    </svg>
   )
 }

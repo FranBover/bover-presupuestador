@@ -28,6 +28,8 @@ import { Resumen } from './Resumen.tsx'
 const rutas = [
   { path: patrones.resumen, element: <Resumen />, loader: cargarResumen },
   { path: patrones.inicio, element: <p>pantalla de inicio</p> },
+  { path: patrones.muebleNuevo, element: <p>pantalla de mueble nuevo</p> },
+  { path: patrones.cuerpos, element: <p>pantalla de cuerpos</p> },
 ]
 
 function tramo(anchoEspacio: number, cuerpos: TramoGuardado['cuerpos'] = []): TramoGuardado {
@@ -41,7 +43,11 @@ function tramo(anchoEspacio: number, cuerpos: TramoGuardado['cuerpos'] = []): Tr
 }
 
 /** Un mueble de bajo mesada, listo para cotizar, con un cuerpo de puertas. */
-async function nuevoMueble(id: string, nombre: string, anchoEspacio: number): Promise<MuebleGuardado> {
+async function nuevoMueble(
+  id: string,
+  nombre: string,
+  anchoEspacio: number,
+): Promise<MuebleGuardado> {
   const acabados = await db.acabados.toArray()
   const terminaciones = terminacionesPorDefecto([], acabados)
   const base = muebleVacio(id, 'bajo_mesada', terminaciones)
@@ -312,5 +318,70 @@ describe('el guardado automático', () => {
       const guardado = await obtenerPresupuesto(db, p.id)
       expect(guardado?.totalCobrado).toBe(monto)
     })
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La salida de la pantalla, agregada en el hito 5: hasta entonces no había
+// ninguna salvo "Compartir". DECISIONES-TECNICAS §7.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('la salida de la pantalla', () => {
+  test('"Volver al inicio" navega al inicio', async () => {
+    const a = await nuevoMueble('a', 'Bajo mesada A', 90)
+    const p = await unPresupuesto([a])
+    await montar(p.id)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Volver al inicio' }))
+    expect(await screen.findByText('pantalla de inicio')).toBeInTheDocument()
+  })
+
+  test('"Agregar otro mueble" navega a crear un mueble nuevo', async () => {
+    const a = await nuevoMueble('a', 'Bajo mesada A', 90)
+    const p = await unPresupuesto([a])
+    await montar(p.id)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Agregar otro mueble' }))
+    expect(await screen.findByText('pantalla de mueble nuevo')).toBeInTheDocument()
+  })
+
+  test('con un solo mueble, "Editar el mueble" lleva a su pantalla de cuerpos', async () => {
+    const a = await nuevoMueble('a', 'Bajo mesada A', 90)
+    const p = await unPresupuesto([a])
+    await montar(p.id)
+
+    expect(screen.getByRole('button', { name: 'Editar el mueble' })).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Editar el mueble' }))
+    expect(await screen.findByText('pantalla de cuerpos')).toBeInTheDocument()
+  })
+
+  test('con más de uno, "Editar el primer mueble" lleva al primero de la lista', async () => {
+    const a = await nuevoMueble('a', 'Bajo mesada A', 90)
+    const b = await nuevoMueble('b', 'Bajo mesada B', 90)
+    const p = await unPresupuesto([a, b])
+    await montar(p.id)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Editar el primer mueble' }))
+    expect(await screen.findByText('pantalla de cuerpos')).toBeInTheDocument()
+  })
+
+  test('sin muebles, "Editar" queda deshabilitado: no hay nada que editar', async () => {
+    const p = await unPresupuesto([])
+    await montar(p.id)
+
+    expect(screen.getByRole('button', { name: 'Editar el mueble' })).toBeDisabled()
+  })
+
+  test('el título de cada sección también lleva a SU pantalla de cuerpos', async () => {
+    // Con más de un mueble, esta lista es la forma de elegir cuál: el botón
+    // de abajo solo puede llevar a uno.
+    const a = await nuevoMueble('a', 'Bajo mesada A', 90)
+    const b = await nuevoMueble('b', 'Bajo mesada B', 90)
+    const p = await unPresupuesto([a, b])
+    await montar(p.id)
+
+    const encabezado = screen.getByRole('heading', { name: /Bajo mesada B/ })
+    await userEvent.setup().click(within(encabezado).getByRole('link'))
+    expect(await screen.findByText('pantalla de cuerpos')).toBeInTheDocument()
   })
 })

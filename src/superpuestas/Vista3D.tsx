@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Mueble } from '../motor/motor.ts'
-import type { Acabado } from '../datos/tipos.ts'
+import type { Acabado, OrientacionEsquina } from '../datos/tipos.ts'
 import { PARAM_VISTA, VISTA_3D } from '../rutas/rutas'
 
 // Three.js —y sus addons, OrbitControls y RoomEnvironment incluidos— solo se
@@ -23,10 +23,12 @@ const Escena3D = lazy(() => import('./Escena3D.tsx'))
 export function Vista3D({
   mueble,
   acabadoExterior,
+  orientacionEsquina,
   alAdjuntarCaptura,
 }: {
   mueble: Mueble
   acabadoExterior: Acabado | undefined
+  orientacionEsquina: OrientacionEsquina | undefined
   alAdjuntarCaptura: (dataUrlPng: string) => void
 }) {
   const [parametros, ponerParametros] = useSearchParams()
@@ -59,6 +61,7 @@ export function Vista3D({
           <Escena3D
             mueble={mueble}
             acabadoExterior={acabadoExterior}
+            orientacionEsquina={orientacionEsquina}
             alAdjuntarCaptura={alAdjuntarCaptura}
           />
         </Suspense>

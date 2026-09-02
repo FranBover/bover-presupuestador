@@ -228,6 +228,48 @@ describe('la esquina', () => {
     expect(screen.getByLabelText('Brazo B (cm)')).toBeInTheDocument()
   })
 
+  // ─────────────────────────────────────────────────────────────────────────
+  // La orientación del rincón (hito 5, para la vista 3D)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  test('elegir esquina también muestra la orientación, arrancando en "derecha"', async () => {
+    const p = await unPresupuesto()
+    await montar(p.id)
+    await conEsquina()
+
+    const derecha = await screen.findByRole('radio', { name: 'Rincón a la derecha' })
+    const izquierda = screen.getByRole('radio', { name: 'Rincón a la izquierda' })
+    expect(derecha).toHaveAttribute('aria-checked', 'true')
+    expect(izquierda).toHaveAttribute('aria-checked', 'false')
+  })
+
+  test('elegir "izquierda" la guarda en el mueble', async () => {
+    const p = await unPresupuesto()
+    await montar(p.id)
+    const usuario = await conEsquina()
+
+    await usuario.click(await screen.findByRole('radio', { name: 'Rincón a la izquierda' }))
+    await usuario.type(await screen.findByLabelText('Brazo A (cm)'), '128')
+    await usuario.type(screen.getByLabelText('Brazo B (cm)'), '84')
+
+    await waitFor(async () => {
+      const guardado = await muebleGuardado(p.id)
+      expect(guardado?.orientacionEsquina).toBe('izquierda')
+    })
+  })
+
+  test('las otras tres ubicaciones no muestran la orientación', async () => {
+    const p = await unPresupuesto()
+    await montar(p.id)
+    const usuario = userEvent.setup()
+    await usuario.click(tarjeta(/Bajo mesada/))
+
+    for (const ubicacion of ['Entre paredes', 'Contra una pared', 'Suelto']) {
+      await usuario.click(await screen.findByRole('radio', { name: ubicacion }))
+      expect(screen.queryByRole('radio', { name: 'Rincón a la izquierda' })).not.toBeInTheDocument()
+    }
+  })
+
   test('las otras tres ubicaciones no los piden', async () => {
     const p = await unPresupuesto()
     await montar(p.id)

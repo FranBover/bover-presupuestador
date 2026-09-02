@@ -10,6 +10,7 @@ import type { DatosDeInicio } from './cargador.ts'
 import {
   avisoDeListaVieja,
   avisoDeSinClienteEnLaBusqueda,
+  CONFIGURACION_DE_PRECIOS,
   NOMBRE_DE_ESTADO,
   nombreEnLaFila,
   NUEVO_PRESUPUESTO,
@@ -115,6 +116,18 @@ export function Inicio() {
           )}
         </>
       )}
+
+      {/* Permanente, no depende del aviso de precios vencidos: sin esto, con
+          la lista al dia, no hay ningun camino a /precios (DECISIONES-TECNICAS
+          §7). Chico y gris a proposito -es configuracion, no el flujo
+          principal- pero siempre ahi. */}
+      <Link
+        to={rutas.precios()}
+        className="tocable mt-6 block w-full rounded-lg border border-linea bg-white text-center
+                   text-sm text-tinta-2"
+      >
+        {CONFIGURACION_DE_PRECIOS}
+      </Link>
 
       {/* Al pie, chico y gris. No es para Fernando: es para poder preguntarle
           por telefono que version esta mirando. Ver textos.ts. */}

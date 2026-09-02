@@ -392,6 +392,39 @@ describe('pantalla 1 · Inicio', () => {
     expect(await screen.findByText('pantalla de resumen')).toBeInTheDocument()
   })
 
+  // ───────────────────────────────────────────────────────────────────────────
+  // El botón permanente a precios (hito 5) — DECISIONES-TECNICAS §7: antes
+  // solo se llegaba desde el aviso de lista vieja, que con la lista al día
+  // no aparece.
+  // ───────────────────────────────────────────────────────────────────────────
+
+  test('el botón de configuración de precios está con la base vacía', async () => {
+    await montar()
+
+    expect(screen.getByRole('link', { name: 'Configuración de precios' })).toBeInTheDocument()
+  })
+
+  test('sigue estando con una lista al día, que no tiene aviso', async () => {
+    await sembrar(db)
+    const v1 = await listaVigente(db)
+    if (!v1) throw new Error('sin lista')
+    await guardarVersion(db, v1.items, 'Actualizada hoy', hoyISO())
+    await conCliente('Milla Norma', '2026-08-20')
+    await montar()
+
+    expect(await screen.findByText('Milla Norma')).toBeInTheDocument()
+    expect(screen.queryByText(/Los precios tienen/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Configuración de precios' })).toBeInTheDocument()
+  })
+
+  test('lleva a la pantalla de precios', async () => {
+    await sembrar(db)
+    await montar()
+
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Configuración de precios' }))
+    expect(await screen.findByText('pantalla de precios')).toBeInTheDocument()
+  })
+
   test('la version del build se ve, con lista y sin lista', async () => {
     // Es la unica forma de saber, desde el telefono, si un service worker viejo
     // esta sirviendo un build de hace meses. No mira el hash: eso cambia en cada

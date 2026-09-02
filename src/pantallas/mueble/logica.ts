@@ -6,7 +6,13 @@ import {
   type Extremo,
   type Union,
 } from '../../motor/motor.ts'
-import type { Acabado, Arquetipo, MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
+import type {
+  Acabado,
+  Arquetipo,
+  MuebleGuardado,
+  OrientacionEsquina,
+  TramoGuardado,
+} from '../../datos/tipos.ts'
 import { interpretarMedida, textoDeMedida } from '../../formato.ts'
 
 // La logica pura de la pantalla 3. Nada de React y nada de base: recibe datos y
@@ -195,6 +201,10 @@ export interface FormularioMueble {
   /** Los dos brazos de la L, medidos DESDE EL VERTICE. Solo con `esquina`. */
   brazoA: string
   brazoB: string
+  /** Hacia que lado dobla el rincon. Solo importa con `esquina`, pero nunca
+   *  es null: sin ella elegida arranca en "derecha", el mismo default que
+   *  usa `formularioDe` al releer un mueble de antes de este campo. */
+  orientacionEsquina: OrientacionEsquina
 }
 
 export const FORMULARIO_VACIO: FormularioMueble = {
@@ -207,6 +217,7 @@ export const FORMULARIO_VACIO: FormularioMueble = {
   ladoPared: null,
   brazoA: '',
   brazoB: '',
+  orientacionEsquina: 'derecha',
 }
 
 /**
@@ -237,6 +248,11 @@ export function formularioDe(mueble: MuebleGuardado | null): FormularioMueble {
       mueble.tramos.length > 1
         ? textoDeMedida((mueble.tramos[1]?.anchoEspacio ?? 0) + mueble.profundidad)
         : '',
+    // Esta si se guarda de verdad —a diferencia de ladoPared, que solo deja
+    // su efecto en los extremos— asi que releerla no miente: es lo que
+    // Fernando eligio. "Derecha" es el default para lo guardado antes de que
+    // este campo existiera.
+    orientacionEsquina: mueble.orientacionEsquina ?? 'derecha',
   }
 }
 
@@ -444,6 +460,7 @@ export const CAMPOS_DEL_FORMULARIO: readonly (keyof FormularioMueble)[] = [
   'ladoPared',
   'brazoA',
   'brazoB',
+  'orientacionEsquina',
 ]
 
 /**
@@ -657,5 +674,9 @@ export function muebleDelFormulario(
     alto,
     profundidad,
     tramos,
+    // Se limpia al salir de esquina, igual que el cuerpo esquinero: fuera de
+    // esquina no significa nada, y dejarla puesta seria un dato viejo
+    // esperando a que alguien vuelva a entrar en esquina y la lea sin querer.
+    orientacionEsquina: laEsquinaManda ? form.orientacionEsquina : undefined,
   }
 }
