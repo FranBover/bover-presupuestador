@@ -272,6 +272,76 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
           true,
           true,
         )
+
+        // La caja interior del cajon: cuatro placas de blanca de 18 mm mas un
+        // fondo de 3 mm. Todas ocultas (visible: false), asi que se cobran
+        // como placa blanca sin importar el acabado exterior del mueble.
+        const anchoInterno = interiorDe(cuerpo)
+        const anchoCaja = anchoInterno - 2.6
+        const profundidadCaja = prof - 5
+        const altoCaja = h - 5
+        const xCaja = ix + 1.3
+        const yCaja = j * h
+
+        push(
+          'lateral_cajon',
+          cuerpo.id,
+          { x: xCaja, y: yCaja, z: 0, w: ESPESOR, h: altoCaja, d: profundidadCaja },
+          'x',
+          false,
+          true,
+          'blanca',
+        )
+        push(
+          'lateral_cajon',
+          cuerpo.id,
+          {
+            x: xCaja + anchoCaja - ESPESOR,
+            y: yCaja,
+            z: 0,
+            w: ESPESOR,
+            h: altoCaja,
+            d: profundidadCaja,
+          },
+          'x',
+          false,
+          true,
+          'blanca',
+        )
+        push(
+          'contrafrente_cajon',
+          cuerpo.id,
+          {
+            x: xCaja + ESPESOR,
+            y: yCaja,
+            z: profundidadCaja - ESPESOR,
+            w: anchoCaja - 2 * ESPESOR,
+            h: altoCaja,
+            d: ESPESOR,
+          },
+          'z',
+          false,
+          true,
+          'blanca',
+        )
+        push(
+          'contrafondo_cajon',
+          cuerpo.id,
+          { x: xCaja + ESPESOR, y: yCaja, z: 0, w: anchoCaja - 2 * ESPESOR, h: altoCaja, d: ESPESOR },
+          'z',
+          false,
+          true,
+          'blanca',
+        )
+        push(
+          'fondo_cajon',
+          cuerpo.id,
+          { x: xCaja, y: yCaja, z: 0, w: anchoCaja, h: FONDO_ESPESOR, d: profundidadCaja },
+          'y',
+          false,
+          false,
+          'fondo',
+        )
       }
     }
 

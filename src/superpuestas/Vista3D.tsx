@@ -1,18 +1,27 @@
 import { lazy, Suspense } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import type { Mueble } from '../motor/motor.ts'
 import type { Acabado, OrientacionEsquina } from '../datos/tipos.ts'
-import { PARAM_VISTA, VISTA_3D } from '../rutas/rutas'
 
 // Three.js —y sus addons, OrbitControls y RoomEnvironment incluidos— solo se
 // descarga cuando esto se monta de verdad: `lazy()` no dispara el `import()`
-// por estar referenciado, lo dispara el render. Como `Vista3D` corta antes con
-// el `if` de abajo cuando el parametro no esta, tocar "Ver en 3D" es lo unico
-// que lo pide. DECISIONES-TECNICAS §6.
+// por estar referenciado, lo dispara el render. DECISIONES-TECNICAS §6.
 const Escena3D = lazy(() => import('./Escena3D.tsx'))
 
 /**
- * 6.7 Vista previa 3D. Pantalla completa, montada cuando aparece ?vista=3d.
+ * 6.7 → Misión 2. Fondo 3D permanente de la pantalla de Secciones.
+ *
+ * Hasta el hito 5 esto era una pantalla completa aparte, montada al tocar
+ * "Ver en 3D" y cerrada con un boton propio (`?vista=3d`, ver
+ * DECISIONES-TECNICAS §6). La Mision 2 unifica la experiencia: el mueble ya
+ * no es una vista que se abre y se cierra, es el fondo permanente de la
+ * pantalla de Secciones, y las herramientas de esa pantalla flotan encima en
+ * paneles traslucidos. Por eso ya no hay parametro que lo abra ni boton que
+ * lo cierre: se monta apenas entra Cuerpos.tsx y ocupa todo el viewport
+ * detras de todo lo demas, en `z-0`.
+ *
+ * Sigue con carga diferida igual que antes: el `import()` de Three.js lo
+ * dispara el render de este componente, y `Escena3D` solo se pide una vez,
+ * al entrar a la pantalla, no una vez por toque de "Ver en 3D".
  *
  * Necesita el mueble que se esta editando, asi que vive donde vive ese
  * estado: hoy solo la pantalla 4 lo pasa, con el mismo razonamiento que ya
@@ -31,41 +40,16 @@ export function Vista3D({
   orientacionEsquina: OrientacionEsquina | undefined
   alAdjuntarCaptura: (dataUrlPng: string) => void
 }) {
-  const [parametros, ponerParametros] = useSearchParams()
-  if (parametros.get(PARAM_VISTA) !== VISTA_3D) return null
-
-  const cerrar = () => {
-    const siguiente = new URLSearchParams(parametros)
-    siguiente.delete(PARAM_VISTA)
-    ponerParametros(siguiente)
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-papel pb-[env(safe-area-inset-bottom)]">
-      <header
-        className="flex items-center justify-between gap-3 border-b border-linea px-4
-                   pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3"
-      >
-        <h2 className="text-lg font-semibold text-tinta">Vista 3D</h2>
-        <button
-          type="button"
-          onClick={cerrar}
-          className="tocable rounded-lg border border-linea bg-white px-3 text-sm text-tinta"
-        >
-          Cerrar
-        </button>
-      </header>
-
-      <div className="min-h-0 flex-1">
-        <Suspense fallback={<Cargando />}>
-          <Escena3D
-            mueble={mueble}
-            acabadoExterior={acabadoExterior}
-            orientacionEsquina={orientacionEsquina}
-            alAdjuntarCaptura={alAdjuntarCaptura}
-          />
-        </Suspense>
-      </div>
+    <div className="fixed inset-0 z-0">
+      <Suspense fallback={<Cargando />}>
+        <Escena3D
+          mueble={mueble}
+          acabadoExterior={acabadoExterior}
+          orientacionEsquina={orientacionEsquina}
+          alAdjuntarCaptura={alAdjuntarCaptura}
+        />
+      </Suspense>
     </div>
   )
 }

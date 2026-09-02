@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { db, nuevoId } from '../../datos/db.ts'
@@ -17,6 +17,14 @@ import { patrones } from '../../rutas/rutas'
 import { limpiarBase, montarRuta } from '../../pruebas/montar.tsx'
 import { cargarCuerpos } from './cargador.ts'
 import { Cuerpos } from './Cuerpos.tsx'
+
+// Desde la Mision 2 el 3D es el fondo permanente de la pantalla: se monta en
+// todos los tests de este archivo, no solo en el que antes abria "Ver en 3D".
+// jsdom no tiene WebGL, asi que `Escena3D` real revienta al crear el
+// renderer — el mismo motivo por el que antes esta pantalla no lo tocaba en
+// absoluto. Se reemplaza por un stub inerte: lo que estos tests cubren es la
+// pantalla de Secciones, no la escena 3D.
+vi.mock('../../superpuestas/Escena3D.tsx', () => ({ default: () => null }))
 
 /**
  * Lo que estos tests cubren y los puros no: que agregar y editar muevan el
@@ -414,12 +422,23 @@ describe('la salida de la pantalla', () => {
     expect(await screen.findByText('pantalla de inicio')).toBeInTheDocument()
   })
 
-  test('hay un botón para abrir la vista 3D', async () => {
+  test('el modo inspección oculta los controles y los vuelve a mostrar', async () => {
     const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
     await montar(p.id)
+    const usuario = userEvent.setup()
 
-    // No se toca en el test: Escena3D necesita WebGL, que jsdom no tiene.
-    expect(screen.getByRole('button', { name: 'Ver en 3D' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Secciones' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir al resumen' })).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Ocultar edición' }))
+
+    expect(screen.queryByRole('heading', { name: 'Secciones' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ir al resumen' })).not.toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Volver a mostrar controles' }))
+
+    expect(screen.getByRole('heading', { name: 'Secciones' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir al resumen' })).toBeInTheDocument()
   })
 })
 

@@ -58,8 +58,19 @@ export const IR_AL_RESUMEN = 'Ir al resumen'
 /** La salida de emergencia: no arregla nada, solo saca a Fernando de aca. */
 export const VOLVER_AL_INICIO = 'Volver al inicio'
 
-/** Abre la vista previa 3D, ESPECIFICACION 6.7. Disponible desde esta pantalla. */
-export const VER_EN_3D = 'Ver en 3D'
+// ─────────────────────────────────────────────────────────────────────────────
+// El modo inspección
+//
+// Mision 2: el 3D es el fondo permanente de la pantalla y estos dos textos son
+// del unico boton que sigue vivo cuando el resto de los paneles se esconde —
+// sin el no habria forma de volver. "Edicion" y no "controles", que ya usa el
+// panel propio de Escena3D (despiece, aislar, puertas): son paneles distintos,
+// y las dos etiquetas confundirian a quien usa un lector de pantalla si dicen
+// lo mismo.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const OCULTAR_EDICION = 'Ocultar edición'
+export const MOSTRAR_EDICION = 'Volver a mostrar controles'
 
 /**
  * El boton de agregar cuando hay dos paredes.

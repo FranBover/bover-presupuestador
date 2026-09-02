@@ -487,6 +487,129 @@ describe('frentes vecinos', () => {
   })
 })
 
+describe('la caja interior del cajon', () => {
+  // Fernando arma la caja del cajon con cuatro placas de blanca de 18 mm y un
+  // fondo de 3 mm: dos laterales, un contrafrente, un contrafondo y un fondo.
+  // Antes el motor solo emitia el frente_cajon; ahora cada cajon sale con esas
+  // cinco piezas mas, ocultas, ademas del frente de siempre.
+  const conCajones = (cajones: number, extra: Partial<Mueble> = {}): Mueble => ({
+    nombre: 'Cajonera',
+    alto: 74,
+    profundidad: 56,
+    exteriorRevestido: true,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: false,
+    tramos: [
+      {
+        cuerpos: [{ ...cuerpoVacio('a', 'cajones', 60), cajones }],
+        uniones: [],
+        extremoIzq: 'visible',
+        extremoDer: 'visible',
+      },
+    ],
+    ...extra,
+  })
+
+  test('cada cajon genera 6 piezas: el frente y una caja de cinco', () => {
+    const tiposDeCajon = [
+      'frente_cajon',
+      'lateral_cajon',
+      'contrafrente_cajon',
+      'contrafondo_cajon',
+      'fondo_cajon',
+    ]
+    const deA = piezasDeMueble(conCajones(2)).filter((p) => p.cuerpoId === 'a')
+    const delCajon = deA.filter((p) => tiposDeCajon.includes(p.tipo))
+    // 2 cajones x 6 piezas cada uno.
+    expect(delCajon.length).toBe(12)
+    expect(delCajon.filter((p) => p.tipo === 'frente_cajon').length).toBe(2)
+    expect(delCajon.filter((p) => p.tipo === 'lateral_cajon').length).toBe(4)
+    expect(delCajon.filter((p) => p.tipo === 'contrafrente_cajon').length).toBe(2)
+    expect(delCajon.filter((p) => p.tipo === 'contrafondo_cajon').length).toBe(2)
+    expect(delCajon.filter((p) => p.tipo === 'fondo_cajon').length).toBe(2)
+  })
+
+  test('sin cajones, ninguna pieza de la caja', () => {
+    const tiposDeCaja = [
+      'frente_cajon',
+      'lateral_cajon',
+      'contrafrente_cajon',
+      'contrafondo_cajon',
+      'fondo_cajon',
+    ]
+    const piezas = piezasDeMueble(conCajones(0))
+    expect(piezas.filter((p) => tiposDeCaja.includes(p.tipo)).length).toBe(0)
+  })
+
+  test('la caja va oculta: se cobra como blanca, y el fondo como fondo', () => {
+    const piezas = piezasDeMueble(conCajones(1))
+    const caja = piezas.filter((p) =>
+      ['lateral_cajon', 'contrafrente_cajon', 'contrafondo_cajon', 'fondo_cajon'].includes(p.tipo),
+    )
+    expect(caja.length).toBe(5)
+    for (const p of caja) expect(p.visible).toBe(false)
+    for (const p of caja.filter((p) => p.tipo !== 'fondo_cajon')) expect(p.material).toBe('blanca')
+    for (const p of caja.filter((p) => p.tipo === 'fondo_cajon')) expect(p.material).toBe('fondo')
+
+    // El frente si sigue el acabado exterior: con exteriorRevestido, revestida.
+    const frente = piezas.find((p) => p.tipo === 'frente_cajon')
+    expect(frente?.material).toBe('revestida')
+  })
+
+  test('las medidas de la caja salen de las formulas del cuaderno', () => {
+    // ancho 60: anchoInterno = 60 - 3,6 = 56,4; anchoCaja = 56,4 - 2,6 = 53,8.
+    // profundidad 56: profundidadCaja = 56 - 5 = 51.
+    // dos cajones en 74 de alto: altoFrente = 37; altoCaja = 37 - 5 = 32.
+    const piezas = piezasDeMueble(conCajones(2))
+    const delPrimero = (tipo: string) => piezas.filter((p) => p.tipo === tipo && p.caja.y === 0)
+
+    const laterales = delPrimero('lateral_cajon')
+    expect(laterales.length).toBe(2)
+    for (const l of laterales) {
+      expect(l.caja.w).toBe(1.8)
+      expect(l.caja.h).toBe(32)
+      expect(l.caja.d).toBe(51)
+    }
+
+    const [contrafrente] = delPrimero('contrafrente_cajon')
+    const [contrafondo] = delPrimero('contrafondo_cajon')
+    expect(contrafrente.caja.w).toBeCloseTo(50.2, 10)
+    expect(contrafondo.caja.w).toBeCloseTo(50.2, 10)
+    expect(contrafrente.caja.h).toBe(32)
+    expect(contrafrente.caja.d).toBe(1.8)
+    expect(contrafondo.caja.d).toBe(1.8)
+
+    const [fondo] = delPrimero('fondo_cajon')
+    expect(fondo.caja.w).toBeCloseTo(53.8, 10)
+    expect(fondo.caja.h).toBe(0.4)
+    expect(fondo.caja.d).toBe(51)
+  })
+
+  test('el contrafrente va al frente de la caja y el contrafondo al fondo', () => {
+    const piezas = piezasDeMueble(conCajones(1))
+    const contrafrente = piezas.find((p) => p.tipo === 'contrafrente_cajon')!
+    const contrafondo = piezas.find((p) => p.tipo === 'contrafondo_cajon')!
+    expect(contrafondo.caja.z).toBe(0)
+    expect(contrafrente.caja.z).toBeCloseTo(51 - 1.8, 10)
+    expect(contrafrente.caja.z).toBeGreaterThan(contrafondo.caja.z)
+
+    const [izq, der] = piezas
+      .filter((p) => p.tipo === 'lateral_cajon')
+      .sort((a, b) => a.caja.x - b.caja.x)
+    expect(contrafrente.caja.x).toBeCloseTo(izq.caja.x + izq.caja.w, 10)
+    expect(contrafrente.caja.x + contrafrente.caja.w).toBeCloseTo(der.caja.x, 10)
+  })
+
+  test('con varios cajones, la caja de cada uno se apila segun su indice', () => {
+    const fondos = piezasDeMueble(conCajones(2))
+      .filter((p) => p.tipo === 'fondo_cajon')
+      .sort((a, b) => a.caja.y - b.caja.y)
+    // altoFrente = 74 / 2 = 37: el segundo cajon arranca donde termina el slot del primero.
+    expect(fondos.map((p) => p.caja.y)).toStrictEqual([0, 37])
+  })
+})
+
 describe('validarMueble', () => {
   const base = (tramos: Tramo[], extra: Partial<Mueble> = {}): Mueble => ({
     nombre: 'Prueba',

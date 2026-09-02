@@ -65,6 +65,10 @@ export type TipoPieza =
   | 'fondo'
   | 'zocalo'
   | 'faja_superior'
+  | 'lateral_cajon'
+  | 'contrafrente_cajon'
+  | 'contrafondo_cajon'
+  | 'fondo_cajon'
 
 export type Eje = 'x' | 'y' | 'z'
 

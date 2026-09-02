@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useLoaderData, useNavigate, useSearchParams } from 'react-router-dom'
+import { IconoOjo } from '../../componentes/IconoOjo.tsx'
 import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
@@ -9,14 +10,7 @@ import { aMuebleDelMotor, exteriorEsRevestido } from '../../datos/conversion.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { avisoDeFalla, formatearPesos } from '../../formato.ts'
-import {
-  PARAM_CUERPO,
-  PARAM_EXTREMO,
-  PARAM_UNION,
-  PARAM_VISTA,
-  rutas,
-  VISTA_3D,
-} from '../../rutas/rutas'
+import { PARAM_CUERPO, PARAM_EXTREMO, PARAM_UNION, rutas } from '../../rutas/rutas'
 import { Vista3D } from '../../superpuestas/Vista3D.tsx'
 import type { DatosDeCuerpos } from './cargador.ts'
 import { HojaDeCuerpo } from './HojaDeCuerpo.tsx'
@@ -60,15 +54,16 @@ import {
   etiquetaDeExtremo,
   ETIQUETA_TOTAL,
   IR_AL_RESUMEN,
+  MOSTRAR_EDICION,
   NOMBRE_DE_LADO,
   NOMBRE_DE_TIPO,
+  OCULTAR_EDICION,
   SEGUNDOS_DEL_MOVIMIENTO,
   TITULO,
   TITULO_DE_LA_LISTA,
   tituloDeUnion,
   tituloDeTramo,
   TOTAL_EN_CERO,
-  VER_EN_3D,
   VOLVER_AL_INICIO,
 } from './textos.ts'
 
@@ -104,6 +99,11 @@ export function Cuerpos() {
   const [parametros, ponerParametros] = useSearchParams()
   const navegar = useNavigate()
   const referenciaPresupuesto = useRef(presupuesto)
+
+  // Mision 2: el modo inspeccion. No va en la URL como las hojas de mas abajo
+  // -no hay nada que el gesto de volver de iOS tenga que deshacer, es solo un
+  // "ojo" sobre la misma pantalla- asi que alcanza con estado local.
+  const [controlesVisibles, ponerControlesVisibles] = useState(true)
 
   const { estado, store } = useAutoguardado<EstadoDeLaPantalla>({
     inicial: () => ({ mueble, medidaEscrita: null }),
@@ -183,10 +183,6 @@ export function Cuerpos() {
 
   function volverAlInicio() {
     void navegar(rutas.inicio())
-  }
-
-  function abrirVista3D() {
-    abrir(PARAM_VISTA, VISTA_3D)
   }
 
   /** Lo que capturó "Adjuntar al PDF" en la vista 3D. Mismo `store.setState`
@@ -274,86 +270,103 @@ export function Cuerpos() {
   const acabadoExteriorResuelto = acabados.find((a) => a.id === estado.mueble.acabadoExterior)
 
   return (
-    <Marco
-      titulo={TITULO}
-      barra={
-        <>
-          {/* La franja fija de informacion. El total NO es una accion y no se
-              puede ir nunca: es lo que convierte el presupuesto en una
-              negociacion asistida, y desaparecer justo cuando Fernando escribe
-              un ancho seria irse en el unico momento en que hace falta. */}
-          <TotalEnVivo intento={intento} />
+    <>
+      {/* Mision 2: el 3D es el fondo permanente de la pantalla, no una vista
+          aparte que se abre y se cierra (DECISIONES-TECNICAS §6, actualizado).
+          Va SIEMPRE montado y afuera del Marco: si estuviera adentro, ocultar
+          los controles lo desmontaria con ellos y reiniciaria la escena en
+          vez de dejarla de fondo. */}
+      <Vista3D
+        mueble={muebleDelMotor}
+        acabadoExterior={acabadoExteriorResuelto}
+        orientacionEsquina={estado.mueble.orientacionEsquina}
+        alAdjuntarCaptura={guardarCaptura3D}
+      />
 
-          {/* Un boton por pared: con la cocina en L hay dos barras y un solo
-              "agregar" no podria decir a cual de las dos va. */}
-          <div className="mt-2 flex gap-2">
-            {tramos.map((_, i) => (
-              <button
+      {/* El modo inspeccion. Es el unico boton que sigue vivo cuando el resto
+          de los paneles se esconde —sin el no habria vuelta— asi que vive
+          afuera del Marco y no adentro de su barra, que se desmonta entera. */}
+      <button
+        type="button"
+        onClick={() => ponerControlesVisibles((visible) => !visible)}
+        aria-pressed={controlesVisibles}
+        aria-label={controlesVisibles ? OCULTAR_EDICION : MOSTRAR_EDICION}
+        className="tocable fixed left-[calc(0.75rem+env(safe-area-inset-left))]
+                   top-[calc(0.75rem+env(safe-area-inset-top))] z-40 rounded-full border
+                   border-linea bg-papel/95 text-tinta-2 shadow-lg backdrop-blur"
+      >
+        <IconoOjo abierto={controlesVisibles} />
+      </button>
+
+      {controlesVisibles && (
+        <Marco
+          titulo={TITULO}
+          capaFlotante
+          barra={
+            <>
+              {/* La franja fija de informacion. El total NO es una accion y no se
+                  puede ir nunca: es lo que convierte el presupuesto en una
+                  negociacion asistida, y desaparecer justo cuando Fernando escribe
+                  un ancho seria irse en el unico momento en que hace falta. */}
+              <TotalEnVivo intento={intento} />
+
+              {/* Un boton por pared: con la cocina en L hay dos barras y un solo
+                  "agregar" no podria decir a cual de las dos va. */}
+              <div className="mt-2 flex gap-2">
+                {tramos.map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => agregarCuerpo(i)}
+                    className="tocable flex-1 rounded-xl border border-verde bg-white px-2 text-base
+                               font-medium text-verde"
+                  >
+                    {tramos.length === 1 ? AGREGAR : agregarEnLaPared(i)}
+                  </button>
+                ))}
+              </div>
+
+              {/* La salida de la pantalla, agregada en el hito 5 —
+                  DECISIONES-TECNICAS §7. "Volver al inicio" no arregla nada, asi
+                  que va con menos peso visual; "Ir al resumen" es la salida que
+                  cierra el presupuesto y lleva el verde lleno, igual que en
+                  Terminaciones.tsx. */}
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={volverAlInicio}
+                  className="tocable flex-1 rounded-xl border border-linea bg-white px-2 text-base
+                             font-medium text-tinta-2"
+                >
+                  {VOLVER_AL_INICIO}
+                </button>
+                <button
+                  type="button"
+                  onClick={irAlResumen}
+                  className="tocable flex-1 rounded-xl bg-verde px-2 text-base font-semibold text-white"
+                >
+                  {IR_AL_RESUMEN}
+                </button>
+              </div>
+            </>
+          }
+        >
+          <div className="mt-4 flex flex-col gap-6">
+            {tramos.map((tramo, i) => (
+              <Tramo
                 key={i}
-                type="button"
-                onClick={() => agregarCuerpo(i)}
-                className="tocable flex-1 rounded-xl border border-verde bg-white px-2 text-base
-                           font-medium text-verde"
-              >
-                {tramos.length === 1 ? AGREGAR : agregarEnLaPared(i)}
-              </button>
+                tramo={tramo}
+                indice={i}
+                cantidad={tramos.length}
+                profundidad={estado.mueble.profundidad}
+                alTocar={abrirCuerpo}
+                alTocarUnion={(indiceUnion) => abrir(PARAM_UNION, claveDeUnion(i, indiceUnion))}
+                alTocarExtremo={(lado) => abrir(PARAM_EXTREMO, claveDeExtremo(i, lado))}
+              />
             ))}
           </div>
-
-          {/* La salida de la pantalla, agregada en el hito 5 —
-              DECISIONES-TECNICAS §7. "Volver al inicio" no arregla nada, asi
-              que va con menos peso visual; "Ir al resumen" es la salida que
-              cierra el presupuesto y lleva el verde lleno, igual que en
-              Terminaciones.tsx. */}
-          <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              onClick={volverAlInicio}
-              className="tocable flex-1 rounded-xl border border-linea bg-white px-2 text-base
-                         font-medium text-tinta-2"
-            >
-              {VOLVER_AL_INICIO}
-            </button>
-            <button
-              type="button"
-              onClick={irAlResumen}
-              className="tocable flex-1 rounded-xl bg-verde px-2 text-base font-semibold text-white"
-            >
-              {IR_AL_RESUMEN}
-            </button>
-          </div>
-        </>
-      }
-    >
-      <div className="mt-4 flex flex-col gap-6">
-        {/* ESPECIFICACION 6.7: no es un paso del flujo, es un boton disponible
-            desde esta pantalla en adelante. Por eso va suelto arriba de las
-            paredes y no adentro de la fila de acciones, que es la que lleva a
-            Fernando hacia adelante o afuera del presupuesto. */}
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={abrirVista3D}
-            className="tocable rounded-full border border-linea bg-white px-4 text-sm
-                       font-medium text-tinta-2"
-          >
-            {VER_EN_3D}
-          </button>
-        </div>
-
-        {tramos.map((tramo, i) => (
-          <Tramo
-            key={i}
-            tramo={tramo}
-            indice={i}
-            cantidad={tramos.length}
-            profundidad={estado.mueble.profundidad}
-            alTocar={abrirCuerpo}
-            alTocarUnion={(indiceUnion) => abrir(PARAM_UNION, claveDeUnion(i, indiceUnion))}
-            alTocarExtremo={(lado) => abrir(PARAM_EXTREMO, claveDeExtremo(i, lado))}
-          />
-        ))}
-      </div>
+        </Marco>
+      )}
 
       <HojaDeCuerpo
         mueble={estado.mueble}
@@ -374,14 +387,7 @@ export function Cuerpos() {
         cotizar={cotizar}
         alElegir={elegirExtremo}
       />
-
-      <Vista3D
-        mueble={muebleDelMotor}
-        acabadoExterior={acabadoExteriorResuelto}
-        orientacionEsquina={estado.mueble.orientacionEsquina}
-        alAdjuntarCaptura={guardarCaptura3D}
-      />
-    </Marco>
+    </>
   )
 }
 
@@ -417,7 +423,11 @@ function Tramo({
   const contador = contadorDeTramo(estadoDelTramo(tramo, profundidad))
 
   return (
-    <section>
+    // Mision 2: fondo traslucido para que el mueble 3D se perciba detras del
+    // titulo y el contador —el unico texto de este bloque que no tenia ya su
+    // propio fondo opaco (la barra proporcional y la lista de abajo si lo
+    // tienen, y siguen igual).
+    <section className="rounded-xl bg-papel/90 p-3 shadow-sm backdrop-blur-sm">
       <h2 className="text-sm font-medium text-tinta">{titulo}</h2>
       {aclaracion && <p className="text-xs text-tinta-3">{aclaracion}</p>}
       <BarraProporcional

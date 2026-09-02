@@ -95,6 +95,7 @@ export function aMuebleDelMotor(guardado: MuebleGuardado, acabados: Acabado[]): 
 
   const mueble: Mueble = {
     nombre: guardado.nombre,
+    arquetipo: guardado.arquetipo,
     alto: guardado.alto,
     profundidad: guardado.profundidad,
     tramos: guardado.tramos,

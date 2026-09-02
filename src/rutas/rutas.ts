@@ -100,8 +100,6 @@ export const PARAM_CUERPO = 'cuerpo'
  */
 export const PARAM_UNION = 'union'
 export const PARAM_EXTREMO = 'extremo'
-export const PARAM_VISTA = 'vista'
-export const VISTA_3D = '3d'
 
 /**
  * Historial de la lista de precios, sobre la pantalla 9.

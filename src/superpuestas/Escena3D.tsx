@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { IconoOjo } from '../componentes/IconoOjo.tsx'
 import {
   piezasDeMueble,
   type Cuerpo,
@@ -685,15 +686,19 @@ export default function Escena3D({
 
       {/* Fijo arriba a la derecha y no adentro de la tarjeta: tiene que
           seguir visible aunque el panel este colapsado, porque es el unico
-          camino de vuelta. */}
+          camino de vuelta. Descuenta el area seguro de arriba a mano: desde
+          la Mision 2 esta escena vive de fondo permanente en Cuerpos.tsx, sin
+          ningun encabezado por encima que ya lo haga (DECISIONES-TECNICAS
+          §6, actualizado). */}
       {hayControles && (
         <button
           type="button"
           onClick={() => setPanelVisible((visible) => !visible)}
           aria-pressed={panelVisible}
           aria-label={panelVisible ? OCULTAR_CONTROLES : MOSTRAR_CONTROLES}
-          className="tocable absolute right-3 top-3 rounded-full border border-linea
-                     bg-white/95 text-tinta-2 shadow-lg backdrop-blur"
+          className="tocable absolute right-[calc(0.75rem+env(safe-area-inset-right))]
+                     top-[calc(0.75rem+env(safe-area-inset-top))] rounded-full border
+                     border-linea bg-white/95 text-tinta-2 shadow-lg backdrop-blur"
         >
           <IconoOjo abierto={panelVisible} />
         </button>
@@ -844,31 +849,5 @@ function Chip({
     >
       {children}
     </button>
-  )
-}
-
-/**
- * Ojo abierto o tachado, para el botón que colapsa el panel. Un SVG en línea
- * y no una librería de íconos: es uno solo, y no vale la pena una dependencia
- * nueva —ni siquiera diferida, esto ya vive en el chunk de Three.js— por un
- * dibujo de diez líneas.
- */
-function IconoOjo({ abierto }: { abierto: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="20"
-      height="20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M2 12c2.4-4.4 6-6.6 10-6.6s7.6 2.2 10 6.6c-2.4 4.4-6 6.6-10 6.6S4.4 16.4 2 12Z" />
-      <circle cx="12" cy="12" r="2.6" />
-      {!abierto && <path d="M3 3l18 18" />}
-    </svg>
   )
 }
