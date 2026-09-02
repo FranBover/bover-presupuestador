@@ -65,9 +65,13 @@ export function DocumentoEmpresa({ datos }: { datos: DatosPdfEmpresa }) {
         </View>
 
         <View style={estilosComunes.bloqueCliente}>
-          <Text style={estilosComunes.nombreCliente}>{datos.cliente.razonSocial || datos.cliente.nombre}</Text>
+          <Text style={estilosComunes.nombreCliente}>
+            {datos.cliente.razonSocial || datos.cliente.nombre}
+          </Text>
           {datos.cliente.cuit && (
-            <Text style={estilosComunes.lineaCliente}>CUIT {formatearCuit(datos.cliente.cuit)}</Text>
+            <Text style={estilosComunes.lineaCliente}>
+              CUIT {formatearCuit(datos.cliente.cuit)}
+            </Text>
           )}
           {datos.cliente.direccion && (
             <Text style={estilosComunes.lineaCliente}>{datos.cliente.direccion}</Text>
@@ -97,6 +101,9 @@ export function DocumentoEmpresa({ datos }: { datos: DatosPdfEmpresa }) {
             <Text style={estilosComunes.acabados}>
               Interior: {mueble.acabadoInterior} · Exterior: {mueble.acabadoExterior}
             </Text>
+            {mueble.capturaVista3D && (
+              <Image src={mueble.capturaVista3D} style={estilosComunes.imagenMueble} />
+            )}
           </View>
         ))}
 

@@ -13,6 +13,9 @@ export interface MueblePdf {
   descripcion: string
   acabadoInterior: string
   acabadoExterior: string
+  /** El PNG de la vista 3D, en base64. Ausente si Fernando nunca tocó
+   *  "Adjuntar al PDF" en ese mueble. */
+  capturaVista3D?: string
 }
 
 /** Los datos que necesita la variacion Particular: sin discriminar el IVA,

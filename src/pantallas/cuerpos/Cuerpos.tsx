@@ -29,6 +29,7 @@ import {
   claveDeUnion,
   conBisagras,
   conCantidad,
+  conCapturaVista3D,
   conContenidoElegido,
   conCuerpoAgregado,
   conCuerpoBorrado,
@@ -188,6 +189,13 @@ export function Cuerpos() {
     abrir(PARAM_VISTA, VISTA_3D)
   }
 
+  /** Lo que capturó "Adjuntar al PDF" en la vista 3D. Mismo `store.setState`
+   *  que cualquier otro cambio del mueble: el autoguardado de más arriba lo
+   *  persiste solo, sin código nuevo para esto. */
+  function guardarCaptura3D(dataUrlPng: string) {
+    store.setState({ mueble: conCapturaVista3D(store.getState().mueble, dataUrlPng) })
+  }
+
   function elegirUnion(indiceTramo: number, indiceUnion: number, union: Union) {
     store.setState({ mueble: conUnion(store.getState().mueble, indiceTramo, indiceUnion, union) })
   }
@@ -257,6 +265,13 @@ export function Cuerpos() {
     () => aMuebleDelMotor(estado.mueble, acabados).mueble,
     [estado.mueble, acabados],
   )
+
+  // El acabado real del exterior, para pintar las piezas revestidas de la
+  // vista 3D con su color de verdad y no con un tono generico. `.find` sobre
+  // un array estable devuelve la misma referencia mientras el id no cambie,
+  // asi que no hace falta memoizarlo aparte (mismo patron que
+  // `exteriorEsRevestido(estado.mueble, acabados)`, mas abajo).
+  const acabadoExteriorResuelto = acabados.find((a) => a.id === estado.mueble.acabadoExterior)
 
   return (
     <Marco
@@ -360,7 +375,11 @@ export function Cuerpos() {
         alElegir={elegirExtremo}
       />
 
-      <Vista3D mueble={muebleDelMotor} />
+      <Vista3D
+        mueble={muebleDelMotor}
+        acabadoExterior={acabadoExteriorResuelto}
+        alAdjuntarCaptura={guardarCaptura3D}
+      />
     </Marco>
   )
 }

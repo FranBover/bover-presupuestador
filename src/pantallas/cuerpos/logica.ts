@@ -983,3 +983,14 @@ export function leerExtremo(clave: string | null, mueble: MuebleGuardado): Extre
 
   return { indiceTramo, lado }
 }
+
+/**
+ * El mueble con la vista 3D recién capturada.
+ *
+ * A diferencia del resto de este archivo, no toca un cuerpo: es el único
+ * campo del mueble que esta pantalla edita directo, así que no pasa por
+ * `conCuerpo`. Pisa lo que hubiera antes — solo queda la última captura.
+ */
+export function conCapturaVista3D(mueble: MuebleGuardado, dataUrlPng: string): MuebleGuardado {
+  return { ...mueble, capturaVista3D: dataUrlPng }
+}

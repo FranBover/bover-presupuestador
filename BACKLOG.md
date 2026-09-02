@@ -82,8 +82,8 @@ Existe un prototipo funcionando en `vista-previa-3d.html`. Portarlo a componente
 - [x] Slider de despiece
 - [x] Selector de cuerpo para aislar
 - [x] Abrir y cerrar puertas
-- [ ] Texturas reales de los acabados
-- [ ] Captura del canvas a PNG para meter en el PDF
+- [x] Texturas reales de los acabados
+- [x] Captura del canvas a PNG para meter en el PDF
 - [ ] Verificar consumo de batería en el iPhone
 
 ## Hito 6 · Calibración

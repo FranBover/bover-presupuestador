@@ -883,6 +883,83 @@ disparado también el raycast. `click` sólo llega cuando el gesto no se movió
 lo bastante como para contar como arrastre, así que las dos interacciones
 conviven sin pisarse.
 
+### Al cerrar el hito 5: acabado real y captura al PDF
+
+```
+dist/assets/index-*.js                507,50 KB   (gzip 158,15 KB)
+dist/assets/Escena3D-*.js              564,47 KB   (gzip 142,02 KB)
+dist/assets/DocumentoPresupuesto-*.js 1.213,29 KB   (gzip 447,98 KB)
+precache                               18 entradas, 2.566,43 KiB
+```
+
+**`index.js` sube 0,31 KB, ruido.** Es el handler nuevo de Cuerpos.tsx
+(`guardarCaptura3D`) y `conCapturaVista3D` en cuerpos/logica.ts —dos líneas
+reales—, no una librería. El resto —el `TextureLoader`, la caché de
+materiales, `capturarPNG`— cae entero en `Escena3D-*.js`, que ya estaba
+diferido: +4,25 KB ahí, cero acá. El chunk del PDF también subió un poco
+(+0,23 KB): son los dos `<Image>` condicionales de las plantillas, no
+`@react-pdf/renderer` de nuevo.
+
+**El color de la placa revestida ya no es un tono fijo: es el `colorHex` del
+acabado exterior de verdad.** Antes `COLOR_POR_MATERIAL` pintaba las tres
+placas —blanca, revestida, fondo— con tres números fijos, sacados del
+prototipo. Ahora solo la blanca y la de fondo siguen fijas —CLAUDE.md y §5 de
+este documento: el interior se cobra blanco siempre, así que pintarlo con el
+acabado interior real mostraría un color que no es el que se está
+cobrando—. La revestida sale de `acabadoExterior.colorHex`, que
+`Cuerpos.tsx` resuelve con el mismo `.find` que ya usaba
+`exteriorEsRevestido`. Probado con Grafito (`#3C3C3E`) en vez del tono de
+respaldo (`#A87F4E`, que seguía viéndose si el id no se encontraba): el
+mueble salió gris oscuro de verdad, no marrón.
+
+**La textura no tiene ningún dato real todavía para ejercitarse.** Los
+cuatro acabados de la semilla no traen `texturaUrl` —está anotado en §1—, así
+que hoy siempre se toma el camino del color plano. El código igual carga el
+`TextureLoader` de forma diferida y asíncrona, con `pedirRender()` en el
+callback, para que el día que un acabado traiga una imagen no haga falta
+tocar `Escena3D.tsx` de nuevo. Con `crossOrigin: 'anonymous'` puesto de
+antemano: sin eso, una textura servida desde otro origen deja el canvas
+"tainted" y el punto siguiente —`capturarPNG`— tira `SecurityError` al leer
+el buffer.
+
+**Un material por tipo de placa, no uno por pieza.** Con la caché de acabados
+entrando, era el momento de sacar la duplicación que ya tenía el puerto: cada
+pieza armaba su propio `MeshStandardMaterial` con los mismos tres juegos de
+parámetros. Ahora hay a lo sumo tres —blanca, revestida, fondo— y se
+comparten. Efecto colateral bueno: la textura, cuando exista, entra una sola
+vez en vez de N.
+
+**Captura del canvas: renderizar de nuevo, sincrónico, justo antes de leer
+—nunca `preserveDrawingBuffer: true`.** Es la nota técnica que pidió la
+tarea. El renderer no lo activa porque duplica memoria de video en cada
+cuadro de toda la sesión, no solo cuando hace falta capturar. La alternativa
+—forzar `renderer.render(scene, camera)` inmediatamente antes de
+`canvas.toDataURL('image/png')`, dentro del mismo handler sincrónico— deja el
+buffer con contenido fresco en el mismo tick en el que se lee, así que nunca
+se ve negro. Probado en el navegador: el PNG capturado con Grafito puesto
+pesa ~104 KB en base64 y arranca con la firma real de PNG
+(`data:image/png;base64,iVBORw0K...`), no con un cuadro vacío.
+
+**La captura se guarda en `MuebleGuardado`, no en el store de Zustand.** El
+pedido original decía "estado global (Zustand)", pero el único store de la
+aplicación —`usePresupuestoEnCurso`— documenta desde el hito 0 que guarda
+qué está abierto, no el contenido: `abrirPresupuesto`/`cerrarPresupuesto` lo
+reinician entero, así que una imagen guardada ahí no sobrevive a salir de la
+pantalla, y el Resumen —que arma el PDF— ni siquiera lee ese store, lee el
+`Presupuesto` del loader. Guardarla en el store hubiera parecido andar en la
+pantalla y perderse en cuanto Fernando tocara "Ir al resumen".
+
+En cambio `capturaVista3D` entró como campo opcional de `MuebleGuardado`
+—mismo lugar que `descripcion`—, así que se persiste con el autoguardado que
+ya existe: `guardarCaptura3D` en Cuerpos.tsx llama al mismo
+`store.setState({ mueble: ... })` que cualquier otro cambio del mueble, cero
+código nuevo de guardado. Y **no pasa por el `SnapshotCalculo` congelado**:
+va al PDF en vivo, emparejada por `muebleId` en `mueblesParaPdf`
+(resumen/logica.ts), exactamente como ya viajaban la descripción y los
+nombres de acabado —§6, tarea 4.3—. La razón es la misma: no es un número que
+el motor pueda mover, así que freezarla no suma nada, y este campo en
+particular ni siquiera es algo que el motor conozca.
+
 ---
 
 ## 7. Decisiones menores que ya se tomaron

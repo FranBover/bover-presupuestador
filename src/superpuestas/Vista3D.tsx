@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Mueble } from '../motor/motor.ts'
+import type { Acabado } from '../datos/tipos.ts'
 import { PARAM_VISTA, VISTA_3D } from '../rutas/rutas'
 
 // Three.js —y sus addons, OrbitControls y RoomEnvironment incluidos— solo se
@@ -19,7 +20,15 @@ const Escena3D = lazy(() => import('./Escena3D.tsx'))
  * que edita o dibuja el mueble no lo puede alcanzar desde mas arriba en el
  * arbol de rutas.
  */
-export function Vista3D({ mueble }: { mueble: Mueble }) {
+export function Vista3D({
+  mueble,
+  acabadoExterior,
+  alAdjuntarCaptura,
+}: {
+  mueble: Mueble
+  acabadoExterior: Acabado | undefined
+  alAdjuntarCaptura: (dataUrlPng: string) => void
+}) {
   const [parametros, ponerParametros] = useSearchParams()
   if (parametros.get(PARAM_VISTA) !== VISTA_3D) return null
 
@@ -47,7 +56,11 @@ export function Vista3D({ mueble }: { mueble: Mueble }) {
 
       <div className="min-h-0 flex-1">
         <Suspense fallback={<Cargando />}>
-          <Escena3D mueble={mueble} />
+          <Escena3D
+            mueble={mueble}
+            acabadoExterior={acabadoExterior}
+            alAdjuntarCaptura={alAdjuntarCaptura}
+          />
         </Suspense>
       </div>
     </div>

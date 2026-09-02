@@ -10,6 +10,7 @@ import {
   type Pieza,
   type TipoCuerpo,
 } from '../motor/motor.ts'
+import type { Acabado } from '../datos/tipos.ts'
 
 /**
  * Componente por defecto: es el que llega con `lazy()` desde Vista3D.tsx, así
@@ -19,14 +20,21 @@ import {
  * Es el puerto de `vista-previa-3d.html`: misma cámara, mismas luces, mismos
  * controles, mismo render bajo demanda. Lo que cambia es de dónde salen las
  * piezas —acá de `piezasDeMueble(mueble)`, con el mueble de verdad, no de un
- * mueble de prueba fijo— y que ahora suma las tres interacciones del hito 5:
- * despiece, aislar y abrir puertas.
+ * mueble de prueba fijo— y que ahora suma las cinco interacciones del hito 5:
+ * despiece, aislar, abrir puertas, el acabado real y la captura para el PDF.
  */
-const COLOR_POR_MATERIAL: Record<Material, number> = {
-  blanca: 0xf2f1ed,
-  revestida: 0xa87f4e,
-  fondo: 0xd8d3c8,
-}
+
+/** Las piezas blancas y de fondo no corresponden a ningún acabado elegible:
+ *  CLAUDE.md y DECISIONES-TECNICAS §5 son explícitos en que el interior se
+ *  cobra siempre como placa blanca, sea cual sea el acabado interior que
+ *  Fernando haya puesto. Pintar esas piezas con el acabado interior real
+ *  mostraría un color que no es el que se está cobrando. */
+const COLOR_BLANCA = 0xf2f1ed
+const COLOR_FONDO = 0xd8d3c8
+/** Si el acabado exterior no se pudo resolver —mismo caso que
+ *  `acabado_exterior_desconocido` en conversion.ts—, la escena no se queda
+ *  sin color: usa este tono neutro en vez de romperse. */
+const COLOR_REVESTIDA_POR_DEFECTO = 0xa87f4e
 
 const NOMBRE_DE_TIPO: Record<TipoCuerpo, string> = {
   puertas: 'Puertas',
@@ -43,6 +51,9 @@ const VER_TODO = 'Ver todo'
 const PISTA_PUERTAS = 'Tocá una puerta para abrirla'
 const ABRIR_PUERTAS = 'Abrir puertas'
 const CERRAR_PUERTAS = 'Cerrar puertas'
+const ADJUNTAR_AL_PDF = 'Adjuntar al PDF'
+const ADJUNTADA_AL_PDF = 'Adjuntada al PDF'
+const SEGUNDOS_DE_LA_CONFIRMACION = 2000
 
 /** Cuánto se abre una puerta, sugerido: una bisagra de mueble no pasa de acá. */
 const ANGULO_PUERTA_ABIERTA = THREE.MathUtils.degToRad(100)
@@ -127,15 +138,39 @@ interface ApiEscena {
   aplicarDespiece: (k: number) => void
   aplicarAislado: (cuerpoId: string | null) => void
   aplicarPuertas: (abrir: boolean) => void
+  /** El PNG del cuadro actual, con el ángulo y el despiece que haya puesto
+   *  Fernando. Ver la nota técnica sobre `preserveDrawingBuffer` más abajo. */
+  capturarPNG: () => string
 }
 
-export default function Escena3D({ mueble }: { mueble: Mueble }) {
+export default function Escena3D({
+  mueble,
+  acabadoExterior,
+  alAdjuntarCaptura,
+}: {
+  mueble: Mueble
+  /** El acabado real del exterior, para pintar las piezas revestidas. Puede
+   *  faltar si el id guardado ya no está en el catálogo — mismo caso límite
+   *  que ya contempla `aMuebleDelMotor`. */
+  acabadoExterior: Acabado | undefined
+  alAdjuntarCaptura: (dataUrlPng: string) => void
+}) {
   const referenciaCanvas = useRef<HTMLCanvasElement>(null)
   const apiRef = useRef<ApiEscena | null>(null)
+  const cronometroCapturaRef = useRef<number | null>(null)
 
   const [despiece, setDespiece] = useState(0)
   const [aislado, setAislado] = useState<string | null>(null)
   const [puertasAbiertas, setPuertasAbiertas] = useState(false)
+  const [capturaConfirmada, setCapturaConfirmada] = useState(false)
+
+  // El aviso de "Adjuntada al PDF" se apaga solo. Mismo patron que el
+  // "cuanto se movio" de TotalEnVivo en cuerpos/Cuerpos.tsx.
+  useEffect(() => {
+    return () => {
+      if (cronometroCapturaRef.current !== null) window.clearTimeout(cronometroCapturaRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     const canvas = referenciaCanvas.current
@@ -244,17 +279,64 @@ export default function Escena3D({ mueble }: { mueble: Mueble }) {
       return grupo.indexOf(pieza) < grupo.length / 2
     }
 
-    for (const pieza of piezas) {
-      const c = pieza.caja
-      const geometria = new THREE.BoxGeometry(c.w, c.h, c.d)
-      const material = new THREE.MeshStandardMaterial({
-        color: COLOR_POR_MATERIAL[pieza.material],
+    // La textura del acabado exterior, si tiene una: carga diferida y
+    // asincronica, como toda imagen — el `TextureLoader` no bloquea la
+    // escena, y cuando termina de bajar solo pide un cuadro mas para
+    // mostrarla. Ningun acabado de la semilla trae `texturaUrl` todavia
+    // (DECISIONES-TECNICAS), asi que este camino no se ejercita con datos
+    // reales aun, pero el tipo ya lo declara y el catalogo de precios ya
+    // deja cargarlo (pantalla 9).
+    let texturaRevestida: THREE.Texture | null = null
+    let sigueMontado = true
+    if (acabadoExterior?.texturaUrl) {
+      const cargador = new THREE.TextureLoader()
+      // Sin esto, una textura servida desde otro origen deja el canvas
+      // "tainted" y `capturarPNG` tira SecurityError al leerlo.
+      cargador.setCrossOrigin('anonymous')
+      texturaRevestida = cargador.load(acabadoExterior.texturaUrl, () => {
+        if (sigueMontado) pedirRender()
+      })
+      texturaRevestida.colorSpace = THREE.SRGBColorSpace
+    }
+
+    // Un material por tipo y no uno por pieza: los tres tipos de placa
+    // agotan las combinaciones visuales que hay, asi que compartirlo ademas
+    // de ahorrar memoria es lo que hace que la textura entre una sola vez.
+    const materialesPorTipo = new Map<Material, THREE.MeshStandardMaterial>()
+    function materialParaTipo(tipo: Material): THREE.MeshStandardMaterial {
+      const existente = materialesPorTipo.get(tipo)
+      if (existente) return existente
+
+      const opciones: THREE.MeshStandardMaterialParameters = {
         roughness: 0.6,
         metalness: 0.02,
         envMapIntensity: 0.55,
-      })
+      }
+      if (tipo === 'blanca') {
+        opciones.color = COLOR_BLANCA
+      } else if (tipo === 'fondo') {
+        opciones.color = COLOR_FONDO
+      } else if (texturaRevestida) {
+        // Blanco de base para que el mapa se vea con sus colores propios: si
+        // ademas se tiñera con `colorHex` el resultado saldria mas oscuro de
+        // lo que es la textura real.
+        opciones.color = 0xffffff
+        opciones.map = texturaRevestida
+      } else {
+        opciones.color = acabadoExterior?.colorHex ?? COLOR_REVESTIDA_POR_DEFECTO
+      }
+
+      const nuevo = new THREE.MeshStandardMaterial(opciones)
+      materialesPorTipo.set(tipo, nuevo)
+      materiales.push(nuevo)
+      return nuevo
+    }
+
+    for (const pieza of piezas) {
+      const c = pieza.caja
+      const geometria = new THREE.BoxGeometry(c.w, c.h, c.d)
+      const material = materialParaTipo(pieza.material)
       geometrias.push(geometria)
-      materiales.push(material)
 
       const mesh = new THREE.Mesh(geometria, material)
       mesh.castShadow = true
@@ -433,10 +515,22 @@ export default function Escena3D({ mueble }: { mueble: Mueble }) {
           if (info.abierta !== abrir) animarPuerta(info)
         })
       },
+      capturarPNG() {
+        // Nota tecnica: sin `preserveDrawingBuffer: true` -que el renderer no
+        // pide, a proposito, porque duplica memoria de video en cada
+        // cuadro- el buffer se puede llegar a limpiar apenas se compone la
+        // pantalla. Forzar un render ACA, sincronico y justo antes de leerlo,
+        // deja el buffer con contenido fresco en el mismo tick en el que se
+        // lee: es la forma de evitar el canvas negro sin pagar esa memoria en
+        // cada cuadro de toda la sesion.
+        renderer.render(scene, camera)
+        return canvas.toDataURL('image/png')
+      },
     }
 
     return () => {
       apiRef.current = null
+      sigueMontado = false
       animacionesActivas.forEach((cancelar) => cancelar())
       canvas.removeEventListener('click', alTocarCanvas)
       observador.disconnect()
@@ -445,11 +539,12 @@ export default function Escena3D({ mueble }: { mueble: Mueble }) {
       controls.dispose()
       renderer.dispose()
       pmrem.dispose()
+      texturaRevestida?.dispose()
       geometrias.forEach((g) => g.dispose())
       materiales.forEach((m) => m.dispose())
       matBorde.dispose()
     }
-  }, [mueble])
+  }, [mueble, acabadoExterior])
 
   const secciones = useMemo(
     () => etiquetasDeSecciones(mueble.tramos.flatMap((t) => t.cuerpos)),
@@ -476,6 +571,25 @@ export default function Escena3D({ mueble }: { mueble: Mueble }) {
     apiRef.current?.aplicarPuertas(nuevoValor)
   }
 
+  /**
+   * Adjunta el cuadro actual al presupuesto. `apiRef.current` guarda el PNG
+   * en `MuebleGuardado.capturaVista3D`, en el mismo lugar y con el mismo
+   * guardado automático que cualquier otro cambio del mueble —Cuerpos.tsx es
+   * quien de verdad persiste, acá solo se pide la captura y se avisa.
+   */
+  function alTocarAdjuntar() {
+    const dataUrlPng = apiRef.current?.capturarPNG()
+    if (!dataUrlPng) return
+    alAdjuntarCaptura(dataUrlPng)
+
+    setCapturaConfirmada(true)
+    if (cronometroCapturaRef.current !== null) window.clearTimeout(cronometroCapturaRef.current)
+    cronometroCapturaRef.current = window.setTimeout(() => {
+      setCapturaConfirmada(false)
+      cronometroCapturaRef.current = null
+    }, SEGUNDOS_DE_LA_CONFIRMACION)
+  }
+
   return (
     <div className="relative h-full w-full touch-none">
       <canvas ref={referenciaCanvas} className="block h-full w-full" />
@@ -489,6 +603,8 @@ export default function Escena3D({ mueble }: { mueble: Mueble }) {
           hayPuertas={hayPuertas}
           puertasAbiertas={puertasAbiertas}
           alAlternarPuertas={alAlternarPuertas}
+          capturaConfirmada={capturaConfirmada}
+          alTocarAdjuntar={alTocarAdjuntar}
         />
       )}
     </div>
@@ -511,6 +627,8 @@ function PanelDeControles({
   hayPuertas,
   puertasAbiertas,
   alAlternarPuertas,
+  capturaConfirmada,
+  alTocarAdjuntar,
 }: {
   secciones: { id: string; etiqueta: string }[]
   aislado: string | null
@@ -520,6 +638,8 @@ function PanelDeControles({
   hayPuertas: boolean
   puertasAbiertas: boolean
   alAlternarPuertas: () => void
+  capturaConfirmada: boolean
+  alTocarAdjuntar: () => void
 }) {
   return (
     <div
@@ -582,6 +702,14 @@ function PanelDeControles({
             </button>
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={alTocarAdjuntar}
+          className="tocable rounded-xl bg-verde text-sm font-semibold text-white"
+        >
+          {capturaConfirmada ? ADJUNTADA_AL_PDF : ADJUNTAR_AL_PDF}
+        </button>
       </div>
     </div>
   )

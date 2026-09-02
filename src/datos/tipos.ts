@@ -76,6 +76,17 @@ export interface MuebleGuardado {
    * que él escribió, no lo que el motor volvería a armar.
    */
   descripcion?: string
+  /**
+   * La vista 3D capturada, como PNG en base64 (`data:image/png;base64,...`).
+   * ESPECIFICACION del hito 5: "Captura del canvas a PNG para meter en el
+   * PDF". Vive acá y no en el `SnapshotCalculo` congelado —a diferencia de
+   * `descripcion`, esta va al PDF sin pasar por el snapshot— por el mismo
+   * motivo que las medidas y los nombres de acabado (DECISIONES-TECNICAS
+   * §6, "Al cerrar la tarea 4.3"): no es un número que el motor pueda
+   * mover, así que congelarlo no suma nada. Se pisa cada vez que Fernando
+   * toca "Adjuntar al PDF" en la vista 3D.
+   */
+  capturaVista3D?: string
 }
 
 /**

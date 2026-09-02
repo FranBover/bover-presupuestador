@@ -66,6 +66,9 @@ export function DocumentoParticular({ datos }: { datos: DatosPdfParticular }) {
             <Text style={estilosComunes.acabados}>
               Interior: {mueble.acabadoInterior} · Exterior: {mueble.acabadoExterior}
             </Text>
+            {mueble.capturaVista3D && (
+              <Image src={mueble.capturaVista3D} style={estilosComunes.imagenMueble} />
+            )}
           </View>
         ))}
 

@@ -14,7 +14,12 @@ import type {
   Presupuesto,
   SnapshotCalculo,
 } from '../../datos/tipos.ts'
-import type { DatosPdfEmpresa, DatosPdfParticular, LineaPdfEmpresa, MueblePdf } from '../../pdf/datos.ts'
+import type {
+  DatosPdfEmpresa,
+  DatosPdfParticular,
+  LineaPdfEmpresa,
+  MueblePdf,
+} from '../../pdf/datos.ts'
 import { identificadorDeMueble } from './textos.ts'
 
 // La logica pura de la pantalla 8. Nada de React y nada de base: recibe datos
@@ -226,10 +231,18 @@ function mueblesParaPdf(
     descripcion: porId.get(guardado.id)?.descripcion ?? guardado.descripcion ?? '',
     acabadoInterior: nombreDeAcabado(acabados, guardado.acabadoInterior),
     acabadoExterior: nombreDeAcabado(acabados, guardado.acabadoExterior),
+    // Misma razón que la descripción y los acabados, un par de líneas arriba:
+    // no es un número que el motor pueda mover, así que no hacía falta
+    // sumarlo al snapshot. Sale del `MuebleGuardado` en vivo, emparejado por
+    // `muebleId` con el guardado — no con el congelado, que no lo tiene.
+    capturaVista3D: guardado.capturaVista3D,
   }))
 }
 
-type PresupuestoParaPdf = Pick<Presupuesto, 'muebles' | 'fecha' | 'diasEntrega' | 'diasValidez' | 'snapshot'>
+type PresupuestoParaPdf = Pick<
+  Presupuesto,
+  'muebles' | 'fecha' | 'diasEntrega' | 'diasValidez' | 'snapshot'
+>
 
 /**
  * Los datos del PDF de cliente Particular (ESPECIFICACION 8): sin discriminar

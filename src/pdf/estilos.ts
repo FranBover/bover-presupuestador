@@ -35,5 +35,9 @@ export const estilosComunes = StyleSheet.create({
   nombreMueble: { fontSize: 12, fontFamily: 'Helvetica-Bold', marginBottom: 4 },
   parrafo: { lineHeight: 1.5, marginBottom: 4 },
   acabados: { fontSize: 10, color: TINTA_2 },
+  // La vista 3D capturada (hito 5). `objectFit: 'contain'` no recorta ni
+  // deforma: si la ventana del visor no era 4:3 exacto, mejor un margen
+  // parejo alrededor que una imagen estirada.
+  imagenMueble: { marginTop: 8, width: '100%', height: 160, objectFit: 'contain' },
   pie: { marginTop: 24, fontSize: 8, color: TINTA_2 },
 })
