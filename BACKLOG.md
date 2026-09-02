@@ -79,9 +79,9 @@ Existe un prototipo funcionando en `vista-previa-3d.html`. Portarlo a componente
 - [x] Componente que reciba un mueble y arme la escena desde `piezasDeMueble()`
 - [x] Carga diferida: que Three.js no entre en el bundle inicial
 - [x] Render bajo demanda, sin loop permanente
-- [ ] Slider de despiece
-- [ ] Selector de cuerpo para aislar
-- [ ] Abrir y cerrar puertas
+- [x] Slider de despiece
+- [x] Selector de cuerpo para aislar
+- [x] Abrir y cerrar puertas
 - [ ] Texturas reales de los acabados
 - [ ] Captura del canvas a PNG para meter en el PDF
 - [ ] Verificar consumo de batería en el iPhone

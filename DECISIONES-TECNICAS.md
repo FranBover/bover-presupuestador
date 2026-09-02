@@ -820,6 +820,73 @@ envolvente de las piezas que devuelve `piezasDeMueble()`, porque la pantalla 3
 tiene seis arquetipos de tamaños bien distintos —un placard alto no entra en
 el encuadre pensado para una alacena baja—.
 
+### Al cerrar la interactividad del hito 5: despiece, aislar y puertas
+
+```
+dist/assets/index-*.js                507,19 KB   (gzip 158,08 KB)
+dist/assets/Escena3D-*.js              560,22 KB   (gzip 140,50 KB)
+dist/assets/DocumentoPresupuesto-*.js 1.213,06 KB   (gzip 447,93 KB)
+precache                               18 entradas, 2.561,75 KiB
+```
+
+**`index.js` no se movió ni un byte.** Las tres funciones nuevas —despiece,
+aislar, puertas— viven enteras en `Escena3D.tsx`, así que el costo entero
+—+6,06 KB sin comprimir, +2,32 KB en gzip— cae en su chunk, que ya estaba
+diferido. Nada de esto pesa hasta que Fernando toca "Ver en 3D".
+
+**Los tres controles flotan sobre el canvas en una sola tarjeta**, anclada
+abajo con `pointer-events-none` en el contenedor y `pointer-events-auto` en la
+tarjeta: así el área vacía arriba de la tarjeta sigue dejando pasar el
+arrastre de OrbitControls. Verde para lo que se elige de forma inmediata —el
+despiece y la sección aislada, misma paleta que el resto de la app— y marrón
+para el interruptor de puertas, que es el único control que dispara una
+animación en vez de un cambio en el momento: conviene que se note distinto de
+un vistazo.
+
+**El despiece y el aislar mueven el `Object3D` de cada pieza directo, sin
+animar.** Un registro armado una sola vez —`{ objeto, posOriginal, direccion
+}` por pieza— alcanza: `aplicarDespiece(k)` hace
+`objeto.position.copy(posOriginal).addScaledVector(direccion, k * escala)`
+y `aplicarAislado(id)` pone `objeto.visible`. El slider ya entrega el
+movimiento suave arrastrando —dispara un `input` por cada pixel que se mueve
+el dedo—, así que agregarle una animación propia hubiera sido una segunda
+capa de suavizado encima de la primera. `escala` sale del mismo `radio` que ya
+enmarca la cámara, para que un placard no despiece 62 cm fijos —el número del
+prototipo— y una alacena chica no se quede sin efecto.
+
+**Abrir una puerta sí anima, y con reloj propio, no con cuadros.** Es la
+regla crítica del hito: nunca puede seguir corriendo después de que la puerta
+termina de abrirse. `animarPuerta` guarda el momento de arranque
+(`performance.now()`) y en cada cuadro calcula `t` contra
+`DURACION_PUERTA_MS`; en `t = 1` dejar de pedir el próximo cuadro alcanza para
+apagar el loop solo, sin depender de un contador como el de `pedirRender`.
+Tocar la misma puerta a mitad de camino cancela la animación en curso y
+arranca la nueva desde el ángulo en el que estaba —no desde 0 ni desde el
+extremo— así que no hay un salto visible si Fernando la toca dos veces
+rápido.
+
+**La bisagra no es un dato del motor: es una suposición para el dibujo**, del
+mismo espíritu que `ALTO_PUERTA_TRES_BISAGRAS`. Con dos o más puertas en la
+misma sección, cada una gira hacia afuera de esa sección —la de más a la
+izquierda hacia la izquierda, la de más a la derecha hacia la derecha—, que es
+como se arma un mueble de dos puertas de verdad. Con una sola puerta no hay
+"afuera de la sección": se compara contra el centro de TODO el mueble, para
+que una puerta en la punta izquierda abra hacia la izquierda y no hacia el
+pasillo del medio. Verificado en el navegador con una sección de una puerta y
+otra de dos: las tres bisagras terminaron donde se esperaba, sin pedir nada
+raro.
+
+**Tocar una puerta usa `click` sobre el canvas, no `pointerdown`.**
+OrbitControls ya escucha el mismo canvas para arrastrar la cámara; con
+`pointerdown` cada intento de girar la vista sobre una puerta hubiera
+disparado también el raycast. `click` sólo llega cuando el gesto no se movió
+lo bastante como para contar como arrastre, así que las dos interacciones
+conviven sin pisarse.
+
+---
+
+## 7. Decisiones menores que ya se tomaron
+
 - **Un solo `tsconfig.json`**, no los tres con referencias de la plantilla de
   Vite. Con referencias, `tsc --noEmit` a secas no chequea nada.
 - **ESLint acotado por `files`** a `src/`, `vite.config.ts` y
