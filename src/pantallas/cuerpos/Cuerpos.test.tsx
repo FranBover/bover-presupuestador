@@ -968,3 +968,97 @@ describe('la hoja del rincón', () => {
     expect(screen.getByText(/se cotiza en cero/)).toBeInTheDocument()
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Misión 3: el encabezado editable y las hojas de medidas y terminaciones
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('el encabezado editable', () => {
+  test('resume el mueble y abre la hoja de medidas', async () => {
+    const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    expect(screen.getByRole('button', { name: /Bajo mesada · 74 × 56 cm/ })).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: /Bajo mesada · 74 × 56 cm/ }))
+
+    expect(await screen.findByRole('dialog', { name: 'Medidas y ubicación' })).toBeInTheDocument()
+  })
+
+  test('cambiar el alto en la hoja actualiza el encabezado y se guarda', async () => {
+    const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: /Bajo mesada · 74 × 56 cm/ }))
+    await screen.findByRole('dialog', { name: 'Medidas y ubicación' })
+    const hoja = enLaHoja('Medidas y ubicación')
+    const alto = hoja.getByLabelText('Alto (cm)')
+    await usuario.clear(alto)
+    await usuario.type(alto, '80')
+
+    // El encabezado lee del mismo `estado.mueble` que recibe el fondo 3D
+    // (Vista3D, `muebleDelMotor`): si acá cambió, lo que ve la escena también.
+    expect(screen.getByRole('button', { name: /Bajo mesada · 80 × 56 cm/ })).toBeInTheDocument()
+
+    await waitFor(async () => {
+      expect((await muebleGuardado(p.id))?.alto).toBe(80)
+    })
+  })
+
+  test('la orientación del rincón sólo aparece en esquina, y se guarda en el mueble', async () => {
+    const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: /Bajo mesada · 74 × 56 cm/ }))
+    await screen.findByRole('dialog', { name: 'Medidas y ubicación' })
+    const hoja = enLaHoja('Medidas y ubicación')
+
+    expect(hoja.queryByRole('radio', { name: 'Rincón a la derecha' })).not.toBeInTheDocument()
+
+    await usuario.click(hoja.getByRole('radio', { name: 'En esquina' }))
+    await usuario.type(hoja.getByLabelText('Brazo A (cm)'), '128')
+    await usuario.type(hoja.getByLabelText('Brazo B (cm)'), '84')
+
+    // "Derecha" es el default: ver ORIENTACION_ESQUINA y formularioDe.
+    expect(await hoja.findByRole('radio', { name: 'Rincón a la derecha' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+
+    await usuario.click(hoja.getByRole('radio', { name: 'Rincón a la izquierda' }))
+
+    await waitFor(async () => {
+      expect((await muebleGuardado(p.id))?.orientacionEsquina).toBe('izquierda')
+    })
+  })
+})
+
+describe('la hoja de terminaciones', () => {
+  test('hay un botón que la abre, y cambiar un acabado se guarda', async () => {
+    const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: 'Terminaciones' }))
+    await screen.findByRole('dialog', { name: 'Terminaciones' })
+    const hoja = enLaHoja('Terminaciones')
+    expect(hoja.getByText('Acabado interior')).toBeInTheDocument()
+
+    const acabados = await db.acabados.toArray()
+    const noBlanco = acabados.find((a) => !a.esBlanco)
+    if (!noBlanco) throw new Error('la semilla no tiene ningún acabado no blanco')
+
+    // El mismo acabado aparece en las dos radiogroups —interior y exterior—,
+    // así que hay que acotar a la de exterior para no chocar con dos
+    // elementos de igual nombre.
+    const exterior = hoja.getByRole('radiogroup', { name: 'Acabado exterior' })
+    await usuario.click(within(exterior).getByRole('radio', { name: new RegExp(noBlanco.nombre) }))
+
+    await waitFor(async () => {
+      expect((await muebleGuardado(p.id))?.acabadoExterior).toBe(noBlanco.id)
+    })
+  })
+})

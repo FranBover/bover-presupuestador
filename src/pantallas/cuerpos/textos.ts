@@ -9,6 +9,7 @@ import {
   type TipoCuerpo,
   type Union,
 } from '../../motor/motor.ts'
+import type { MuebleGuardado } from '../../datos/tipos.ts'
 import { contar, formatearPesos, interpretarMedida } from '../../formato.ts'
 import {
   preguntaDe,
@@ -71,6 +72,32 @@ export const VOLVER_AL_INICIO = 'Volver al inicio'
 
 export const OCULTAR_EDICION = 'Ocultar edición'
 export const MOSTRAR_EDICION = 'Volver a mostrar controles'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Las hojas de medidas y de terminaciones
+//
+// Mision 3: la navegacion de tunel a la pantalla 3 y a la pantalla 6 se
+// reemplaza por dos hojas sobre esta misma pantalla —HojaDeMedidas.tsx,
+// HojaDeTerminaciones.tsx—, mismo mecanismo que ya usan las hojas de cuerpo,
+// union y extremo.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const TITULO_HOJA_MEDIDAS = 'Medidas y ubicación'
+export const TITULO_HOJA_TERMINACIONES = 'Terminaciones'
+
+/** El boton que abre la hoja de terminaciones, en la fila de acciones. */
+export const TERMINACIONES = 'Terminaciones'
+
+/** El encabezado editable de arriba: que mueble es, en una linea, con el
+ *  lapiz de "esto se toca" al lado. "Bajo mesada · 74 × 56 cm". */
+export function resumenDelMueble(mueble: MuebleGuardado): string {
+  return `${mueble.nombre} · ${enCentimetros(mueble.alto)} × ${enCentimetros(mueble.profundidad)} cm`
+}
+
+/** El nombre accesible del encabezado, para quien no ve el lapiz. */
+export function editarResumenDelMueble(mueble: MuebleGuardado): string {
+  return `Editar medidas y ubicación. Ahora: ${resumenDelMueble(mueble)}.`
+}
 
 /**
  * El boton de agregar cuando hay dos paredes.

@@ -10,11 +10,21 @@ import { aMuebleDelMotor, exteriorEsRevestido } from '../../datos/conversion.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { avisoDeFalla, formatearPesos } from '../../formato.ts'
-import { PARAM_CUERPO, PARAM_EXTREMO, PARAM_UNION, rutas } from '../../rutas/rutas'
+import {
+  HOJA_MEDIDAS,
+  HOJA_TERMINACIONES,
+  PARAM_CUERPO,
+  PARAM_EXTREMO,
+  PARAM_HOJA,
+  PARAM_UNION,
+  rutas,
+} from '../../rutas/rutas'
 import { Vista3D } from '../../superpuestas/Vista3D.tsx'
 import type { DatosDeCuerpos } from './cargador.ts'
 import { HojaDeCuerpo } from './HojaDeCuerpo.tsx'
 import { HojaDeExtremo } from './HojaDeExtremo.tsx'
+import { HojaDeMedidas } from './HojaDeMedidas.tsx'
+import { HojaDeTerminaciones } from './HojaDeTerminaciones.tsx'
 import { HojaDeUnion } from './HojaDeUnion.tsx'
 import {
   alEscribirMedida,
@@ -46,6 +56,7 @@ import {
   agregarEnLaPared,
   contadorDeTramo,
   diferenciaDePrecio,
+  editarResumenDelMueble,
   enCentimetros,
   ESTADO_DE_EXTREMO,
   ESTADO_DE_UNION,
@@ -58,7 +69,9 @@ import {
   NOMBRE_DE_LADO,
   NOMBRE_DE_TIPO,
   OCULTAR_EDICION,
+  resumenDelMueble,
   SEGUNDOS_DEL_MOVIMIENTO,
+  TERMINACIONES,
   TITULO,
   TITULO_DE_LA_LISTA,
   tituloDeUnion,
@@ -160,6 +173,28 @@ export function Cuerpos() {
   /** Tocar un bloque abre su hoja. En la 3.6 esa hoja es la de contenido. */
   function abrirCuerpo(cuerpoId: string) {
     abrir(PARAM_CUERPO, cuerpoId)
+  }
+
+  /**
+   * Las dos hojas de la Misión 3: medidas y terminaciones.
+   *
+   * Antes eran pantallas aparte —la 3 y la 6— con su propia navegación de
+   * túnel: tocar "Editar" sacaba a Fernando de acá, y volver significaba
+   * perder de vista el mueble y el total. Ahora son hojas sobre esta misma
+   * pantalla, mismo mecanismo que ya usan cuerpo/unión/extremo.
+   */
+  function abrirMedidas() {
+    abrir(PARAM_HOJA, HOJA_MEDIDAS)
+  }
+
+  function abrirTerminaciones() {
+    abrir(PARAM_HOJA, HOJA_TERMINACIONES)
+  }
+
+  /** Lo que cambia una hoja del mueble entero —medidas o terminaciones—, para
+   *  el mismo `store` que ya mueve el total y el 3D. */
+  function cambiarMueble(nuevo: MuebleGuardado) {
+    store.setState({ mueble: nuevo })
   }
 
   function abrir(parametro: string, valor: string) {
@@ -326,6 +361,21 @@ export function Cuerpos() {
                 ))}
               </div>
 
+              {/* Misión 3: la otra hoja que cambia el mueble entero, junto a
+                  "agregar" y no junto a "Volver al inicio"/"Ir al resumen" —
+                  esas dos son la salida de la pantalla, y esta sigue
+                  editando el mueble en el que Fernando ya está parado. */}
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={abrirTerminaciones}
+                  className="tocable w-full rounded-xl border border-linea bg-white px-2 text-base
+                             font-medium text-tinta-2"
+                >
+                  {TERMINACIONES}
+                </button>
+              </div>
+
               {/* La salida de la pantalla, agregada en el hito 5 —
                   DECISIONES-TECNICAS §7. "Volver al inicio" no arregla nada, asi
                   que va con menos peso visual; "Ir al resumen" es la salida que
@@ -351,6 +401,22 @@ export function Cuerpos() {
             </>
           }
         >
+          {/* El encabezado editable, Misión 3: resume el mueble —nombre, alto
+              y profundidad— y abre la hoja de medidas. Va debajo del título
+              de la pantalla y no lo reemplaza: "Secciones" dice en qué
+              pantalla está parado Fernando, esto dice qué mueble está
+              editando. */}
+          <button
+            type="button"
+            onClick={abrirMedidas}
+            aria-label={editarResumenDelMueble(estado.mueble)}
+            className="tocable mt-2 inline-flex gap-2 rounded-lg bg-papel/90 px-2 py-1 text-sm
+                       font-medium text-tinta backdrop-blur-sm"
+          >
+            {resumenDelMueble(estado.mueble)}
+            <span aria-hidden>✏️</span>
+          </button>
+
           <div className="mt-4 flex flex-col gap-6">
             {tramos.map((tramo, i) => (
               <Tramo
@@ -386,6 +452,14 @@ export function Cuerpos() {
         exteriorRevestido={exteriorEsRevestido(estado.mueble, acabados)}
         cotizar={cotizar}
         alElegir={elegirExtremo}
+      />
+
+      <HojaDeMedidas mueble={estado.mueble} alCambiarMueble={cambiarMueble} />
+      <HojaDeTerminaciones
+        mueble={estado.mueble}
+        lista={lista}
+        acabados={acabados}
+        alCambiarMueble={cambiarMueble}
       />
     </>
   )

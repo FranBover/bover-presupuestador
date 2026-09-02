@@ -102,6 +102,20 @@ export const PARAM_UNION = 'union'
 export const PARAM_EXTREMO = 'extremo'
 
 /**
+ * Misión 3: las hojas de medidas y de terminaciones, sobre la pantalla 4.
+ *
+ * Mismo mecanismo que `PARAM_CUERPO`: viajan en la URL para que el gesto de
+ * volver de iOS las cierre. Van en un solo parametro con dos valores —y no
+ * dos parametros booleanos como `PARAM_CUERPO`/`PARAM_UNION`— porque las dos
+ * hojas ocupan la pantalla entera y nunca conviven: no hace falta distinguir
+ * "las dos cerradas" de "las dos abiertas a la vez", que es un estado que no
+ * puede pasar.
+ */
+export const PARAM_HOJA = 'hoja'
+export const HOJA_MEDIDAS = 'medidas'
+export const HOJA_TERMINACIONES = 'terminaciones'
+
+/**
  * Historial de la lista de precios, sobre la pantalla 9.
  *
  * Va a secas, sin numero de version: si hace falta abrir una version concreta

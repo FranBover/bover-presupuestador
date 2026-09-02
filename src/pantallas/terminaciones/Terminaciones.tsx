@@ -1,19 +1,15 @@
 import { useMemo, useRef } from 'react'
 import { useLoaderData, useNavigate } from 'react-router-dom'
-import { Campo } from '../../componentes/Campo'
-import { DosOpciones } from '../../componentes/DosOpciones'
 import { Marco } from '../../componentes/Marco'
-import { SelloConfianza } from '../../componentes/SelloConfianza'
-import { aMuebleDelMotor } from '../../datos/conversion.ts'
 import { db } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
 import type { Acabado, MuebleGuardado } from '../../datos/tipos.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { avisoDeFalla, formatearPesos } from '../../formato.ts'
-import type { ItemPrecio } from '../../motor/motor.ts'
 import { rutas } from '../../rutas/rutas'
 import type { DatosDeTerminaciones } from './cargador.ts'
+import { FormularioDeTerminaciones } from './FormularioDeTerminaciones.tsx'
 import {
   alEscribirAlturaZocalo,
   conAcabado,
@@ -23,28 +19,10 @@ import {
   conTipoManija,
   conZocalo,
   tienePrecio,
-  textoDeAlturaZocalo,
   type AlturaZocaloEscrita,
   type CampoDeAcabado,
 } from './logica.ts'
-import {
-  AGREGAR_OTRO_MUEBLE,
-  AYUDA_TIPO_MANIJA,
-  ETIQUETA_TOTAL,
-  ETIQUETAS,
-  EXPLICACION_ALTURA_ZOCALO,
-  IR_AL_RESUMEN,
-  NO,
-  SELLO_ALTURA_ZOCALO,
-  SI,
-  SIN_PRECIO_EN_LISTA,
-  TITULO,
-} from './textos.ts'
-
-const SI_NO = [
-  { valor: true, nombre: SI },
-  { valor: false, nombre: NO },
-]
+import { AGREGAR_OTRO_MUEBLE, ETIQUETA_TOTAL, IR_AL_RESUMEN, TITULO } from './textos.ts'
 
 /** Lo que la pantalla tiene entre manos: el mueble entero, igual que en cuerpos. */
 interface EstadoDeLaPantalla {
@@ -144,17 +122,6 @@ export function Terminaciones() {
     [presupuesto, estado.mueble, lista, acabados],
   )
 
-  // Si el interior no es blanco, todo lo oculto se sigue cobrando como
-  // placa blanca igual: DECISIONES-TECNICAS 5 y conversion.ts. El aviso ya
-  // viene armado como oracion completa, no se vuelve a escribir aca.
-  const avisoInterior = useMemo(
-    () =>
-      aMuebleDelMotor(estado.mueble, acabados).avisos.find(
-        (a) => a.codigo === 'acabado_interior_no_se_cobra',
-      ),
-    [estado.mueble, acabados],
-  )
-
   return (
     <Marco
       titulo={TITULO}
@@ -183,152 +150,22 @@ export function Terminaciones() {
         </>
       }
     >
-      <div className="mt-4 flex flex-col gap-4">
-        <div>
-          <SelectorDeAcabado
-            etiqueta={ETIQUETAS.acabadoInterior}
-            acabados={acabados}
-            items={lista.items}
-            elegido={estado.mueble.acabadoInterior}
-            alElegir={(a) => elegirAcabado('acabadoInterior', a)}
-          />
-          {avisoInterior && <p className="mt-1 text-xs text-alerta">{avisoInterior.mensaje}</p>}
-        </div>
-
-        <SelectorDeAcabado
-          etiqueta={ETIQUETAS.acabadoExterior}
+      <div className="mt-4">
+        <FormularioDeTerminaciones
+          mueble={estado.mueble}
           acabados={acabados}
           items={lista.items}
-          elegido={estado.mueble.acabadoExterior}
-          alElegir={(a) => elegirAcabado('acabadoExterior', a)}
+          alturaZocaloEscrita={estado.alturaZocaloEscrita}
+          alElegirAcabado={elegirAcabado}
+          alCambiarCierreSuavePuertas={cambiarCierreSuavePuertas}
+          alCambiarCierreSuaveCajones={cambiarCierreSuaveCajones}
+          alCambiarManijas={cambiarManijas}
+          alEscribirTipoManija={escribirTipoManija}
+          alCambiarZocalo={cambiarZocalo}
+          alEscribirAlturaZocalo={escribirAlturaZocalo}
         />
-
-        <DosOpciones
-          etiqueta={ETIQUETAS.cierreSuavePuertas}
-          opciones={SI_NO}
-          valor={estado.mueble.cierreSuavePuertas}
-          alElegir={cambiarCierreSuavePuertas}
-        />
-
-        <DosOpciones
-          etiqueta={ETIQUETAS.cierreSuaveCajones}
-          opciones={SI_NO}
-          valor={estado.mueble.cierreSuaveCajones}
-          alElegir={cambiarCierreSuaveCajones}
-        />
-
-        <div>
-          <DosOpciones
-            etiqueta={ETIQUETAS.manijas}
-            opciones={SI_NO}
-            valor={estado.mueble.llevaManijas}
-            alElegir={cambiarManijas}
-          />
-          {estado.mueble.llevaManijas && (
-            <div className="mt-3">
-              <Campo
-                etiqueta={ETIQUETAS.tipoManija}
-                valor={estado.mueble.tipoManija ?? ''}
-                alCambiar={escribirTipoManija}
-                autoCapitalize="words"
-                ayuda={AYUDA_TIPO_MANIJA}
-              />
-            </div>
-          )}
-        </div>
-
-        <div>
-          <DosOpciones
-            etiqueta={ETIQUETAS.zocalo}
-            opciones={SI_NO}
-            valor={estado.mueble.llevaZocalo}
-            alElegir={cambiarZocalo}
-          />
-          {estado.mueble.llevaZocalo && (
-            <div className="mt-3">
-              <Campo
-                etiqueta={ETIQUETAS.alturaZocalo}
-                valor={textoDeAlturaZocalo(estado.mueble, estado.alturaZocaloEscrita)}
-                alCambiar={escribirAlturaZocalo}
-                inputMode="numeric"
-              />
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <SelloConfianza
-                  confianza="inferido"
-                  texto={SELLO_ALTURA_ZOCALO}
-                  explicacion={EXPLICACION_ALTURA_ZOCALO}
-                />
-              </div>
-            </div>
-          )}
-        </div>
       </div>
     </Marco>
-  )
-}
-
-/**
- * Cada acabado del catalogo, tocable salvo el que no tenga precio en la lista
- * vigente.
- *
- * Los sin precio se MUESTRAN igual, marcados con --color-alerta mas la
- * palabra: el color solo nunca alcanza (CLAUDE.md, DECISIONES-TECNICAS 4). No
- * se esconden porque esconder un acabado que existe en el catalogo confundiria
- * mas que mostrarlo apagado.
- */
-function SelectorDeAcabado({
-  etiqueta,
-  acabados,
-  items,
-  elegido,
-  alElegir,
-}: {
-  etiqueta: string
-  acabados: Acabado[]
-  items: Record<string, ItemPrecio>
-  elegido: string
-  alElegir: (acabado: Acabado) => void
-}) {
-  return (
-    <div>
-      <p className="text-sm text-tinta-2">{etiqueta}</p>
-      <div role="radiogroup" aria-label={etiqueta} className="mt-1 flex flex-col gap-2">
-        {acabados.map((acabado) => {
-          const conPrecio = tienePrecio(acabado, items)
-          const elegidoEste = acabado.id === elegido
-          return (
-            <button
-              key={acabado.id}
-              type="button"
-              role="radio"
-              aria-checked={elegidoEste}
-              disabled={!conPrecio}
-              onClick={() => alElegir(acabado)}
-              className={`tocable min-h-14 w-full items-center justify-start gap-3 rounded-lg
-                          border px-3 text-left disabled:opacity-60 ${
-                            elegidoEste
-                              ? 'border-verde bg-verde/5'
-                              : conPrecio
-                                ? 'border-linea bg-white'
-                                : 'border-alerta/30 bg-alerta/5'
-                          }`}
-            >
-              <span
-                aria-hidden
-                className="size-8 shrink-0 rounded border border-linea"
-                style={{ backgroundColor: acabado.colorHex }}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block text-base text-tinta">{acabado.nombre}</span>
-                {!conPrecio && (
-                  <span className="block text-xs text-alerta">{SIN_PRECIO_EN_LISTA}</span>
-                )}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
   )
 }
 
