@@ -27,6 +27,7 @@ const rutas = [
   { path: patrones.cuerpos, element: <Cuerpos />, loader: cargarCuerpos },
   { path: patrones.muebleNuevo, element: <p>pantalla de mueble</p> },
   { path: patrones.inicio, element: <p>pantalla de inicio</p> },
+  { path: patrones.resumen, element: <p>pantalla de resumen</p> },
 ]
 
 const PROFUNDIDAD = 56
@@ -368,18 +369,17 @@ describe('tocar una sección', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('la salida de la pantalla', () => {
-  test('no hay Continuar: no hay adónde ir todavía', async () => {
-    // Llevaba a Terminaciones, que está vacía, y el resumen también lo está.
-    // Un botón verde lleno abajo a la derecha —donde va el "siguiente" de toda
-    // la vida— es lo primero que Fernando va a tocar, y lo único que puede
-    // pasar es que la observación termine en una pantalla en blanco.
-    //
-    // Este test existe para que no vuelva por descuido antes que la pantalla 6.
+  test('agregar sección convive con "Volver al inicio" e "Ir al resumen"', async () => {
+    // Hasta el hito 5 no había ninguna salida: Terminaciones y el resumen
+    // estaban vacíos y cualquier botón hubiera llevado a una pantalla en
+    // blanco. Los dos ya existen desde el hito 4, así que la trampa se
+    // arregla acá — DECISIONES-TECNICAS §7.
     const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
     await montar(p.id)
 
-    expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Agregar sección' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Volver al inicio' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir al resumen' })).toBeInTheDocument()
   })
 
   test('con la cocina en L quedan los dos agregar, uno por pared', async () => {
@@ -391,7 +391,35 @@ describe('la salida de la pantalla', () => {
 
     expect(screen.getByRole('button', { name: 'Agregar en la pared 1' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Agregar en la pared 2' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir al resumen' })).toBeInTheDocument()
+  })
+
+  test('"Ir al resumen" navega al resumen', async () => {
+    const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: 'Ir al resumen' }))
+
+    expect(await screen.findByText('pantalla de resumen')).toBeInTheDocument()
+  })
+
+  test('"Volver al inicio" navega a la lista de presupuestos', async () => {
+    const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
+    await montar(p.id)
+    const usuario = userEvent.setup()
+
+    await usuario.click(screen.getByRole('button', { name: 'Volver al inicio' }))
+
+    expect(await screen.findByText('pantalla de inicio')).toBeInTheDocument()
+  })
+
+  test('hay un botón para abrir la vista 3D', async () => {
+    const p = await conMueble([tramo(300, [cuerpoPorDefecto('a', 'puertas', 90)])])
+    await montar(p.id)
+
+    // No se toca en el test: Escena3D necesita WebGL, que jsdom no tiene.
+    expect(screen.getByRole('button', { name: 'Ver en 3D' })).toBeInTheDocument()
   })
 })
 

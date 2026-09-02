@@ -773,9 +773,52 @@ en la prueba del iPhone real. El camino de respaldo —`canShare` en `false`—
 sí se probó de punta a punta y funciona: abre la pestaña que ya estaba
 esperando, con el PDF correcto.
 
----
+### Al arrancar el hito 5: el componente base de la vista 3D
 
-## 7. Decisiones menores que ya se tomaron
+```
+dist/assets/index-*.js                507,19 KB   (gzip 158,08 KB)
+dist/assets/Escena3D-*.js              554,16 KB   (gzip 138,18 KB)
+dist/assets/DocumentoPresupuesto-*.js 1.213,06 KB   (gzip 447,93 KB)
+precache                               18 entradas, 2.553,08 KiB
+```
+
+**+1,19 KB de JS contra los 506,00 de la 4.4 (gzip +0,23 KB).** Three.js
+—con `OrbitControls` y `RoomEnvironment`, los dos addons que usa
+`vista-previa-3d.html`— entró entero en su propio chunk, `Escena3D-*.js`,
+554,16 KB sin comprimir. `index.js` no se movió casi nada: lo poco que subió
+son los dos botones nuevos de la pantalla 4 y el `lazy()` de React, no la
+librería.
+
+**El mecanismo es el mismo que ya separó el PDF en la 4.1.** `Vista3D.tsx`
+—que vive en la pantalla 4, ver más abajo— hace
+`lazy(() => import('./Escena3D.tsx'))`, y es `Escena3D.tsx` el único archivo
+del proyecto que importa `three`. El `import()` no se dispara por estar
+referenciado: se dispara cuando `Vista3D` renderiza de verdad al componente
+lazy, y `Vista3D` corta antes con un `if` mientras `?vista=3d` no está en la
+URL. Tocar "Ver en 3D" es lo único que lo pide.
+
+**La vista 3D se mudó de `App.tsx` a `Cuerpos.tsx`.** Estaba montada arriba de
+todas las rutas desde el hito 0, como placeholder ("Llega en el hito 5"), con
+el mismo razonamiento que en su momento tuvo la hoja de contenido: poder
+abrirse sin desmontar la pantalla de abajo. Pero ahora necesita el mueble que
+se está editando para armar la escena, y ese estado vive en la pantalla, no en
+la raíz del árbol — exactamente la razón por la que la hoja de contenido bajó
+a `Cuerpos.tsx` en la 3.4. Sigue el mismo camino: hoy sólo la pantalla 4 la
+monta, así que hoy sólo desde ahí se puede abrir.
+
+**Render bajo demanda: el mismo `pedirRender` del prototipo**, cuadro a
+cuadro con un contador de `restantes` que se apaga solo, sin
+`requestAnimationFrame` en loop. `OrbitControls` dispara `'change'` mientras
+dura el damping del gesto y cada evento pide otra tanda; sin tocar la escena,
+no hay ningún cuadro pedido y el render se queda apagado.
+
+**La cámara y la sombra salen de la caja envolvente real, no de números fijos.**
+El prototipo probó un solo bajo mesada de 180×74×56 y centró el grupo entero
+con `mueble.position.set(-total/2, 0, -profundidad/2)`, un truco que solo
+funciona para ESE mueble. Acá el mismo truco se generaliza calculando la caja
+envolvente de las piezas que devuelve `piezasDeMueble()`, porque la pantalla 3
+tiene seis arquetipos de tamaños bien distintos —un placard alto no entra en
+el encuadre pensado para una alacena baja—.
 
 - **Un solo `tsconfig.json`**, no los tres con referencias de la plantilla de
   Vite. Con referencias, `tsc --noEmit` a secas no chequea nada.

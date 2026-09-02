@@ -45,9 +45,21 @@ export const TITULO = 'Secciones'
 
 export const AGREGAR = 'Agregar sección'
 
-// CONTINUAR se fue en la 3.6, con el boton. Llevaba a Terminaciones, que esta
-// vacia, y el resumen tambien lo esta: cualquier salida de esta pantalla
-// termina hoy en una pantalla en blanco. Vuelve con la pantalla 6.
+// CONTINUAR se fue en la 3.6, con el boton: llevaba a Terminaciones, que
+// estaba vacia, y el resumen tambien. Terminaciones y el resumen ya existen
+// desde el hito 4, y sin una salida de esta pantalla Fernando quedaba
+// atrapado en las secciones sin poder cerrar el presupuesto. Vuelve en el
+// hito 5, como "Ir al resumen" — DECISIONES-TECNICAS §7, "La barra de la
+// pantalla 4 se parte en dos".
+
+/** El escape de la pantalla, para cuando no hay nada mas que cargar aca. */
+export const IR_AL_RESUMEN = 'Ir al resumen'
+
+/** La salida de emergencia: no arregla nada, solo saca a Fernando de aca. */
+export const VOLVER_AL_INICIO = 'Volver al inicio'
+
+/** Abre la vista previa 3D, ESPECIFICACION 6.7. Disponible desde esta pantalla. */
+export const VER_EN_3D = 'Ver en 3D'
 
 /**
  * El boton de agregar cuando hay dos paredes.

@@ -76,9 +76,9 @@ port no corrían, porque `motor.test.ts` importaba de una ruta que no existía y
 
 Existe un prototipo funcionando en `vista-previa-3d.html`. Portarlo a componente React.
 
-- [ ] Componente que reciba un mueble y arme la escena desde `piezasDeMueble()`
-- [ ] Carga diferida: que Three.js no entre en el bundle inicial
-- [ ] Render bajo demanda, sin loop permanente
+- [x] Componente que reciba un mueble y arme la escena desde `piezasDeMueble()`
+- [x] Carga diferida: que Three.js no entre en el bundle inicial
+- [x] Render bajo demanda, sin loop permanente
 - [ ] Slider de despiece
 - [ ] Selector de cuerpo para aislar
 - [ ] Abrir y cerrar puertas

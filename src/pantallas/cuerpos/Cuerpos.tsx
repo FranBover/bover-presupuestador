@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { useLoaderData, useSearchParams } from 'react-router-dom'
+import { useLoaderData, useNavigate, useSearchParams } from 'react-router-dom'
 import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
@@ -9,7 +9,15 @@ import { aMuebleDelMotor, exteriorEsRevestido } from '../../datos/conversion.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { avisoDeFalla, formatearPesos } from '../../formato.ts'
-import { PARAM_CUERPO, PARAM_EXTREMO, PARAM_UNION } from '../../rutas/rutas'
+import {
+  PARAM_CUERPO,
+  PARAM_EXTREMO,
+  PARAM_UNION,
+  PARAM_VISTA,
+  rutas,
+  VISTA_3D,
+} from '../../rutas/rutas'
+import { Vista3D } from '../../superpuestas/Vista3D.tsx'
 import type { DatosDeCuerpos } from './cargador.ts'
 import { HojaDeCuerpo } from './HojaDeCuerpo.tsx'
 import { HojaDeExtremo } from './HojaDeExtremo.tsx'
@@ -50,6 +58,7 @@ import {
   etiquetaDeBloque,
   etiquetaDeExtremo,
   ETIQUETA_TOTAL,
+  IR_AL_RESUMEN,
   NOMBRE_DE_LADO,
   NOMBRE_DE_TIPO,
   SEGUNDOS_DEL_MOVIMIENTO,
@@ -58,6 +67,8 @@ import {
   tituloDeUnion,
   tituloDeTramo,
   TOTAL_EN_CERO,
+  VER_EN_3D,
+  VOLVER_AL_INICIO,
 } from './textos.ts'
 
 /** Lo que la pantalla tiene entre manos. */
@@ -90,6 +101,7 @@ export function Cuerpos() {
   // El presupuesto se guarda entero en cada cambio, asi que hay que conservar la
   // ultima version escrita: la del loader queda vieja apenas se guarda una vez.
   const [parametros, ponerParametros] = useSearchParams()
+  const navegar = useNavigate()
   const referenciaPresupuesto = useRef(presupuesto)
 
   const { estado, store } = useAutoguardado<EstadoDeLaPantalla>({
@@ -155,6 +167,27 @@ export function Cuerpos() {
     ponerParametros(siguiente)
   }
 
+  /**
+   * Las dos salidas de la pantalla, agregadas en el hito 5.
+   *
+   * Antes no habia ninguna: DECISIONES-TECNICAS §7 explica por que la barra
+   * lleva justo estas dos y no un "Continuar" solo. Ninguna espera el
+   * guardado automatico —igual que "Ir al resumen" en Terminaciones.tsx—
+   * porque `store.setState` ya dispara el autoguardado en cuanto hay un
+   * cambio, y sin cambios no hay nada que esperar.
+   */
+  function irAlResumen() {
+    void navegar(rutas.resumen(presupuesto.id))
+  }
+
+  function volverAlInicio() {
+    void navegar(rutas.inicio())
+  }
+
+  function abrirVista3D() {
+    abrir(PARAM_VISTA, VISTA_3D)
+  }
+
   function elegirUnion(indiceTramo: number, indiceUnion: number, union: Union) {
     store.setState({ mueble: conUnion(store.getState().mueble, indiceTramo, indiceUnion, union) })
   }
@@ -217,6 +250,14 @@ export function Cuerpos() {
     [presupuesto, estado.mueble, lista, acabados],
   )
 
+  // El mueble que entiende el motor, para la vista 3D. Misma conversion que
+  // ya usa `cotizar`: la geometria sale de `piezasDeMueble`, que necesita el
+  // mueble del motor y no el `MuebleGuardado`.
+  const muebleDelMotor = useMemo(
+    () => aMuebleDelMotor(estado.mueble, acabados).mueble,
+    [estado.mueble, acabados],
+  )
+
   return (
     <Marco
       titulo={TITULO}
@@ -229,15 +270,7 @@ export function Cuerpos() {
           <TotalEnVivo intento={intento} />
 
           {/* Un boton por pared: con la cocina en L hay dos barras y un solo
-              "agregar" no podria decir a cual de las dos va.
-
-              **No hay Continuar.** Llevaba a Terminaciones, que esta vacia, y
-              el resumen tambien lo esta: cualquier salida de esta pantalla
-              termina hoy en una pantalla en blanco. Un boton verde lleno abajo
-              a la derecha —donde va el "siguiente" de toda la vida— es
-              exactamente lo que Fernando va a tocar primero, y lo unico que
-              puede pasar es que se rompa la unica observacion que no se puede
-              repetir. Vuelve con la pantalla 6, en el hito 4. */}
+              "agregar" no podria decir a cual de las dos va. */}
           <div className="mt-2 flex gap-2">
             {tramos.map((_, i) => (
               <button
@@ -251,10 +284,48 @@ export function Cuerpos() {
               </button>
             ))}
           </div>
+
+          {/* La salida de la pantalla, agregada en el hito 5 —
+              DECISIONES-TECNICAS §7. "Volver al inicio" no arregla nada, asi
+              que va con menos peso visual; "Ir al resumen" es la salida que
+              cierra el presupuesto y lleva el verde lleno, igual que en
+              Terminaciones.tsx. */}
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={volverAlInicio}
+              className="tocable flex-1 rounded-xl border border-linea bg-white px-2 text-base
+                         font-medium text-tinta-2"
+            >
+              {VOLVER_AL_INICIO}
+            </button>
+            <button
+              type="button"
+              onClick={irAlResumen}
+              className="tocable flex-1 rounded-xl bg-verde px-2 text-base font-semibold text-white"
+            >
+              {IR_AL_RESUMEN}
+            </button>
+          </div>
         </>
       }
     >
       <div className="mt-4 flex flex-col gap-6">
+        {/* ESPECIFICACION 6.7: no es un paso del flujo, es un boton disponible
+            desde esta pantalla en adelante. Por eso va suelto arriba de las
+            paredes y no adentro de la fila de acciones, que es la que lleva a
+            Fernando hacia adelante o afuera del presupuesto. */}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={abrirVista3D}
+            className="tocable rounded-full border border-linea bg-white px-4 text-sm
+                       font-medium text-tinta-2"
+          >
+            {VER_EN_3D}
+          </button>
+        </div>
+
         {tramos.map((tramo, i) => (
           <Tramo
             key={i}
@@ -288,6 +359,8 @@ export function Cuerpos() {
         cotizar={cotizar}
         alElegir={elegirExtremo}
       />
+
+      <Vista3D mueble={muebleDelMotor} />
     </Marco>
   )
 }
