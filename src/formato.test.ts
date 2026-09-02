@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   avisoDeFalla,
   contar,
+  fechaMasDias,
   formatearPesos,
   interpretarMedida,
   interpretarPesos,
@@ -86,6 +87,20 @@ describe('interpretarMedida', () => {
     expect(textoDeMedida(74)).toBe('74')
     expect(textoDeMedida(0)).toBe('')
     expect(textoDeMedida(null)).toBe('')
+  })
+})
+
+describe('fechaMasDias', () => {
+  test('suma dias dentro del mismo mes', () => {
+    expect(fechaMasDias('2026-08-26', 5)).toBe('2026-08-31')
+  })
+
+  test('cruza el fin de mes', () => {
+    expect(fechaMasDias('2026-08-28', 5)).toBe('2026-09-02')
+  })
+
+  test('con cero dias devuelve la misma fecha', () => {
+    expect(fechaMasDias('2026-08-26', 0)).toBe('2026-08-26')
   })
 })
 

@@ -1,12 +1,20 @@
 import { describe, expect, test } from 'vitest'
 import { cuerpoPorDefecto, LISTA_CUADERNO, MULTIPLICADOR_MANO_OBRA } from '../../motor/motor.ts'
-import type { Acabado, ListaPreciosGuardada, MuebleGuardado } from '../../datos/tipos.ts'
+import type {
+  Acabado,
+  Cliente,
+  ListaPreciosGuardada,
+  MuebleGuardado,
+  SnapshotCalculo,
+  SnapshotMueble,
+} from '../../datos/tipos.ts'
 import {
   alEscribirMultiplicador,
   cadenaDesde,
   conDescripcion,
   cotizarCadaMueble,
-  datosMuebleParaPdf,
+  datosPdfEmpresa,
+  datosPdfParticular,
   efectivoSinRedondear,
   interpretarMultiplicador,
   primeraFalla,
@@ -249,41 +257,166 @@ describe('alEscribirMultiplicador y textoDeMultiplicador', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Los datos de cada mueble para el PDF (tarea 4.3)
+// Los datos del PDF, leidos del snapshot congelado (tareas 4.3 y 4.4)
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('datosMuebleParaPdf', () => {
-  const acabadosDePrueba: Acabado[] = [
-    {
-      id: 'blanco',
-      nombre: 'Blanco',
-      colorHex: '#FFFFFF',
-      codigoPrecio: 'melamina_blanca',
-      esBlanco: true,
-      confianzaPrecio: 'inferido',
-      origen: 'test',
+const acabadosDePrueba: Acabado[] = [
+  {
+    id: 'blanco',
+    nombre: 'Blanco',
+    colorHex: '#FFFFFF',
+    codigoPrecio: 'melamina_blanca',
+    esBlanco: true,
+    confianzaPrecio: 'inferido',
+    origen: 'test',
+  },
+]
+
+function unaCotizacion(efectivo: number) {
+  return {
+    lineas: [],
+    subtotalMateriales: efectivo / MULTIPLICADOR_MANO_OBRA,
+    varios: 0,
+    totalMateriales: efectivo / MULTIPLICADOR_MANO_OBRA,
+    efectivo,
+    mitadYMitad: 0,
+    bancarizado: 0,
+    tarjeta: 0,
+  }
+}
+
+function unSnapshotMueble(muebleId: string, efectivo: number, extra: Partial<SnapshotMueble> = {}): SnapshotMueble {
+  return {
+    muebleId,
+    nombre: 'Bajo mesada',
+    descripcion: 'Bajo mesada de 90×74×56.',
+    cotizacion: unaCotizacion(efectivo),
+    consumo: [],
+    herrajes: { bisagras: 0, correderas: 0, manijas: 0 },
+    ...extra,
+  }
+}
+
+function unSnapshot(muebles: SnapshotMueble[], extra: Partial<SnapshotCalculo> = {}): SnapshotCalculo {
+  const efectivo = Math.round(muebles.reduce((a, m) => a + m.cotizacion.efectivo, 0))
+  return {
+    generadoEn: '2026-08-28T12:00:00.000Z',
+    listaPreciosId: 'l1',
+    muebles,
+    subtotalMateriales: 0,
+    varios: 0,
+    totalMateriales: 0,
+    efectivo,
+    mitadYMitad: Math.round(efectivo * 1.05),
+    bancarizado: Math.round(efectivo * 1.21),
+    tarjeta: Math.round(efectivo * 1.21 * 1.2),
+    constantes: {
+      margenVarios: 0.1,
+      multiplicadorManoObra: MULTIPLICADOR_MANO_OBRA,
+      recargoMitadYMitad: 0.05,
+      recargoBancarizado: 0.21,
+      recargoTarjeta: 0.2,
     },
-  ]
+    ...extra,
+  }
+}
 
-  test('usa la descripcion generada cuando el mueble no tiene una editada', () => {
-    const datos = datosMuebleParaPdf(unMueble(), acabadosDePrueba)
-    expect(datos.identificador).toBe('Bajo mesada · 74 × 56 cm')
-    expect(datos.descripcion.length).toBeGreaterThan(0)
-    expect(datos.acabadoInterior).toBe('Blanco')
-    expect(datos.acabadoExterior).toBe('Blanco')
+const clienteEmpresa: Cliente = {
+  id: 'c1',
+  nombre: 'Juan Pérez',
+  tipo: 'empresa',
+  razonSocial: 'QTH SRL',
+  cuit: '30712345671',
+  creadoEn: '2026-01-01T00:00:00.000Z',
+}
+
+describe('datosPdfParticular', () => {
+  test('tira si el presupuesto no tiene snapshot: no hay de donde leer los numeros', () => {
+    const presupuesto = { muebles: [unMueble()], fecha: '2026-08-28', diasEntrega: 25, diasValidez: 5 }
+    expect(() => datosPdfParticular(presupuesto, null, acabadosDePrueba)).toThrow()
   })
 
-  test('prioriza la descripcion editada a mano sobre la generada', () => {
-    const datos = datosMuebleParaPdf(
-      unMueble({ descripcion: 'Descripción escrita a mano' }),
-      acabadosDePrueba,
-    )
-    expect(datos.descripcion).toBe('Descripción escrita a mano')
+  test('la descripcion y los totales salen del snapshot, no se recalculan', () => {
+    const snapshot = unSnapshot([unSnapshotMueble('m1', 500_000, { descripcion: 'Descripción congelada' })])
+    const presupuesto = {
+      muebles: [unMueble()],
+      fecha: '2026-08-28',
+      diasEntrega: 25,
+      diasValidez: 5,
+      snapshot,
+    }
+    const datos = datosPdfParticular(presupuesto, null, acabadosDePrueba)
+
+    expect(datos.muebles[0].identificador).toBe('Bajo mesada · 74 × 56 cm')
+    expect(datos.muebles[0].descripcion).toBe('Descripción congelada')
+    expect(datos.muebles[0].acabadoInterior).toBe('Blanco')
+    expect(datos.montoElegido).toBe(500_000)
+    expect(datos.bancarizado).toBe(snapshot.bancarizado)
+    expect(datos.tarjeta).toBe(snapshot.tarjeta)
   })
 
-  test('un acabado que no esta en el catalogo se muestra con un guion, no rompe', () => {
-    const datos = datosMuebleParaPdf(unMueble(), [])
-    expect(datos.acabadoInterior).toBe('—')
-    expect(datos.acabadoExterior).toBe('—')
+  test('con un redondeo congelado, el monto elegido es ese y no el efectivo', () => {
+    const snapshot = unSnapshot([unSnapshotMueble('m1', 500_000)], { totalCobrado: 480_000 })
+    const presupuesto = {
+      muebles: [unMueble()],
+      fecha: '2026-08-28',
+      diasEntrega: 25,
+      diasValidez: 5,
+      snapshot,
+    }
+    expect(datosPdfParticular(presupuesto, null, acabadosDePrueba).montoElegido).toBe(480_000)
+  })
+})
+
+describe('datosPdfEmpresa', () => {
+  test('arma una linea de tabla por mueble, cantidad 1', () => {
+    const snapshot = unSnapshot([
+      unSnapshotMueble('m1', 500_000),
+      unSnapshotMueble('m2', 300_000, { nombre: 'Placard' }),
+    ])
+    const presupuesto = {
+      muebles: [unMueble({ id: 'm1' }), unMueble({ id: 'm2', nombre: 'Placard' })],
+      fecha: '2026-08-28',
+      diasEntrega: 25,
+      diasValidez: 5,
+      snapshot,
+    }
+    const datos = datosPdfEmpresa(presupuesto, clienteEmpresa, acabadosDePrueba)
+
+    expect(datos.lineas).toHaveLength(2)
+    expect(datos.lineas[0]).toStrictEqual({
+      identificador: 'Bajo mesada · 74 × 56 cm',
+      cantidad: 1,
+      precioUnitario: 500_000,
+      total: 500_000,
+    })
+  })
+
+  test('el IVA sale de restarle el bancarizado congelado al subtotal, no de recalcular el 21 %', () => {
+    const snapshot = unSnapshot([unSnapshotMueble('m1', 500_000)])
+    const presupuesto = {
+      muebles: [unMueble()],
+      fecha: '2026-08-28',
+      diasEntrega: 25,
+      diasValidez: 5,
+      snapshot,
+    }
+    const datos = datosPdfEmpresa(presupuesto, clienteEmpresa, acabadosDePrueba)
+
+    expect(datos.subtotal).toBe(500_000)
+    expect(datos.total).toBe(snapshot.bancarizado)
+    expect(datos.iva).toBe(snapshot.bancarizado - 500_000)
+  })
+
+  test('la validez es una fecha concreta, no dias', () => {
+    const snapshot = unSnapshot([unSnapshotMueble('m1', 500_000)])
+    const presupuesto = {
+      muebles: [unMueble()],
+      fecha: '2026-08-28',
+      diasEntrega: 25,
+      diasValidez: 5,
+      snapshot,
+    }
+    expect(datosPdfEmpresa(presupuesto, clienteEmpresa, acabadosDePrueba).validezHasta).toBe('2026-09-02')
   })
 })

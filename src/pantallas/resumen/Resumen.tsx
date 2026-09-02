@@ -5,7 +5,8 @@ import { DosOpciones } from '../../componentes/DosOpciones'
 import { Marco } from '../../componentes/Marco'
 import { aMuebleDelMotor } from '../../datos/conversion.ts'
 import { db } from '../../datos/db.ts'
-import { guardarPresupuesto } from '../../datos/repositorios.ts'
+import { emitirPresupuesto, guardarPresupuesto } from '../../datos/repositorios.ts'
+import { estaCongelado } from '../../datos/tipos.ts'
 import type {
   Acabado,
   FallaDeCalculo,
@@ -22,7 +23,8 @@ import {
   cadenaDesde,
   conDescripcion,
   cotizarCadaMueble,
-  datosMuebleParaPdf,
+  datosPdfEmpresa,
+  datosPdfParticular,
   efectivoSinRedondear as calcularEfectivoSinRedondear,
   primeraFalla,
   redondeoDesactualizado,
@@ -35,6 +37,7 @@ import {
   AYUDA_REDONDEO,
   COLUMNAS_DE_MATERIALES,
   ETIQUETAS,
+  avisoDeEnviado,
   efectivoDeMueble,
   identificadorDeMueble,
   PDF,
@@ -62,20 +65,26 @@ interface EstadoDeLaPantalla {
  *
  * Una sección por mueble —descripción editable, materiales, multiplicador— y
  * al pie los tres totales del presupuesto entero: efectivo, bancarizado y
- * tarjeta. No hay botones de PDF ni de compartir: son de la tarea 4.3.
+ * tarjeta. El botón "Compartir" congela el presupuesto (`emitirPresupuesto`)
+ * la primera vez que se toca y genera el PDF que corresponde al tipo de
+ * cliente (ESPECIFICACION 8).
  */
 export function Resumen() {
   const { presupuesto, cliente, lista, acabados } = useLoaderData() as DatosDeResumen
   const [modoCliente, setModoCliente] = useState(false)
   const [estadoPdf, setEstadoPdf] = useState<'ocioso' | 'generando' | 'error'>('ocioso')
   const [errorPdf, setErrorPdf] = useState('')
+  // undefined mientras el presupuesto sigue siendo borrador. Se llena al
+  // compartir por primera vez, y desde ahi el PDF lee de aca -no se vuelve a
+  // congelar-, aunque el resto de la pantalla se siga editando en vivo.
+  const [snapshot, setSnapshot] = useState(presupuesto.snapshot)
 
   // El presupuesto se guarda entero en cada cambio, asi que hay que conservar
   // la ultima version escrita: la del loader queda vieja apenas se guarda una
   // vez. Mismo patron que cuerpos/Cuerpos.tsx y terminaciones/Terminaciones.tsx.
   const referenciaPresupuesto = useRef(presupuesto)
 
-  const { estado, store } = useAutoguardado<EstadoDeLaPantalla>({
+  const { estado, store, volcar } = useAutoguardado<EstadoDeLaPantalla>({
     inicial: () => ({
       muebles: presupuesto.muebles,
       totalCobrado: presupuesto.totalCobrado,
@@ -134,10 +143,16 @@ export function Resumen() {
     efectivo,
   )
 
-  // Carga diferida a proposito (DECISIONES-TECNICAS §6): @react-pdf/renderer
-  // solo se descarga cuando se toca este boton, nunca en el arranque de la
-  // app. Ver el comentario de cabecera de pdf/DocumentoPresupuesto.tsx.
-  async function generarPdf() {
+  /**
+   * Comparte el presupuesto (ESPECIFICACION 7.4, 8): congela el snapshot si
+   * todavia no hay uno, genera el PDF que corresponde al tipo de cliente, y
+   * lo comparte con `navigator.share`.
+   *
+   * Carga diferida a proposito (DECISIONES-TECNICAS §6): @react-pdf/renderer
+   * solo se descarga cuando se toca este boton, nunca en el arranque de la
+   * app. Ver el comentario de cabecera de pdf/DocumentoPresupuesto.tsx.
+   */
+  async function compartir() {
     if (montoElegido === null || cadena === null) return
     setEstadoPdf('generando')
     setErrorPdf('')
@@ -145,27 +160,60 @@ export function Resumen() {
     // La pestaña se abre ACA, sincrono con el toque, y no despues del await:
     // Safari e iOS tratan un window.open() posterior a un await como un
     // popup no pedido por el usuario y lo bloquean en silencio -se probo en
-    // Chrome de escritorio durante esta tarea y paso exactamente eso-. La
-    // pestaña en blanco navega a la URL del blob recien cuando esta lista.
+    // Chrome de escritorio durante la tarea 4.3 y paso exactamente eso-. Solo
+    // se usa si navigator.share no esta disponible; si esta, se cierra sin
+    // usarse.
     const pestana = window.open('', '_blank')
 
     try {
-      const { generarBlobPdfParticular } = await import('../../pdf/DocumentoPresupuesto.tsx')
-      const blob = await generarBlobPdfParticular({
-        cliente,
-        fecha: presupuesto.fecha,
-        diasEntrega: presupuesto.diasEntrega,
-        diasValidez: presupuesto.diasValidez,
-        muebles: estado.muebles.map((m) => datosMuebleParaPdf(m, acabados)),
-        montoElegido,
-        bancarizado: cadena.bancarizado,
-        tarjeta: cadena.tarjeta,
-      })
-      const url = URL.createObjectURL(blob)
-      if (pestana) pestana.location.href = url
-      else window.open(url, '_blank')
+      // Asegura que lo ultimo tipeado ya este en referenciaPresupuesto.current
+      // antes de congelar: el autoguardado tiene 400 ms de debounce, y
+      // congelar un numero a medio escribir seria mandarle al cliente algo
+      // que Fernando no llego a terminar de decidir.
+      await volcar()
+
+      let actual = referenciaPresupuesto.current
+      if (!estaCongelado(actual.estado)) {
+        const emitido = await emitirPresupuesto(db, actual, lista, acabados)
+        actual = emitido.presupuesto
+        referenciaPresupuesto.current = actual
+        setSnapshot(actual.snapshot)
+      }
+      if (!actual.snapshot) throw new Error(PDF.errorGenerico)
+
+      const { generarBlobPdfParticular, generarBlobPdfEmpresa } = await import(
+        '../../pdf/DocumentoPresupuesto.tsx'
+      )
+
+      let blob: Blob
+      if (cliente && cliente.tipo === 'empresa') {
+        blob = await generarBlobPdfEmpresa(datosPdfEmpresa(actual, cliente, acabados))
+      } else {
+        blob = await generarBlobPdfParticular(datosPdfParticular(actual, cliente, acabados))
+      }
+      const archivo = new File([blob], 'presupuesto-bover-maderas.pdf', { type: 'application/pdf' })
+
+      // navigator.share con un archivo abre la hoja nativa de iOS, de donde
+      // Fernando elige WhatsApp. Sin soporte, se abre el blob en la pestaña
+      // que ya estaba esperando.
+      if (navigator.canShare?.({ files: [archivo] })) {
+        pestana?.close()
+        await navigator.share({ files: [archivo], title: 'Presupuesto — Bover Maderas' })
+      } else {
+        const url = URL.createObjectURL(blob)
+        if (pestana) pestana.location.href = url
+        else window.open(url, '_blank')
+      }
       setEstadoPdf('ocioso')
     } catch (error) {
+      // AbortError: Fernando cerro la hoja de compartir sin elegir nada. No
+      // es una falla — el presupuesto ya quedo congelado y compartido de
+      // nuevo va a reusar el mismo snapshot.
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        pestana?.close()
+        setEstadoPdf('ocioso')
+        return
+      }
       pestana?.close()
       setEstadoPdf('error')
       setErrorPdf(error instanceof Error ? error.message : PDF.errorGenerico)
@@ -248,13 +296,10 @@ export function Resumen() {
         </div>
       </section>
 
-      {/* Provisorio, tarea 4.3: valida el diseño del PDF de cliente
-          Particular. La variación Empresa y compartir por WhatsApp quedan
-          para tareas siguientes de ESPECIFICACION 7.4 y 8. */}
       <div className="mt-6">
         <button
           type="button"
-          onClick={() => void generarPdf()}
+          onClick={() => void compartir()}
           disabled={estadoPdf === 'generando' || montoElegido === null}
           className="tocable w-full rounded-xl bg-verde text-base font-semibold text-white
                      disabled:opacity-50"
@@ -263,6 +308,9 @@ export function Resumen() {
         </button>
         {estadoPdf === 'error' && (
           <p className="mt-2 text-sm text-alerta">{errorPdf || PDF.errorGenerico}</p>
+        )}
+        {snapshot && (
+          <p className="mt-2 text-xs text-tinta-3">{avisoDeEnviado(snapshot.generadoEn.slice(0, 10))}</p>
         )}
       </div>
     </Marco>

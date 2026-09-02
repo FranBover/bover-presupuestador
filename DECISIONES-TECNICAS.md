@@ -720,6 +720,59 @@ recién cuando el blob está listo, mismo patrón que cualquier descarga
 generada de forma asincrónica. Sigue pendiente confirmar si Safari de iOS
 necesita el mismo tratamiento o algo más estricto.
 
+### Al cerrar la tarea 4.4
+
+```
+dist/assets/index-*.js               506,00 KB   (gzip 157,85 KB)
+dist/assets/index-*.css               21,03 KB   (gzip   4,84 KB)
+dist/assets/DocumentoPresupuesto-*.js 1.213,05 KB (gzip 447,92 KB)
+precache                              17 entradas, 2.010,72 KiB
+```
+
+**+2,81 KB de JS (gzip +0,86 KB) contra los 503,19 / 156,99 de la 4.3.** Es
+`emitirPresupuesto` y `construirSnapshot` (`datos/repositorios.ts`,
+`datos/snapshot.ts`), las dos funciones de armado de datos del PDF
+(`datosPdfParticular`, `datosPdfEmpresa` en `resumen/logica.ts`) y el
+manejador de "Compartir" en Resumen.tsx. Nada de eso toca
+`@react-pdf/renderer`: sigue en su propio chunk. El chunk del PDF creció
++3,60 KB —`DocumentoEmpresa.tsx`, `pdf/estilos.ts` (compartido entre las dos
+variantes) y los datos de la tabla— dentro de lo esperado para una plantilla
+entera nueva.
+
+**La variante Empresa reusa toda la maquinaria de la Particular.** El único
+archivo nuevo con estilos propios es `DocumentoEmpresa.tsx`; `pagina`,
+`encabezado`, `logo`, `titulo`, `fila`, `bloqueMueble` y el resto de las
+reglas comunes se movieron a `pdf/estilos.ts` cuando dejaron de tener una sola
+copia —mismo criterio que dio origen a `formato.ts`—.
+
+**El PDF deja de leer datos en vivo y pasa a leer del `SnapshotCalculo`.**
+`datosMuebleParaPdf` (4.3) se borró entera: `datosPdfParticular` y
+`datosPdfEmpresa` reciben el presupuesto ya congelado y arman el documento
+desde `snapshot.muebles[].cotizacion` y los totales (`efectivo`,
+`bancarizado`, `tarjeta`), no desde `cotizarCadaMueble`. Las medidas y los
+nombres de acabado siguen saliendo de `MuebleGuardado` en vivo, emparejados
+por `muebleId`: no son números que el motor pueda mover, así que no hacía
+falta sumarlos al snapshot. Verificado en el navegador para los dos tipos de
+cliente: los números del PDF coinciden con los que ya mostraba la pantalla
+antes de tocar "Compartir", y coinciden también en un segundo "Compartir"
+sobre el mismo presupuesto —reusa el mismo snapshot, no genera uno nuevo—.
+
+**`navigator.share` con `canShare` en `true` puede tirar igual.** Probado en
+Chrome de escritorio: `canShare({ files: [...] })` daba `true` —el archivo
+calificaba— pero `share()` tiró *"Failed to execute 'share' on 'Navigator':
+Must be handling a user gesture to perform a share request"*. La cadena de
+awaits entre el toque y el `share()` —`volcar()`, `emitirPresupuesto` escribiendo
+en IndexedDB, el `import()` del chunk del PDF, `pdf(...).toBlob()`— alcanza
+para que el gesto transitorio ya no cuente, algo que `window.open` tolera
+mejor que `navigator.share`. Mismo síntoma que ya anotó el spike de la 4.1
+con `Permission denied` en un contexto de automatización, así que puede ser
+en parte un artefacto del navegador controlado por Chrome DevTools Protocol y
+no algo que le pase a Fernando tocando la pantalla con el dedo —pero como es
+justo el camino feliz de ESPECIFICACION 7.4, es lo primero que hay que mirar
+en la prueba del iPhone real. El camino de respaldo —`canShare` en `false`—
+sí se probó de punta a punta y funciona: abre la pestaña que ya estaba
+esperando, con el PDF correcto.
+
 ---
 
 ## 7. Decisiones menores que ya se tomaron

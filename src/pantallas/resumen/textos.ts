@@ -74,14 +74,26 @@ export const AYUDA_REDONDEO =
   'Bancarizado y tarjeta se calculan a partir de este número, redondeado o no.'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// El botón de PDF, provisorio (tarea 4.3)
+// El botón de compartir (tareas 4.3 y 4.4)
 //
-// Solo la variación de cliente Particular, para validar el diseño. La de
-// Empresa y el envío por WhatsApp (ESPECIFICACION 7.4) quedan afuera.
+// Un solo botón: genera la variación de PDF que corresponde al tipo de
+// cliente y la comparte con navigator.share (ESPECIFICACION 7.4). La
+// congelación del presupuesto (estado 'enviado' + snapshot) pasa antes, en
+// silencio: es lo que hace que compartirlo de nuevo mande siempre los mismos
+// números.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const PDF = {
-  boton: 'Generar PDF (vista previa)',
+  boton: 'Compartir',
   generando: 'Generando…',
   errorGenerico: 'No se pudo generar el PDF.',
 } as const
+
+/**
+ * El aviso de que el presupuesto ya se compartió: los números de las secciones
+ * de arriba pueden seguir moviéndose si Fernando edita algo, pero el PDF que
+ * ya salió no cambia, porque lee del snapshot y no de acá.
+ */
+export function avisoDeEnviado(fecha: string): string {
+  return `Presupuesto enviado el ${fecha}. El PDF ya compartido no cambia aunque seguí editando.`
+}

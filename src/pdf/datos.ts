@@ -27,3 +27,26 @@ export interface DatosPdfParticular {
   bancarizado: number
   tarjeta: number
 }
+
+/** Una fila de la tabla de la variacion Empresa: un mueble, cantidad 1. */
+export interface LineaPdfEmpresa {
+  identificador: string
+  cantidad: number
+  precioUnitario: number
+  total: number
+}
+
+/** Los datos que necesita la variacion Empresa: razon social y CUIT, tabla
+ *  de cantidad/precio/total, IVA discriminado aparte, una sola condicion de
+ *  pago y la validez con fecha concreta en vez de dias (ESPECIFICACION 8). */
+export interface DatosPdfEmpresa {
+  cliente: Cliente
+  fecha: string
+  validezHasta: string
+  diasEntrega: number
+  muebles: MueblePdf[]
+  lineas: LineaPdfEmpresa[]
+  subtotal: number
+  iva: number
+  total: number
+}

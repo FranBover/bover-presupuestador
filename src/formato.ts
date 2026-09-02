@@ -92,6 +92,20 @@ export function textoDeMedida(valor: number | null): string {
   return valor === null || valor === 0 ? '' : String(valor)
 }
 
+/**
+ * Una fecha ISO (`YYYY-MM-DD`) mas una cantidad de dias, tambien ISO.
+ *
+ * Nace con el PDF de cliente Empresa (ESPECIFICACION 8): a diferencia del
+ * Particular, que muestra la validez en dias, el Empresa la muestra como
+ * fecha concreta. `T00:00:00` fija la hora local: sin eso, `new Date('2026-08-31')`
+ * se interpreta en UTC y en el huso horario de Argentina cae un dia antes.
+ */
+export function fechaMasDias(fechaIso: string, dias: number): string {
+  const fecha = new Date(`${fechaIso}T00:00:00`)
+  fecha.setDate(fecha.getDate() + dias)
+  return fecha.toISOString().slice(0, 10)
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Cuando el total no se puede calcular
 //

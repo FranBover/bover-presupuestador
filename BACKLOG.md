@@ -66,11 +66,11 @@ port no corrían, porque `motor.test.ts` importaba de una ruta que no existía y
 - [x] Campo de redondeo con las tres sugerencias
 - [x] Modo cliente: oculta materiales, multiplicador y margen
 - [x] Plantilla de PDF con `@react-pdf/renderer`, logo y paleta de marca
-- [ ] Variaciones de particular y empresa (falta la de Empresa; Particular ya tiene su plantilla)
+- [x] Variaciones de particular y empresa
 - [x] Descripción del mueble generada y editable
-- [ ] Congelar el snapshot al emitir; editar genera versión nueva
-- [ ] `navigator.share` con el archivo
-- [ ] **Probar el PDF en el iPhone real.** Si Safari falla, cambiar a pdfmake
+- [x] Congelar el snapshot al emitir (falta la mitad: editar despues de emitido no genera version nueva, sigue editando el mismo presupuesto)
+- [x] `navigator.share` con el archivo
+- [ ] **Probar el PDF en el iPhone real.** Si Safari falla, cambiar a pdfmake. Ojo en particular con el `navigator.share`: en Chrome de escritorio tiro "Must be handling a user gesture" con `canShare` en true -ver DECISIONES-TECNICAS §6, tarea 4.4-, y ese es justo el escenario que hay que mirar en el telefono
 
 ## Hito 5 · Vista 3D
 

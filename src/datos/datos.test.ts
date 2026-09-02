@@ -34,8 +34,10 @@ import {
   buscarPresupuestosPorCliente,
   crearCliente,
   crearPresupuesto,
+  emitirPresupuesto,
   guardarCliente,
   guardarPresupuesto,
+  listaDelPresupuesto,
   listarClientes,
   listarPresupuestos,
   obtenerCliente,
@@ -1045,6 +1047,61 @@ describe('CRUD de presupuestos y totalEfectivo', () => {
     const p = await crearPresupuesto(db, cliente.id)
     await borrarPresupuesto(db, p.id)
     expect(await obtenerPresupuesto(db, p.id)).toBe(undefined)
+  })
+})
+
+describe('emitirPresupuesto', () => {
+  let catalogo: Acabado[]
+  let cliente: Cliente
+
+  beforeEach(async () => {
+    await sembrar(db)
+    catalogo = await db.acabados.toArray()
+    cliente = await crearCliente(db, { nombre: 'Milla Norma', tipo: 'particular' })
+  })
+
+  const buscar = (nombre: string) => {
+    const a = catalogo.find((x) => x.nombre === nombre)
+    if (!a) throw new Error(`no hay acabado ${nombre}`)
+    return a
+  }
+
+  test('pasa de borrador a enviado y congela un snapshot', async () => {
+    const blanco = buscar('Blanco liso')
+    const p = await crearPresupuesto(db, cliente.id, { muebles: [muebleGuardado(blanco.id, blanco.id)] })
+    const lista = await listaDelPresupuesto(db, p)
+    if (!lista) throw new Error('sin lista')
+
+    const { presupuesto: emitido } = await emitirPresupuesto(db, p, lista, catalogo)
+
+    expect(emitido.estado).toBe('enviado')
+    expect(emitido.snapshot).toBeDefined()
+    expect(emitido.snapshot?.muebles).toHaveLength(1)
+    expect(emitido.snapshot?.efectivo).toBe(emitido.totalEfectivo)
+
+    // Y quedo escrito, no solo devuelto.
+    const releido = await obtenerPresupuesto(db, p.id)
+    expect(releido?.estado).toBe('enviado')
+    expect(releido?.snapshot).toBeDefined()
+  })
+
+  test('sin cliente ni muebles no se puede emitir', async () => {
+    const p = await crearPresupuesto(db, null)
+    const lista = await listaDelPresupuesto(db, p)
+    if (!lista) throw new Error('sin lista')
+    await expect(emitirPresupuesto(db, p, lista, catalogo)).rejects.toThrow()
+  })
+
+  test('uno ya congelado no se vuelve a congelar: reusa el mismo snapshot', async () => {
+    const blanco = buscar('Blanco liso')
+    const p = await crearPresupuesto(db, cliente.id, { muebles: [muebleGuardado(blanco.id, blanco.id)] })
+    const lista = await listaDelPresupuesto(db, p)
+    if (!lista) throw new Error('sin lista')
+
+    const { presupuesto: primeraVez } = await emitirPresupuesto(db, p, lista, catalogo)
+    const { presupuesto: segundaVez } = await emitirPresupuesto(db, primeraVez, lista, catalogo)
+
+    expect(segundaVez.snapshot?.generadoEn).toBe(primeraVez.snapshot?.generadoEn)
   })
 })
 

@@ -1,18 +1,20 @@
-import { aMuebleDelMotor } from '../../datos/conversion.ts'
-import { cotizarDesdeLineas, descripcionMueble, type Cotizacion } from '../../motor/motor.ts'
+import { cotizarDesdeLineas, type Cotizacion } from '../../motor/motor.ts'
 import {
   comoListaDelMotor,
   intentarCotizarMueble,
   type IntentoDeMueble,
 } from '../../datos/totales.ts'
+import { fechaMasDias } from '../../formato.ts'
 import type {
   Acabado,
+  Cliente,
   FallaDeCalculo,
   ListaPreciosGuardada,
   MuebleGuardado,
   Presupuesto,
+  SnapshotCalculo,
 } from '../../datos/tipos.ts'
-import type { MueblePdf } from '../../pdf/datos.ts'
+import type { DatosPdfEmpresa, DatosPdfParticular, LineaPdfEmpresa, MueblePdf } from '../../pdf/datos.ts'
 import { identificadorDeMueble } from './textos.ts'
 
 // La logica pura de la pantalla 8. Nada de React y nada de base: recibe datos
@@ -193,26 +195,108 @@ export function textoDeMultiplicador(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Los datos de cada mueble para el PDF (ESPECIFICACION 8, tarea 4.3)
+// Los datos del PDF (ESPECIFICACION 8, tareas 4.3 y 4.4)
 //
-// El PDF no importa un MuebleGuardado entero: solo lo que se imprime. Armarlo
-// aca, en logica pura, en vez de en Resumen.tsx, es lo mismo que ya hace
-// SeccionDeMueble para la descripcion generada -aMuebleDelMotor +
-// descripcionMueble-, asi que no se duplica esa cuenta.
+// Salen del SnapshotCalculo ya congelado, nunca de una recotizacion en vivo:
+// Resumen.tsx llama a emitirPresupuesto (repositorios.ts) antes de generar el
+// PDF, y esa funcion siempre deja un snapshot. Leerlo de ahi, y no
+// recalcularlo, es lo que garantiza que un precio que se mueve o un
+// multiplicador que cambia despues no reescriben en silencio un presupuesto
+// que ya se mando. Las medidas y los acabados si siguen saliendo del
+// MuebleGuardado en vivo -el snapshot no los guarda, y no son numeros que el
+// motor pueda mover-, emparejados con el snapshot por `muebleId`.
 // ─────────────────────────────────────────────────────────────────────────────
+
+const SIN_SNAPSHOT =
+  'El presupuesto no tiene un snapshot congelado: hay que emitirlo antes de generar el PDF.'
 
 /** El nombre de un acabado por su id, o un guion si no esta en el catalogo. */
 function nombreDeAcabado(acabados: Acabado[], id: string): string {
   return acabados.find((a) => a.id === id)?.nombre ?? '—'
 }
 
-export function datosMuebleParaPdf(mueble: MuebleGuardado, acabados: Acabado[]): MueblePdf {
-  const descripcionGenerada = descripcionMueble(aMuebleDelMotor(mueble, acabados).mueble)
+function mueblesParaPdf(
+  muebles: MuebleGuardado[],
+  snapshot: SnapshotCalculo,
+  acabados: Acabado[],
+): MueblePdf[] {
+  const porId = new Map(snapshot.muebles.map((m) => [m.muebleId, m]))
+  return muebles.map((guardado) => ({
+    identificador: identificadorDeMueble(guardado),
+    descripcion: porId.get(guardado.id)?.descripcion ?? guardado.descripcion ?? '',
+    acabadoInterior: nombreDeAcabado(acabados, guardado.acabadoInterior),
+    acabadoExterior: nombreDeAcabado(acabados, guardado.acabadoExterior),
+  }))
+}
+
+type PresupuestoParaPdf = Pick<Presupuesto, 'muebles' | 'fecha' | 'diasEntrega' | 'diasValidez' | 'snapshot'>
+
+/**
+ * Los datos del PDF de cliente Particular (ESPECIFICACION 8): sin discriminar
+ * el IVA, con la escalera completa de formas de pago.
+ */
+export function datosPdfParticular(
+  presupuesto: PresupuestoParaPdf,
+  cliente: Cliente | null,
+  acabados: Acabado[],
+): DatosPdfParticular {
+  const { snapshot } = presupuesto
+  if (!snapshot) throw new Error(SIN_SNAPSHOT)
   return {
-    identificador: identificadorDeMueble(mueble),
-    descripcion: mueble.descripcion ?? descripcionGenerada,
-    acabadoInterior: nombreDeAcabado(acabados, mueble.acabadoInterior),
-    acabadoExterior: nombreDeAcabado(acabados, mueble.acabadoExterior),
+    cliente,
+    fecha: presupuesto.fecha,
+    diasEntrega: presupuesto.diasEntrega,
+    diasValidez: presupuesto.diasValidez,
+    muebles: mueblesParaPdf(presupuesto.muebles, snapshot, acabados),
+    montoElegido: snapshot.totalCobrado ?? snapshot.efectivo,
+    bancarizado: snapshot.bancarizado,
+    tarjeta: snapshot.tarjeta,
+  }
+}
+
+/**
+ * Los datos del PDF de cliente Empresa (ESPECIFICACION 8): tabla de cantidad
+ * / precio unitario / total, IVA discriminado como linea aparte -no embebido
+ * como en Particular-, una sola condicion de pago y la validez con fecha
+ * concreta en vez de dias.
+ *
+ * El monto que se factura es el mismo `montoElegido` que usa Particular -lo
+ * que Fernando decidio cobrar, redondeado o no-: el criterio comercial del
+ * redondeo (CLAUDE.md) no distingue tipo de cliente. El IVA sale de restarle
+ * el bancarizado ya congelado, no de multiplicar por 0,21 de nuevo: ese
+ * porcentaje vive una sola vez, en el motor.
+ */
+export function datosPdfEmpresa(
+  presupuesto: PresupuestoParaPdf,
+  cliente: Cliente,
+  acabados: Acabado[],
+): DatosPdfEmpresa {
+  const { snapshot } = presupuesto
+  if (!snapshot) throw new Error(SIN_SNAPSHOT)
+
+  const porId = new Map(presupuesto.muebles.map((m) => [m.id, m]))
+  const lineas: LineaPdfEmpresa[] = snapshot.muebles.map((congelado) => {
+    const guardado = porId.get(congelado.muebleId)
+    const total = Math.round(congelado.cotizacion.efectivo)
+    return {
+      identificador: guardado ? identificadorDeMueble(guardado) : congelado.nombre,
+      cantidad: 1,
+      precioUnitario: total,
+      total,
+    }
+  })
+
+  const montoElegido = snapshot.totalCobrado ?? snapshot.efectivo
+  return {
+    cliente,
+    fecha: presupuesto.fecha,
+    validezHasta: fechaMasDias(presupuesto.fecha, presupuesto.diasValidez),
+    diasEntrega: presupuesto.diasEntrega,
+    muebles: mueblesParaPdf(presupuesto.muebles, snapshot, acabados),
+    lineas,
+    subtotal: montoElegido,
+    iva: snapshot.bancarizado - montoElegido,
+    total: snapshot.bancarizado,
   }
 }
 

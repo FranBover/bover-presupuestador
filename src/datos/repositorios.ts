@@ -1,11 +1,13 @@
 import { aMueblesDelMotor, type AvisoConversion } from './conversion.ts'
 import { nuevoId, type BaseBover } from './db.ts'
 import { listaVigente } from './listasPrecios.ts'
+import { construirSnapshot } from './snapshot.ts'
 import { contiene } from './texto.ts'
 import { comoListaDelMotor, intentarTotalEfectivo } from './totales.ts'
 import {
   estaCongelado,
   faltaParaEmitir,
+  type Acabado,
   type Cliente,
   type EstadoPresupuesto,
   type FallaDeCalculo,
@@ -165,6 +167,35 @@ export async function guardarPresupuesto(
 
   await db.presupuestos.put(guardado)
   return { presupuesto: guardado, avisos }
+}
+
+/**
+ * Emite el presupuesto: pasa de `borrador` a `enviado` y congela el
+ * `SnapshotCalculo` (ESPECIFICACION 4.2, 8; DEUDA-MOTOR "Huecos de los
+ * documentos"). Es lo que corre al tocar "Compartir" en la pantalla de
+ * resumen, justo antes de generar el PDF.
+ *
+ * Uno que ya esta congelado -enviado, aceptado o rechazado- no se vuelve a
+ * congelar: compartirlo de nuevo reusa el mismo snapshot, no genera uno nuevo
+ * con precios que pudieron moverse desde entonces. Esa es la frontera entre
+ * "congelar al emitir", que es esta funcion, y "editar genera version nueva"
+ * (BACKLOG hito 4), que todavia no existe.
+ */
+export async function emitirPresupuesto(
+  db: BaseBover,
+  presupuesto: Presupuesto,
+  lista: ListaPreciosGuardada,
+  acabados: Acabado[],
+): Promise<{ presupuesto: Presupuesto; avisos: AvisoConversion[] }> {
+  if (estaCongelado(presupuesto.estado)) return { presupuesto, avisos: [] }
+
+  const falta = faltaParaEmitir(presupuesto)
+  if (falta.length > 0) {
+    throw new Error(`No se puede emitir sin ${falta.map((f) => f.texto).join(' ni ')}.`)
+  }
+
+  const snapshot = construirSnapshot(presupuesto, comoListaDelMotor(lista), acabados)
+  return guardarPresupuesto(db, { ...presupuesto, estado: 'enviado', snapshot })
 }
 
 export async function borrarPresupuesto(db: BaseBover, id: string): Promise<void> {
