@@ -116,7 +116,17 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
     const esquinero = cuerpo.tipo === 'esquinero'
     const anchoUtil = anchoUtilDe(cuerpo, prof)
 
+    // El esquinero vive siempre en el vertice de la esquina —es la unica forma
+    // en que nace, `tramosDeEsquina` en mueble/logica.ts, y siempre como el
+    // primer cuerpo de su tramo—, asi que su lado izquierdo no pega contra
+    // ninguna pared: sigue hacia el otro tramo, que en la vista 3D gira 90°
+    // sobre ese mismo vertice (`anguloDelSegundoTramo`, conversion.ts). Un
+    // lateral ahi no cierra nada — al girar el segundo tramo terminaria
+    // metido adentro de esa pared, en vez de contra ella. Mision 4.
+    const esVerticeDeEsquina = esquinero && i === 0
+
     const hayIzq =
+      !esVerticeDeEsquina &&
       !(i === 0 && tramo.extremoIzq === 'sin_lateral') &&
       !(i > 0 && tramo.uniones[i - 1] === 'compartida')
     const hayDer = !(i === ultimo && tramo.extremoDer === 'sin_lateral')
@@ -144,11 +154,18 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
       )
     }
 
-    const ix = x + ESPESOR
+    // Sin el lateral izquierdo del esquinero no hay nada de que retranquearse
+    // de ese lado: el piso, el techo y los estantes llegan hasta el vertice
+    // (x del cuerpo), y solo descuentan el espesor del lateral derecho, que
+    // si existe. Sin esto quedaba un hueco vacio de 1,8 cm justo en el rincon
+    // —el lateral que lo hubiera cerrado ya no se dibuja, pero el interior
+    // seguia retranqueado como si siguiera ahi.
+    const ix = x + (esVerticeDeEsquina ? 0 : ESPESOR)
     // Entre los laterales, tambien en el esquinero. anchoUtil ya vale prof
     // cuando el cuerpo es esquinero, asi que no hace falta distinguirlo: la
-    // regla general de CLAUDE.md alcanza para los dos casos.
-    const iw = anchoUtil - 2 * ESPESOR
+    // regla general de CLAUDE.md alcanza para los dos casos, salvo el vertice
+    // de la esquina, que solo descuenta un espesor y no dos.
+    const iw = anchoUtil - (esVerticeDeEsquina ? ESPESOR : 2 * ESPESOR)
 
     if (cuerpo.llevaPiso) {
       push('piso', cuerpo.id, { x: ix, y: 0, z: 0, w: iw, h: ESPESOR, d: prof }, 'y', false, false)
@@ -327,7 +344,14 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
         push(
           'contrafondo_cajon',
           cuerpo.id,
-          { x: xCaja + ESPESOR, y: yCaja, z: 0, w: anchoCaja - 2 * ESPESOR, h: altoCaja, d: ESPESOR },
+          {
+            x: xCaja + ESPESOR,
+            y: yCaja,
+            z: 0,
+            w: anchoCaja - 2 * ESPESOR,
+            h: altoCaja,
+            d: ESPESOR,
+          },
           'z',
           false,
           true,

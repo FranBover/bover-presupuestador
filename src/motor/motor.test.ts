@@ -342,6 +342,10 @@ describe('cuerpo esquinero', () => {
   // La especificacion 5.2 decia "cuadrados de profundidad x profundidad" y el
   // motor le daba al piso el ancho completo, con lo cual sobresalia 3,6 cm de
   // sus propios laterales. Gana la regla general de CLAUDE.md.
+  //
+  // extremoIzq va en 'oculto', como lo deja `extremosDe('esquina')` de verdad
+  // (mueble/logica.ts) y no en 'visible': asi el test de mas abajo que prueba
+  // el caso 'visible' a proposito no se confunde con el default.
   const esquinero = (extra: Partial<Cuerpo> = {}): Mueble => ({
     nombre: 'Esquinero',
     alto: 200,
@@ -354,26 +358,32 @@ describe('cuerpo esquinero', () => {
       {
         cuerpos: [{ ...cuerpoVacio('c', 'esquinero', 90), estantes: 2, ...extra }],
         uniones: [],
-        extremoIzq: 'visible',
+        extremoIzq: 'oculto',
         extremoDer: 'visible',
       },
     ],
   })
 
-  test('piso, techo y estantes miden profundidad menos dos espesores', () => {
+  // Mision 4: el esquinero vive siempre en el vertice de la esquina, y de ese
+  // lado no hay pared —sigue hacia el otro tramo, que en la vista 3D gira 90°
+  // sobre ese mismo vertice—, asi que ya no lleva lateral izquierdo. El
+  // interior gana ese espesor: llega hasta el vertice en vez de retranquearse
+  // de los dos lados.
+
+  test('piso, techo y estantes miden profundidad menos un espesor: el vertice no tiene lateral', () => {
     const piezas = piezasDeMueble(esquinero())
     const interiores = piezas.filter((p) => ['piso', 'techo', 'estante'].includes(p.tipo))
     expect(interiores.length).toBe(4)
-    for (const p of interiores) expect(p.caja.w).toBe(52.4)
+    for (const p of interiores) expect(p.caja.w).toBe(54.2)
   })
 
-  test('el interior encaja justo entre los dos laterales, no los sobrepasa', () => {
+  test('un solo lateral, el derecho: el interior llega hasta el vertice y no lo sobrepasa', () => {
     const piezas = piezasDeMueble(esquinero())
     const laterales = piezas.filter((p) => p.tipo === 'lateral')
-    expect(laterales.length).toBe(2)
-    const [izq, der] = laterales
+    expect(laterales.length).toBe(1)
+    const [der] = laterales
     const piso = piezas.find((p) => p.tipo === 'piso')
-    expect(piso?.caja.x).toBe(izq.caja.x + izq.caja.w)
+    expect(piso?.caja.x).toBe(0)
     expect((piso?.caja.x ?? 0) + (piso?.caja.w ?? 0)).toBeCloseTo(der.caja.x, 10)
   })
 
@@ -381,6 +391,16 @@ describe('cuerpo esquinero', () => {
     const piezas = piezasDeMueble(esquinero())
     const estante = piezas.find((p) => p.tipo === 'estante')
     expect(estante?.caja.d).toBe(54)
+  })
+
+  test('el lateral que falta no depende de extremoIzq: el vertice nunca lo lleva', () => {
+    // Ni Fernando ni una lectura vieja del mueble pueden hacer aparecer un
+    // lateral que chocaria contra el otro tramo: es un hecho estructural del
+    // esquinero, no una eleccion de extremo.
+    const conExtremoVisible = esquinero()
+    conExtremoVisible.tramos[0].extremoIzq = 'visible'
+    const laterales = piezasDeMueble(conExtremoVisible).filter((p) => p.tipo === 'lateral')
+    expect(laterales.length).toBe(1)
   })
 })
 
