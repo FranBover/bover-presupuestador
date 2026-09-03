@@ -388,10 +388,11 @@ describe('cuerpo esquinero', () => {
 
   // El piso y los estantes del esquinero salen en dos piezas rectangulares
   // que forman una L, no un cuadrado entero: un cajon de rincon de verdad
-  // no aprovecha el fondo mas alejado del vertice. SUPUESTO, para
-  // simplificar el corte por ahora: cada brazo mide la mitad del ancho
-  // util (54,2 / 2 = 27,1).
-  const BRAZO = 54.2 / 2
+  // no aprovecha el fondo mas alejado del vertice. Mision L: el corte ya no
+  // parte el cuadrado a la mitad, usa la profundidad del OTRO brazo, neta de
+  // sus dos laterales (brazoDeLOtroLado). Sin segundo tramo cae en la propia
+  // profundidad del mueble: 56 − 2 × 1,8 = 52,4.
+  const BRAZO = 56 - 2 * ESPESOR
 
   test('el piso sale en dos piezas que forman una L, no un cuadrado', () => {
     const piezas = piezasDeMueble(esquinero())
@@ -402,6 +403,47 @@ describe('cuerpo esquinero', () => {
     expect(anchos[1]).toBe(54.2)
     const areaTotal = piso.reduce((a, p) => a + p.caja.w * p.caja.d, 0)
     expect(areaTotal).toBeLessThan(54.2 * 56)
+  })
+
+  test('con dos brazos de profundidad distinta, el corte usa la del otro brazo (Mision L)', () => {
+    // Brazo 1 (el del esquinero) de 60, brazo 2 de 57: ya no hay un solo
+    // numero de "profundidad", asi que el piso no puede seguir partiendose a
+    // la mitad de su propio ancho.
+    const m: Mueble = {
+      nombre: 'Esquinero en L',
+      alto: 200,
+      profundidad: 60,
+      exteriorRevestido: false,
+      cierreSuavePuertas: false,
+      cierreSuaveCajones: false,
+      llevaManijas: false,
+      tramos: [
+        {
+          cuerpos: [cuerpoVacio('c', 'esquinero', 90)],
+          uniones: [],
+          extremoIzq: 'oculto',
+          extremoDer: 'visible',
+          profundidad: 60,
+        },
+        {
+          cuerpos: [cuerpoVacio('d', 'puertas', 72)],
+          uniones: [],
+          extremoIzq: 'oculto',
+          extremoDer: 'visible',
+          profundidad: 57,
+        },
+      ],
+    }
+    const piso = piezasDeMueble(m).filter((p) => p.tipo === 'piso' && p.cuerpoId === 'c')
+    expect(piso).toHaveLength(2)
+
+    const iw = 60 - ESPESOR // 58.2: unico lateral, el del vertice.
+    const brazo = 57 - 2 * ESPESOR // 53.4: la profundidad del brazo 2, neta de sus laterales.
+    const [angosta, ancha] = [...piso].sort((a, b) => a.caja.w - b.caja.w)
+    expect(ancha.caja.w).toBeCloseTo(iw, 10)
+    expect(ancha.caja.d).toBeCloseTo(brazo, 10)
+    expect(angosta.caja.w).toBeCloseTo(brazo, 10)
+    expect(angosta.caja.d).toBeCloseTo(60 - brazo, 10)
   })
 
   test('un solo lateral, el derecho: el interior llega hasta el vertice y no lo sobrepasa', () => {
@@ -433,6 +475,80 @@ describe('cuerpo esquinero', () => {
     conExtremoVisible.tramos[0].extremoIzq = 'visible'
     const laterales = piezasDeMueble(conExtremoVisible).filter((p) => p.tipo === 'lateral')
     expect(laterales.length).toBe(1)
+  })
+})
+
+describe('esquinero de un bajo mesada: las fajas tambien trazan la L (Mision L)', () => {
+  const bajoMesadaEsquinero = (): Mueble => ({
+    nombre: 'Bajo mesada esquinero',
+    arquetipo: 'bajo_mesada',
+    alto: 74,
+    profundidad: 56,
+    exteriorRevestido: false,
+    cierreSuavePuertas: false,
+    cierreSuaveCajones: false,
+    llevaManijas: false,
+    tramos: [
+      {
+        cuerpos: [cuerpoVacio('c', 'esquinero', 90)],
+        uniones: [],
+        extremoIzq: 'oculto',
+        extremoDer: 'visible',
+        profundidad: 56,
+      },
+    ],
+  })
+
+  test('emite cuatro fajas, no dos: una por frente y fondo de cada brazo', () => {
+    const piezas = piezasDeMueble(bajoMesadaEsquinero())
+    expect(piezas.filter((p) => p.tipo === 'techo')).toHaveLength(0)
+    const fajas = piezas.filter((p) => p.tipo === 'faja_superior')
+    expect(fajas).toHaveLength(4)
+    expect(fajas.filter((f) => f.espesorEje === 'z')).toHaveLength(2)
+    expect(fajas.filter((f) => f.espesorEje === 'x')).toHaveLength(2)
+    for (const f of fajas) {
+      expect(f.caja.y).toBe(74 - ALTO_FAJA_SUPERIOR)
+      expect(f.caja.h).toBe(ALTO_FAJA_SUPERIOR)
+      expect(f.visible).toBe(false)
+    }
+  })
+
+  test('las del brazo propio (eje z) van igual que en un cuerpo derecho, pero la del frente se acorta al brazo', () => {
+    const fajas = piezasDeMueble(bajoMesadaEsquinero()).filter((p) => p.tipo === 'faja_superior')
+    const deZ = fajas.filter((f) => f.espesorEje === 'z')
+    const fondo = deZ.find((f) => f.caja.z === 0)!
+    const frente = deZ.find((f) => f.caja.z !== 0)!
+
+    const iw = 54.2
+    const brazo = 56 - 2 * ESPESOR // 52.4: sin segundo tramo, cae en la propia profundidad.
+
+    expect(fondo.caja.w).toBe(iw)
+    expect(frente.caja.z).toBeCloseTo(56 - ESPESOR, 10)
+    expect(frente.caja.w).toBeCloseTo(brazo, 10)
+    // Mas corta que la de fondo: es la parte de la L que todavia tiene piso debajo.
+    expect(frente.caja.w).toBeLessThan(fondo.caja.w)
+  })
+
+  test('las del brazo vecino (eje x) bordean el otro lado del rincon', () => {
+    const fajas = piezasDeMueble(bajoMesadaEsquinero()).filter((p) => p.tipo === 'faja_superior')
+    const deX = fajas.filter((f) => f.espesorEje === 'x')
+    const fondo = deX.find((f) => f.caja.x === 0)!
+    const frente = deX.find((f) => f.caja.x !== 0)!
+
+    const brazo = 56 - 2 * ESPESOR // 52.4
+
+    // La de fondo va contra el vertice y corre toda la profundidad propia.
+    expect(fondo.caja.d).toBe(56)
+    // La del frente cierra el mismo escalon que el piso y los estantes.
+    expect(frente.caja.x).toBeCloseTo(brazo - ESPESOR, 10)
+    expect(frente.caja.d).toBeCloseTo(56 - brazo, 10)
+  })
+
+  test('un cuerpo esquinero sin techo tampoco lleva faja', () => {
+    const m = bajoMesadaEsquinero()
+    m.tramos[0].cuerpos[0].llevaTecho = false
+    const piezas = piezasDeMueble(m)
+    expect(piezas.some((p) => p.tipo === 'techo' || p.tipo === 'faja_superior')).toBe(false)
   })
 })
 

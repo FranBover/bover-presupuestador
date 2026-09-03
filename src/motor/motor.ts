@@ -83,6 +83,27 @@ export function anchoUtilDe(cuerpo: Cuerpo, profundidad: number): number {
 }
 
 /**
+ * Cuanto entra el otro brazo de la esquina en el cuadrado de este cuerpo,
+ * ya neto de sus dos laterales.
+ *
+ * Mision L: antes del segundo tramo tener su propia profundidad, el unico
+ * numero disponible para partir el cuadrado del esquinero era el propio
+ * ancho, y la mitad era la unica forma razonable de partirlo sin un dato
+ * real (Mision 4: "no sale de ningun presupuesto real"). Con
+ * `Tramo.profundidad` por brazo, el numero real existe: es lo que el otro
+ * brazo ocupa del rincon, `profundidadOtroBrazo`, menos sus dos laterales.
+ *
+ * Clampeado, no descartado: el motor informa, no bloquea (CLAUDE.md). Si el
+ * otro brazo mide menos que dos espesores o mas que el propio cuadrado, el
+ * numero no tiene sentido fisico, pero el despiece tiene que seguir dando un
+ * rectangulo valido en vez de romperse.
+ */
+function brazoDeLOtroLado(profundidadOtroBrazo: number, ancho: number, profundo: number): number {
+  const interior = profundidadOtroBrazo - 2 * ESPESOR
+  return Math.min(Math.max(interior, 0), ancho, profundo)
+}
+
+/**
  * El piso o un estante del esquinero, en dos piezas rectangulares que forman
  * una L en vez de un solo cuadrado.
  *
@@ -90,19 +111,21 @@ export function anchoUtilDe(cuerpo: Cuerpo, profundidad: number): number {
  * cajon de rincon de verdad no aprovecha el cuadrado entero: el fondo mas
  * alejado del vertice queda inutilizable. No hay forma de representar una L
  * con una sola pieza rectangular -el plan de corte solo entiende
- * rectangulos-, asi que se simplifica en dos: un brazo por pared, del mismo
- * ancho.
+ * rectangulos-, asi que se simplifica en dos.
  *
- * SUPUESTO, para simplificar el corte por ahora: cada brazo mide la mitad
- * de `ancho`. No sale de ningun presupuesto real, es una forma razonable de
- * partir el cuadrado en L y no un numero medido.
+ * `brazo` (ya clampeado por `brazoDeLOtroLado`) es cuanto entra el OTRO
+ * brazo de la esquina: la primera pieza cubre el ancho entero hasta esa
+ * profundidad -la franja que el otro brazo alcanza a cubrir tambien-, y la
+ * segunda cubre lo que sigue de profundidad, pero solo en el ancho que
+ * todavia esta cerca del vertice. Lo que queda afuera de las dos -lejos del
+ * vertice Y lejos de la pared- es el rincon inutilizable de siempre.
  */
 function piezasDeLaLDeEsquinero(
   ix: number,
   ancho: number,
   profundo: number,
+  brazo: number,
 ): { x: number; z: number; w: number; d: number }[] {
-  const brazo = ancho / 2
   return [
     { x: ix, z: 0, w: ancho, d: brazo },
     { x: ix, z: brazo, w: brazo, d: profundo - brazo },
@@ -143,6 +166,11 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
   tramo.cuerpos.forEach((cuerpo, i) => {
     const esquinero = cuerpo.tipo === 'esquinero'
     const anchoUtil = anchoUtilDe(cuerpo, prof)
+    // Mision L: la profundidad del otro brazo, para partir el cuadrado del
+    // esquinero en la L de verdad y no a la mitad. Sin segundo tramo -o en
+    // cualquier cuerpo que no sea esquinero, donde no se usa- cae en la
+    // propia, que es el comportamiento de siempre.
+    const profundidadOtroBrazo = mueble.tramos[1]?.profundidad ?? tramo.profundidad
 
     // El esquinero vive siempre en el vertice de la esquina —es la unica forma
     // en que nace, `tramosDeEsquina` en mueble/logica.ts, y siempre como el
@@ -197,7 +225,8 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
 
     if (cuerpo.llevaPiso) {
       if (esquinero) {
-        for (const c of piezasDeLaLDeEsquinero(ix, iw, prof)) {
+        const brazo = brazoDeLOtroLado(profundidadOtroBrazo, iw, prof)
+        for (const c of piezasDeLaLDeEsquinero(ix, iw, prof, brazo)) {
           push('piso', cuerpo.id, { ...c, y: 0, h: ESPESOR }, 'y', false, false)
         }
       } else {
@@ -215,29 +244,95 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
         // de la placa. Las dos van arriba de todo (y = alto − alto de faja):
         // una pegada al fondo (z = 0) y la otra al frente, justo detrás de las
         // puertas (z = profundidad − ESPESOR).
-        push(
-          'faja_superior',
-          cuerpo.id,
-          { x: ix, y: alto - ALTO_FAJA_SUPERIOR, z: 0, w: iw, h: ALTO_FAJA_SUPERIOR, d: ESPESOR },
-          'z',
-          false,
-          false,
-        )
-        push(
-          'faja_superior',
-          cuerpo.id,
-          {
-            x: ix,
-            y: alto - ALTO_FAJA_SUPERIOR,
-            z: prof - ESPESOR,
-            w: iw,
-            h: ALTO_FAJA_SUPERIOR,
-            d: ESPESOR,
-          },
-          'z',
-          false,
-          false,
-        )
+        if (esquinero) {
+          // Mision L. El esquinero es un modulo en L, y sus fajas tienen que
+          // bordear los dos brazos, no solo el propio: cuatro listones en vez
+          // de dos, siguiendo el mismo corte que ya usan el piso y los
+          // estantes (`brazo`, `brazoDeLOtroLado`). Los dos primeros son los
+          // de siempre (fondo y frente del brazo propio, este ultimo acortado
+          // a `brazo` porque mas alla no hay piso debajo). Los otros dos son
+          // su espejo sobre el brazo vecino: contra el vertice (equivalente al
+          // "fondo", de canto en el eje x) y al frente de ESE brazo, cerrando
+          // el mismo escalon que el piso.
+          //
+          // SUPUESTO no verificado con Fernando: las dos "de fondo" se pisan
+          // un cuadrado de ESPESOR x ESPESOR justo en el vertice, porque ahi
+          // es donde de verdad se cruzan los dos brazos. Es la misma esquina
+          // que en la realidad se ingletea o se superpone; el motor la cobra
+          // dos veces por una superficie minima (unos pocos cm2) en vez de
+          // modelar el inglete.
+          const brazo = brazoDeLOtroLado(profundidadOtroBrazo, iw, prof)
+          push(
+            'faja_superior',
+            cuerpo.id,
+            { x: ix, y: alto - ALTO_FAJA_SUPERIOR, z: 0, w: iw, h: ALTO_FAJA_SUPERIOR, d: ESPESOR },
+            'z',
+            false,
+            false,
+          )
+          push(
+            'faja_superior',
+            cuerpo.id,
+            {
+              x: ix,
+              y: alto - ALTO_FAJA_SUPERIOR,
+              z: prof - ESPESOR,
+              w: brazo,
+              h: ALTO_FAJA_SUPERIOR,
+              d: ESPESOR,
+            },
+            'z',
+            false,
+            false,
+          )
+          push(
+            'faja_superior',
+            cuerpo.id,
+            { x: ix, y: alto - ALTO_FAJA_SUPERIOR, z: 0, w: ESPESOR, h: ALTO_FAJA_SUPERIOR, d: prof },
+            'x',
+            false,
+            false,
+          )
+          push(
+            'faja_superior',
+            cuerpo.id,
+            {
+              x: ix + brazo - ESPESOR,
+              y: alto - ALTO_FAJA_SUPERIOR,
+              z: brazo,
+              w: ESPESOR,
+              h: ALTO_FAJA_SUPERIOR,
+              d: prof - brazo,
+            },
+            'x',
+            false,
+            false,
+          )
+        } else {
+          push(
+            'faja_superior',
+            cuerpo.id,
+            { x: ix, y: alto - ALTO_FAJA_SUPERIOR, z: 0, w: iw, h: ALTO_FAJA_SUPERIOR, d: ESPESOR },
+            'z',
+            false,
+            false,
+          )
+          push(
+            'faja_superior',
+            cuerpo.id,
+            {
+              x: ix,
+              y: alto - ALTO_FAJA_SUPERIOR,
+              z: prof - ESPESOR,
+              w: iw,
+              h: ALTO_FAJA_SUPERIOR,
+              d: ESPESOR,
+            },
+            'z',
+            false,
+            false,
+          )
+        }
       } else {
         push(
           'techo',
@@ -252,7 +347,8 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
     for (let j = 0; j < cuerpo.estantes; j++) {
       const y = (alto * (j + 1)) / (cuerpo.estantes + 1)
       if (esquinero) {
-        for (const c of piezasDeLaLDeEsquinero(ix, iw, prof - 2)) {
+        const brazo = brazoDeLOtroLado(profundidadOtroBrazo, iw, prof - 2)
+        for (const c of piezasDeLaLDeEsquinero(ix, iw, prof - 2, brazo)) {
           push('estante', cuerpo.id, { ...c, y, h: ESPESOR }, 'y', false, false)
         }
         continue
