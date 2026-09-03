@@ -47,6 +47,7 @@ function tramo(anchoEspacio: number, cuerpos: TramoGuardado['cuerpos'] = []): Tr
     uniones: Array<'doble'>(Math.max(0, cuerpos.length - 1)).fill('doble'),
     extremoIzq: 'oculto',
     extremoDer: 'visible',
+    profundidad: PROFUNDIDAD,
   }
 }
 

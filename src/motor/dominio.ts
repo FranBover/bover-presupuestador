@@ -129,11 +129,24 @@ export interface Tramo {
   uniones: Union[]
   extremoIzq: Extremo
   extremoDer: Extremo
+  /**
+   * La profundidad de este tramo. Antes vivia solo en `Mueble`, pero un
+   * esquinero real tiene dos paredes de profundidad distinta -un brazo de
+   * 60 cm y otro de 57, por ejemplo-, y con una sola profundidad por mueble
+   * ese caso no se podia representar. La fuente de verdad geometrica es esta,
+   * no `Mueble.profundidad`.
+   */
+  profundidad: number
 }
 
 export interface Mueble {
   nombre: string
   alto: number
+  /**
+   * Transitoria: la fuente de verdad geometrica ahora es `Tramo.profundidad`.
+   * Queda aca para no romper a quien todavia arma un `Mueble` sin pasar por
+   * el puente de datos/conversion.ts.
+   */
   profundidad: number
   tramos: Tramo[]
   exteriorRevestido: boolean

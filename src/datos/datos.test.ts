@@ -621,6 +621,7 @@ function muebleGuardado(
         uniones: ['compartida'],
         extremoIzq: 'visible',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ],
     acabadoInterior,
@@ -878,8 +879,16 @@ describe('el total del presupuesto, calculado en memoria', () => {
           uniones: [],
           extremoIzq: 'oculto',
           extremoDer: 'visible',
+          profundidad: 56,
         },
-        { anchoEspacio: 28, cuerpos: [], uniones: [], extremoIzq: 'oculto', extremoDer: 'visible' },
+        {
+          anchoEspacio: 28,
+          cuerpos: [],
+          uniones: [],
+          extremoIzq: 'oculto',
+          extremoDer: 'visible',
+          profundidad: 56,
+        },
       ],
     })
 
@@ -900,6 +909,7 @@ describe('el total del presupuesto, calculado en memoria', () => {
           uniones: [],
           extremoIzq: 'oculto',
           extremoDer: 'visible',
+          profundidad: 56,
         },
       ],
     })

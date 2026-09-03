@@ -366,6 +366,7 @@ export function tramosDeEsquina(esquina: Esquina, idDelEsquinero: string): Tramo
       uniones: [],
       extremoIzq: extremos.izq,
       extremoDer: extremos.der,
+      profundidad: esquina.profundidad,
     },
     {
       anchoEspacio: anchos.tramo2,
@@ -373,6 +374,7 @@ export function tramosDeEsquina(esquina: Esquina, idDelEsquinero: string): Tramo
       uniones: [],
       extremoIzq: extremos.izq,
       extremoDer: extremos.der,
+      profundidad: esquina.profundidad,
     },
   ]
 }
@@ -571,6 +573,7 @@ const TRAMO_VACIO: TramoGuardado = {
   uniones: [],
   extremoIzq: 'visible',
   extremoDer: 'visible',
+  profundidad: 0,
 }
 
 /**

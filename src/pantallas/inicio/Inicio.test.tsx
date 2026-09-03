@@ -62,6 +62,7 @@ async function unMueble(): Promise<MuebleGuardado> {
         uniones: [],
         extremoIzq: 'visible',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ],
     acabadoInterior: blanco.id,

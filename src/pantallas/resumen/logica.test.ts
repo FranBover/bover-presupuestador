@@ -37,6 +37,7 @@ function unMueble(extra: Partial<MuebleGuardado> = {}): MuebleGuardado {
         uniones: [],
         extremoIzq: 'oculto',
         extremoDer: 'oculto',
+        profundidad: 56,
       },
     ],
     acabadoInterior: 'blanco',
@@ -86,6 +87,7 @@ describe('cotizarCadaMueble', () => {
           uniones: [],
           extremoIzq: 'oculto',
           extremoDer: 'oculto',
+          profundidad: 56,
         },
       ],
     })
@@ -120,6 +122,7 @@ describe('efectivoSinRedondear', () => {
           uniones: [],
           extremoIzq: 'oculto',
           extremoDer: 'oculto',
+          profundidad: 56,
         },
       ],
     })
@@ -144,6 +147,7 @@ describe('primeraFalla', () => {
           uniones: [],
           extremoIzq: 'oculto',
           extremoDer: 'oculto',
+          profundidad: 56,
         },
       ],
     })

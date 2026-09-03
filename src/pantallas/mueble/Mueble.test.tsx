@@ -396,6 +396,7 @@ describe('la esquina', () => {
           uniones: [],
           extremoIzq: 'oculto',
           extremoDer: 'visible',
+          profundidad: 56,
         },
         {
           anchoEspacio: 28,
@@ -403,6 +404,7 @@ describe('la esquina', () => {
           uniones: [],
           extremoIzq: 'oculto',
           extremoDer: 'visible',
+          profundidad: 56,
         },
       ],
     }

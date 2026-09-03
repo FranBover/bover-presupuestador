@@ -111,7 +111,8 @@ function piezasDeLaLDeEsquinero(
 
 export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
   const piezas: Pieza[] = []
-  const { alto, profundidad: prof, exteriorRevestido } = mueble
+  const { alto, exteriorRevestido } = mueble
+  const prof = tramo.profundidad
   const ultimo = tramo.cuerpos.length - 1
 
   const mat = (visible: boolean): Material =>
@@ -461,7 +462,7 @@ function piezasDeZocalo(tramo: Tramo, mueble: Mueble): Pieza[] {
   if (!mueble.llevaZocalo) return []
 
   const alto = mueble.alturaZocalo ?? ALTURA_ZOCALO
-  const largoTotal = anchoOcupado(tramo, mueble.profundidad)
+  const largoTotal = anchoOcupado(tramo, tramo.profundidad)
   if (alto <= 0 || largoTotal <= 0) return []
 
   // Lo mas largo que puede medir una tira: el lado largo de la placa menos lo
@@ -475,7 +476,7 @@ function piezasDeZocalo(tramo: Tramo, mueble: Mueble): Pieza[] {
   return Array.from({ length: cuantas }, (_, i) => ({
     tipo: 'zocalo' as const,
     cuerpoId: tramo.cuerpos[0]?.id ?? '',
-    caja: { x: i * largo, y: 0, z: mueble.profundidad, w: largo, h: alto, d: ESPESOR },
+    caja: { x: i * largo, y: 0, z: tramo.profundidad, w: largo, h: alto, d: ESPESOR },
     espesorEje: 'z' as const,
     visible: true,
     // A lo largo de la tira. Ver arriba: es una suposicion nuestra.
@@ -629,7 +630,7 @@ export function validarMueble(mueble: Mueble): Problema[] {
         })
       }
 
-      const anchoUtil = anchoUtilDe(cuerpo, mueble.profundidad)
+      const anchoUtil = anchoUtilDe(cuerpo, tramo.profundidad)
       if (anchoUtil <= interiorMinimo) {
         problemas.push({
           codigo: 'ancho_insuficiente',
@@ -662,19 +663,19 @@ export function validarMueble(mueble: Mueble): Problema[] {
             mensaje: `El cuerpo esquinero "${cuerpo.id}" no tiene ancho de puerta. Lo escribe Fernando a mano, porque parte del frente queda tapado por el retorno del cuerpo vecino.`,
             ...en,
           })
-        } else if (cuerpo.anchoPuertaEsquinero > mueble.profundidad) {
+        } else if (cuerpo.anchoPuertaEsquinero > tramo.profundidad) {
           problemas.push({
             codigo: 'puerta_esquinero_muy_ancha',
             gravedad: 'aviso',
-            mensaje: `La puerta del esquinero "${cuerpo.id}" mide ${cuerpo.anchoPuertaEsquinero} y el cuerpo solo ${mueble.profundidad} de frente.`,
+            mensaje: `La puerta del esquinero "${cuerpo.id}" mide ${cuerpo.anchoPuertaEsquinero} y el cuerpo solo ${tramo.profundidad} de frente.`,
             ...en,
           })
         }
-        if (cuerpo.ancho !== mueble.profundidad) {
+        if (cuerpo.ancho !== tramo.profundidad) {
           problemas.push({
             codigo: 'ancho_de_esquinero_ignorado',
             gravedad: 'aviso',
-            mensaje: `El cuerpo esquinero "${cuerpo.id}" tiene cargado un ancho de ${cuerpo.ancho}, pero se usa la profundidad del mueble, ${mueble.profundidad}. Ese ancho no se usa para nada.`,
+            mensaje: `El cuerpo esquinero "${cuerpo.id}" tiene cargado un ancho de ${cuerpo.ancho}, pero se usa la profundidad del tramo, ${tramo.profundidad}. Ese ancho no se usa para nada.`,
             ...en,
           })
         }

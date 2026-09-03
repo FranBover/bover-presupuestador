@@ -93,12 +93,21 @@ export function aMuebleDelMotor(guardado: MuebleGuardado, acabados: Acabado[]): 
     })
   }
 
+  // La profundidad ahora es del tramo, no del mueble (Mision L). El tramo[0]
+  // toma la del mueble; el tramo[1] -el segundo brazo de una esquina- toma
+  // profundidadBrazo2 si esta cargada, y si no la misma que el tramo[0]: es
+  // el comportamiento de siempre para los muebles que no son en L.
+  const tramos = guardado.tramos.map((tramo, i) => ({
+    ...tramo,
+    profundidad: i === 0 ? guardado.profundidad : guardado.profundidadBrazo2 ?? guardado.profundidad,
+  }))
+
   const mueble: Mueble = {
     nombre: guardado.nombre,
     arquetipo: guardado.arquetipo,
     alto: guardado.alto,
     profundidad: guardado.profundidad,
-    tramos: guardado.tramos,
+    tramos,
     exteriorRevestido,
     cierreSuavePuertas: guardado.cierreSuavePuertas,
     cierreSuaveCajones: guardado.cierreSuaveCajones,

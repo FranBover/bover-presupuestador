@@ -66,6 +66,15 @@ export interface MuebleGuardado {
   arquetipo: Arquetipo
   alto: number
   profundidad: number
+  /**
+   * La profundidad del segundo brazo, solo en esquina (`tramos.length > 1`).
+   * Un esquinero real puede tener dos paredes de profundidad distinta -un
+   * brazo de 60 cm y otro de 57, por ejemplo-, y `profundidad` sola no
+   * alcanza para representarlo. Si no viene, `aMuebleDelMotor` usa
+   * `profundidad` tambien para el segundo tramo, que es el comportamiento de
+   * siempre.
+   */
+  profundidadBrazo2?: number
   tramos: TramoGuardado[]
   acabadoInterior: string
   acabadoExterior: string

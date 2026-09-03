@@ -496,6 +496,7 @@ describe('muebleDelFormulario', () => {
       uniones: ['doble' as const],
       extremoIzq: 'oculto' as const,
       extremoDer: 'visible' as const,
+      profundidad: 56,
     }
     const sin = quitarEsquinero(tramo)
     expect(sin.cuerpos.map((c) => c.id)).toStrictEqual(['a'])
@@ -538,6 +539,7 @@ describe('muebleDelFormulario', () => {
           uniones: [],
           extremoIzq: 'visible',
           extremoDer: 'visible',
+          profundidad: 56,
         },
       ],
     }
@@ -556,6 +558,7 @@ describe('muebleDelFormulario', () => {
           uniones: [],
           extremoIzq: 'visible',
           extremoDer: 'visible',
+          profundidad: 56,
         },
       ],
     }

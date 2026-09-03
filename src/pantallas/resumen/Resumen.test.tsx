@@ -39,6 +39,7 @@ function tramo(anchoEspacio: number, cuerpos: TramoGuardado['cuerpos'] = []): Tr
     uniones: [],
     extremoIzq: 'oculto',
     extremoDer: 'oculto',
+    profundidad: 56,
   }
 }
 

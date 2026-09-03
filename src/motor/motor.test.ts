@@ -126,6 +126,7 @@ describe('geometria del mueble', () => {
       uniones: ['doble', 'doble'],
       extremoIzq: 'oculto',
       extremoDer: 'visible',
+      profundidad: 56,
     }
     expect(contarLaterales(tramo)).toBe(6)
     expect(anchoOcupado(tramo, 56)).toBe(270)
@@ -141,6 +142,7 @@ describe('geometria del mueble', () => {
       uniones: ['compartida', 'compartida'],
       extremoIzq: 'oculto',
       extremoDer: 'visible',
+      profundidad: 56,
     }
     expect(contarLaterales(tramo)).toBe(4)
     expect(Math.round(anchoOcupado(tramo, 56) * 10) / 10).toBe(266.4)
@@ -152,6 +154,7 @@ describe('geometria del mueble', () => {
       uniones: [],
       extremoIzq: 'sin_lateral',
       extremoDer: 'visible',
+      profundidad: 56,
     }
     expect(contarLaterales(tramo)).toBe(1)
   })
@@ -173,6 +176,7 @@ describe('geometria del mueble', () => {
           uniones: ['compartida'],
           extremoIzq: 'visible',
           extremoDer: 'visible',
+          profundidad: 56,
         },
       ],
     }
@@ -240,6 +244,7 @@ describe('el bajo mesada no lleva techo: lleva dos fajas', () => {
         uniones: [],
         extremoIzq: 'visible',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ],
   })
@@ -293,6 +298,7 @@ describe('el bajo mesada no lleva techo: lleva dos fajas', () => {
           uniones: [],
           extremoIzq: 'visible',
           extremoDer: 'visible',
+          profundidad: 56,
         },
       ],
     }
@@ -330,6 +336,7 @@ describe('el bajo mesada no lleva techo: lleva dos fajas', () => {
           uniones: ['doble'],
           extremoIzq: 'visible',
           extremoDer: 'visible',
+          profundidad: 56,
         },
       ],
     }
@@ -361,6 +368,7 @@ describe('cuerpo esquinero', () => {
         uniones: [],
         extremoIzq: 'oculto',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ],
   })
@@ -443,6 +451,7 @@ describe('puertas del esquinero: dos hojas bi-fold', () => {
         uniones: [],
         extremoIzq: 'visible',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ],
     ...extraMueble,
@@ -496,6 +505,7 @@ describe('frentes vecinos', () => {
         uniones: [union],
         extremoIzq: 'visible',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ],
   })
@@ -561,6 +571,7 @@ describe('la caja interior del cajon', () => {
         uniones: [],
         extremoIzq: 'visible',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ],
     ...extra,
@@ -683,6 +694,7 @@ describe('validarMueble', () => {
     uniones,
     extremoIzq: 'visible',
     extremoDer: 'visible',
+    profundidad: 56,
   })
 
   const codigos = (m: Mueble) => validarMueble(m).map((p) => p.codigo)
@@ -769,6 +781,7 @@ describe('casos borde del despiece', () => {
     uniones: [],
     extremoIzq,
     extremoDer: 'visible',
+    profundidad: 56,
   })
 
   test('tramo de un solo cuerpo: dos laterales, sin uniones, y el frente entero', () => {
@@ -845,6 +858,7 @@ describe('una pieza que no entra en la placa', () => {
         uniones: [],
         extremoIzq: 'oculto',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ],
   })
@@ -985,6 +999,7 @@ describe('el zocalo', () => {
         uniones: ['doble'],
         extremoIzq: 'oculto',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ],
     ...extra,
@@ -1046,12 +1061,14 @@ describe('el zocalo', () => {
         uniones: ['doble'],
         extremoIzq: 'oculto',
         extremoDer: 'visible',
+        profundidad: 56,
       },
       {
         cuerpos: [cuerpoPorDefecto('g', 'puertas', 28)],
         uniones: [],
         extremoIzq: 'oculto',
         extremoDer: 'visible',
+        profundidad: 56,
       },
     ]
     expect(zocalosDe(m).map((z) => z.caja.w)).toStrictEqual([128, 28])
@@ -1116,6 +1133,7 @@ describe('anchoOcupado con esquinero', () => {
     uniones: ['doble', 'compartida'],
     extremoIzq: 'sin_lateral',
     extremoDer: 'oculto',
+    profundidad: 56,
   }
 
   test('descuenta el ancho cargado del esquinero y usa la profundidad', () => {
@@ -1147,6 +1165,7 @@ describe('anchoOcupado con esquinero', () => {
       uniones: ['compartida'],
       extremoIzq: 'visible',
       extremoDer: 'visible',
+      profundidad: 56,
     }
     expect(anchoOcupado(sinEsquinero, 56)).toBeCloseTo(178.2, 10)
   })
@@ -1179,6 +1198,7 @@ describe('multiplicador de mano de obra y escalon del 50 y 50', () => {
           uniones: [],
           extremoIzq: 'visible',
           extremoDer: 'visible',
+          profundidad: 56,
         },
       ],
     }
@@ -1243,7 +1263,9 @@ describe('valores por defecto por tipo de cuerpo', () => {
       cierreSuavePuertas: false,
       cierreSuaveCajones: false,
       llevaManijas: false,
-      tramos: [{ cuerpos: [q], uniones: [], extremoIzq: 'visible', extremoDer: 'visible' }],
+      tramos: [
+        { cuerpos: [q], uniones: [], extremoIzq: 'visible', extremoDer: 'visible', profundidad: 56 },
+      ],
     }
     expect(validarMueble(mueble).map((x) => x.codigo)).toContain('esquinero_sin_ancho_de_puerta')
   })
@@ -1271,6 +1293,7 @@ describe('valores por defecto por tipo de cuerpo', () => {
             uniones: [],
             extremoIzq: 'visible',
             extremoDer: 'visible',
+            profundidad: 56,
           },
         ],
       }
@@ -1299,11 +1322,12 @@ describe('descripcionMueble', () => {
     ...extra,
   })
 
-  const tramo = (cuerpos: Cuerpo[], uniones: Union[] = []): Tramo => ({
+  const tramo = (cuerpos: Cuerpo[], uniones: Union[] = [], profundidad = 56): Tramo => ({
     cuerpos,
     uniones,
     extremoIzq: 'visible',
     extremoDer: 'visible',
+    profundidad,
   })
 
   // El modulo del PDF de QTH, 09/06/2025: "un modulo de 120x74x56 con tres
@@ -1409,7 +1433,7 @@ describe('descripcionMueble', () => {
 
   test('el placard de Daniela Jerez sale con su nombre y sus tres medidas', () => {
     const placard = armar('Placard', 236, 60, [
-      tramo([{ ...cuerpoVacio('a', 'puertas', 180), puertas: 3, estantes: 4 }]),
+      tramo([{ ...cuerpoVacio('a', 'puertas', 180), puertas: 3, estantes: 4 }], [], 60),
     ])
     expect(descripcionMueble(placard)).toContain('Placard de 180×236×60')
   })

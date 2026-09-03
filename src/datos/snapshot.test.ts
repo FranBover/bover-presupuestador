@@ -26,6 +26,7 @@ function unMueble(id: string, extra: Partial<MuebleGuardado> = {}): MuebleGuarda
         uniones: [],
         extremoIzq: 'oculto',
         extremoDer: 'oculto',
+        profundidad: 56,
       },
     ],
     acabadoInterior: 'blanco',

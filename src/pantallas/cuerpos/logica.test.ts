@@ -69,7 +69,14 @@ function tramo(
   cuerpos: Cuerpo[] = [],
   uniones: Union[] = Array<Union>(Math.max(0, cuerpos.length - 1)).fill('doble'),
 ): TramoGuardado {
-  return { anchoEspacio, cuerpos, uniones, extremoIzq: 'oculto', extremoDer: 'visible' }
+  return {
+    anchoEspacio,
+    cuerpos,
+    uniones,
+    extremoIzq: 'oculto',
+    extremoDer: 'visible',
+    profundidad: PROFUNDIDAD,
+  }
 }
 
 function mueble(tramos: TramoGuardado[], profundidad = PROFUNDIDAD): MuebleGuardado {
