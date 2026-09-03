@@ -9,7 +9,7 @@ import {
   ALTO_PUERTA_TRES_BISAGRAS,
   ALTURA_ZOCALO,
   HOLGURA_FRENTE,
-  PROFUNDIDAD_FAJA_SUPERIOR,
+  ALTO_FAJA_SUPERIOR,
   PLACA_ALTO,
   KERF,
   type Cuerpo,
@@ -80,6 +80,33 @@ export function contarLaterales(tramo: Tramo): number {
 // necesite: duplicar la regla es lo que causo DEUDA-MOTOR 4.
 export function anchoUtilDe(cuerpo: Cuerpo, profundidad: number): number {
   return cuerpo.tipo === 'esquinero' ? profundidad : cuerpo.ancho
+}
+
+/**
+ * El piso o un estante del esquinero, en dos piezas rectangulares que forman
+ * una L en vez de un solo cuadrado.
+ *
+ * El esquinero real es un solo modulo en L que conecta ambos brazos, y un
+ * cajon de rincon de verdad no aprovecha el cuadrado entero: el fondo mas
+ * alejado del vertice queda inutilizable. No hay forma de representar una L
+ * con una sola pieza rectangular -el plan de corte solo entiende
+ * rectangulos-, asi que se simplifica en dos: un brazo por pared, del mismo
+ * ancho.
+ *
+ * SUPUESTO, para simplificar el corte por ahora: cada brazo mide la mitad
+ * de `ancho`. No sale de ningun presupuesto real, es una forma razonable de
+ * partir el cuadrado en L y no un numero medido.
+ */
+function piezasDeLaLDeEsquinero(
+  ix: number,
+  ancho: number,
+  profundo: number,
+): { x: number; z: number; w: number; d: number }[] {
+  const brazo = ancho / 2
+  return [
+    { x: ix, z: 0, w: ancho, d: brazo },
+    { x: ix, z: brazo, w: brazo, d: profundo - brazo },
+  ]
 }
 
 export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
@@ -168,20 +195,30 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
     const iw = anchoUtil - (esVerticeDeEsquina ? ESPESOR : 2 * ESPESOR)
 
     if (cuerpo.llevaPiso) {
-      push('piso', cuerpo.id, { x: ix, y: 0, z: 0, w: iw, h: ESPESOR, d: prof }, 'y', false, false)
+      if (esquinero) {
+        for (const c of piezasDeLaLDeEsquinero(ix, iw, prof)) {
+          push('piso', cuerpo.id, { ...c, y: 0, h: ESPESOR }, 'y', false, false)
+        }
+      } else {
+        push('piso', cuerpo.id, { x: ix, y: 0, z: 0, w: iw, h: ESPESOR, d: prof }, 'y', false, false)
+      }
     }
     if (cuerpo.llevaTecho) {
       if (mueble.arquetipo === 'bajo_mesada') {
         // Arriba va el marmol, apoyado en los laterales: no hay techo, hay dos
-        // fajas que dan escuadra y tope a las puertas, una al frente y otra al
-        // fondo. Mismo ancho que hubiera tenido el techo, misma altura de
-        // espesor, misma visibilidad y material: lo unico que cambia es la
-        // profundidad de cada una.
+        // fajas que dan escuadra y tope a las puertas. Van DE CANTO, no
+        // acostadas: paradas sobre su canto de ESPESOR, como un listón, para
+        // hacer de tope real a las puertas y de apoyo al mármol. Por eso el
+        // espesor de corte es el eje z (como el fondo) y no el y: lo que se
+        // corta de la placa es una tira de iw × ALTO_FAJA_SUPERIOR, del grosor
+        // de la placa. Las dos van arriba de todo (y = alto − alto de faja):
+        // una pegada al fondo (z = 0) y la otra al frente, justo detrás de las
+        // puertas (z = profundidad − ESPESOR).
         push(
           'faja_superior',
           cuerpo.id,
-          { x: ix, y: alto - ESPESOR, z: 0, w: iw, h: ESPESOR, d: PROFUNDIDAD_FAJA_SUPERIOR },
-          'y',
+          { x: ix, y: alto - ALTO_FAJA_SUPERIOR, z: 0, w: iw, h: ALTO_FAJA_SUPERIOR, d: ESPESOR },
+          'z',
           false,
           false,
         )
@@ -190,13 +227,13 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
           cuerpo.id,
           {
             x: ix,
-            y: alto - ESPESOR,
-            z: prof - PROFUNDIDAD_FAJA_SUPERIOR,
+            y: alto - ALTO_FAJA_SUPERIOR,
+            z: prof - ESPESOR,
             w: iw,
-            h: ESPESOR,
-            d: PROFUNDIDAD_FAJA_SUPERIOR,
+            h: ALTO_FAJA_SUPERIOR,
+            d: ESPESOR,
           },
-          'y',
+          'z',
           false,
           false,
         )
@@ -213,6 +250,12 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
     }
     for (let j = 0; j < cuerpo.estantes; j++) {
       const y = (alto * (j + 1)) / (cuerpo.estantes + 1)
+      if (esquinero) {
+        for (const c of piezasDeLaLDeEsquinero(ix, iw, prof - 2)) {
+          push('estante', cuerpo.id, { ...c, y, h: ESPESOR }, 'y', false, false)
+        }
+        continue
+      }
       push(
         'estante',
         cuerpo.id,
@@ -258,14 +301,24 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
       // El ancho lo escribe Fernando a mano, porque parte del frente queda
       // tapado por el retorno del cuerpo vecino. Se respeta tal cual: solo se
       // ubica desde el limite que corresponde.
-      push(
-        'frente_puerta',
-        cuerpo.id,
-        { x: frenteIzq, y: 0, z: zFrente, w: cuerpo.anchoPuertaEsquinero, h: alto, d: ESPESOR },
-        'z',
-        true,
-        true,
-      )
+      //
+      // El esquinero real es un solo modulo en L, y su frente no es una
+      // puerta simple: son dos hojas -una puerta de rincon, bi-fold, que se
+      // pliega para entrar y salir del hueco- asi que emite dos
+      // frente_puerta en vez de uno, repartiendo el ancho a mano mitad y
+      // mitad. bisagrasDe las fija en 4 en total, sin importar el alto: ver
+      // esa funcion.
+      const w = (cuerpo.anchoPuertaEsquinero - (PUERTAS_ESQUINERO - 1) * HOLGURA_FRENTE) / PUERTAS_ESQUINERO
+      for (let j = 0; j < PUERTAS_ESQUINERO; j++) {
+        push(
+          'frente_puerta',
+          cuerpo.id,
+          { x: frenteIzq + j * (w + HOLGURA_FRENTE), y: 0, z: zFrente, w, h: alto, d: ESPESOR },
+          'z',
+          true,
+          true,
+        )
+      }
     } else {
       for (let j = 0; j < cuerpo.puertas; j++) {
         // Entre dos puertas del mismo cuerpo va una holgura completa.
@@ -463,10 +516,19 @@ export function consumoPlacas(piezas: Pieza[]): ConsumoPlacas[] {
   }))
 }
 
+// El esquinero real es un solo modulo en L: su frente es una puerta de
+// rincon bi-fold, dos hojas que se pliegan para entrar y salir del hueco.
+// piezasDeTramo emite dos frente_puerta y bisagrasDe pone 4 bisagras fijas
+// -no 2 por hoja segun el alto-, sin importar cuan alto sea el mueble: es
+// el herraje de plegado del rincon, no el de una puerta comun.
+const PUERTAS_ESQUINERO = 2
+const BISAGRAS_ESQUINERO = 4
+
 export function puertasDe(cuerpo: Cuerpo): number {
-  // El esquinero lleva puertas: 0 porque su frente sale de
-  // anchoPuertaEsquinero. Se cuenta una sola vez, antes de cualquier bifurcacion.
-  return cuerpo.tipo === 'esquinero' && cuerpo.anchoPuertaEsquinero ? 1 : cuerpo.puertas
+  // El esquinero lleva puertas: PUERTAS_ESQUINERO, porque su frente sale de
+  // anchoPuertaEsquinero partido en dos hojas. Se cuenta una sola vez, antes
+  // de cualquier bifurcacion.
+  return cuerpo.tipo === 'esquinero' && cuerpo.anchoPuertaEsquinero ? PUERTAS_ESQUINERO : cuerpo.puertas
 }
 
 /**
@@ -487,6 +549,13 @@ export function bisagrasSugeridas(altoPuerta: number): number {
 
 export function bisagrasDe(cuerpo: Cuerpo, altoPuerta: number): number {
   const puertas = puertasDe(cuerpo)
+  if (cuerpo.tipo === 'esquinero' && cuerpo.anchoPuertaEsquinero) {
+    // BISAGRAS_ESQUINERO, no el calculo por altura: es el herraje de
+    // plegado del rincon, fijo, y no depende de cuan alta sea la puerta.
+    // Fernando lo sigue pudiendo corregir a mano con bisagrasPorPuerta,
+    // igual que cualquier otro cuerpo (principio de diseno de CLAUDE.md).
+    return cuerpo.bisagrasPorPuerta ? puertas * cuerpo.bisagrasPorPuerta : BISAGRAS_ESQUINERO
+  }
   return puertas * (cuerpo.bisagrasPorPuerta || bisagrasSugeridas(altoPuerta))
 }
 
@@ -916,7 +985,7 @@ export {
   FONDO_ESPESOR,
   ALTURA_ZOCALO,
   ALTO_PUERTA_TRES_BISAGRAS,
-  PROFUNDIDAD_FAJA_SUPERIOR,
+  ALTO_FAJA_SUPERIOR,
   PLACA_ANCHO,
   PLACA_ALTO,
   KERF,

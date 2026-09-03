@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { IconoOjo } from '../componentes/IconoOjo.tsx'
 import {
+  anchoOcupado,
   piezasDeMueble,
   type Cuerpo,
   type Material,
@@ -85,24 +86,36 @@ function rotarXZ(x: number, z: number, angulo: number): [number, number] {
   return [x * cos + z * sin, -x * sin + z * cos]
 }
 
+/** El giro y la traslación de mundo que le tocan a una pieza. Ver `origenDeTramo`. */
+interface Transformo {
+  angulo: number
+  ox: number
+  oz: number
+}
+
+function puntoMundo(x: number, z: number, t: Transformo): [number, number] {
+  const [rx, rz] = rotarXZ(x, z, t.angulo)
+  return [rx + t.ox, rz + t.oz]
+}
+
 /**
- * La caja envolvente, en coordenadas de mundo. `angulo` gira cada pieza antes
- * de acumularla: sin esto, el segundo tramo de una esquina —que gira 90°,
- * ver `anguloDelSegundoTramo`— se mediría con su ancho y su profundidad
- * cambiados de eje, y el encuadre de la cámara saldría mal para cualquier
- * mueble en L.
+ * La caja envolvente, en coordenadas de mundo. `transformo` gira y traslada
+ * cada pieza antes de acumularla: sin esto, el segundo tramo de una
+ * esquina —que gira 90° y se traslada, ver `origenDeTramo`— se mediría con
+ * su ancho y su profundidad cambiados de eje y en el lugar que no es, y el
+ * encuadre de la cámara saldría mal para cualquier mueble en L.
  *
  * Girar de a 90° exactos alcanza con dos esquinas opuestas de la caja: una
  * caja con los ejes alineados sigue con los ejes alineados despues de un
  * giro de 90/180/270°, asi que no hace falta rotar las cuatro.
  */
-function cajaEnvolvente(piezas: Pieza[], angulo: (pieza: Pieza) => number): Caja3D {
+function cajaEnvolvente(piezas: Pieza[], transformo: (pieza: Pieza) => Transformo): Caja3D {
   const caja: Caja3D = { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 }
   piezas.forEach((p, i) => {
     const { x, y, z, w, h, d } = p.caja
-    const a = angulo(p)
-    const [x1, z1] = rotarXZ(x, z, a)
-    const [x2, z2] = rotarXZ(x + w, z + d, a)
+    const t = transformo(p)
+    const [x1, z1] = puntoMundo(x, z, t)
+    const [x2, z2] = puntoMundo(x + w, z + d, t)
     const minX = Math.min(x1, x2)
     const maxX = Math.max(x1, x2)
     const minZ = Math.min(z1, z2)
@@ -290,19 +303,58 @@ export default function Escena3D({
     // linea recta. `tramoDeCuerpo` es lo que le falta a `Pieza`: el motor no
     // guarda de que tramo salio cada una, pero `mueble.tramos` si lo sabe.
     const tramoDeCuerpo = new Map<string, number>()
+    const cuerpoPorId = new Map<string, Cuerpo>()
     mueble.tramos.forEach((tramo, indiceTramo) => {
-      tramo.cuerpos.forEach((cuerpo) => tramoDeCuerpo.set(cuerpo.id, indiceTramo))
+      tramo.cuerpos.forEach((cuerpo) => {
+        tramoDeCuerpo.set(cuerpo.id, indiceTramo)
+        cuerpoPorId.set(cuerpo.id, cuerpo)
+      })
     })
     const esEnL = mueble.tramos.length === 2
     const anguloTramo2 = esEnL ? anguloDelSegundoTramo(orientacionEsquina) : 0
+
+    // Dónde ancla el segundo tramo, además de cuánto gira. El tramo 1 (el
+    // del esquinero) nunca se mueve.
+    //
+    // "Izquierda" gira -90° y ancla en el vértice del esquinero (x=0, z=0
+    // del tramo 1, motor.ts `esVerticeDeEsquina`): con ese signo, el ANCHO
+    // del tramo 2 se proyecta hacia +Z —se aleja de la pared del tramo 1,
+    // arrancando justo del vertice— y su PROFUNDIDAD hacia -X —se aleja del
+    // tramo 1 hacia el lado que no pisa nada—. Las dos caras que se tocan
+    // (el lado sin lateral del esquinero, x=0 del tramo 1 en Z ∈
+    // [0, profundidad], contra el fondo del tramo 2, X=0 en Z ∈
+    // [0, anchoOcupado(tramo2)]) quedan en el mismo plano de verdad, no solo
+    // tocandose en un punto.
+    //
+    // "Derecha" (el default) gira +90°, el signo opuesto, y con ESE giro la
+    // profundidad del tramo 2 se proyecta hacia +X en vez de -X: anclado en
+    // el mismo vértice se superpondría con el propio esquinero (mismo rango
+    // de X que el tramo 1). Por eso ancla en cambio en el otro extremo del
+    // tramo 1 en X —`anchoOcupado(tramo1)`, el final de esa pared, un lugar
+    // que no pisa nada— y, para que las caras se toquen a lo largo de un
+    // borde y no en un solo punto, en el ancho ENTERO del tramo 2 en Z: así
+    // la cara de atrás del tramo 2 (x local 0, el extremo mas lejano del
+    // vértice) queda pegada al plano Z=0 y el resto se acomoda hacia el
+    // mismo lado que el tramo 1, en vez de proyectarse para el lado
+    // contrario y solo tocarlo en la esquina.
+    const anchoTramo1 = esEnL ? anchoOcupado(mueble.tramos[0], mueble.profundidad) : 0
+    const anchoTramo2 = esEnL ? anchoOcupado(mueble.tramos[1], mueble.profundidad) : 0
+    const origenTramo2 =
+      orientacionEsquina === 'izquierda' ? { x: 0, z: 0 } : { x: anchoTramo1, z: anchoTramo2 }
+
+    const TRANSFORMO_IDENTIDAD: Transformo = { angulo: 0, ox: 0, oz: 0 }
+    function transformoDe(cuerpoId: string): Transformo {
+      if (tramoDeCuerpo.get(cuerpoId) !== 1) return TRANSFORMO_IDENTIDAD
+      return { angulo: anguloTramo2, ox: origenTramo2.x, oz: origenTramo2.z }
+    }
     function anguloDe(cuerpoId: string): number {
-      return tramoDeCuerpo.get(cuerpoId) === 1 ? anguloTramo2 : 0
+      return transformoDe(cuerpoId).angulo
     }
 
     // La caja envolvente sube antes del loop de mallas: la necesitan tanto el
     // encuadre de la cámara (mas abajo) como la direccion de despiece y la
     // bisagra de cada puerta (aca adentro).
-    const caja = cajaEnvolvente(piezas, (p) => anguloDe(p.cuerpoId))
+    const caja = cajaEnvolvente(piezas, (p) => transformoDe(p.cuerpoId))
     const centroX = (caja.minX + caja.maxX) / 2
     const centroZ = (caja.minZ + caja.maxZ) / 2
     const centroDespiece = new THREE.Vector3(centroX, mueble.alto / 2, centroZ)
@@ -347,11 +399,10 @@ export default function Escena3D({
     function bisagraIzquierda(pieza: Pieza): boolean {
       const grupo = puertasPorCuerpo.get(pieza.cuerpoId) ?? [pieza]
       if (grupo.length === 1) {
-        const angulo = anguloDe(pieza.cuerpoId)
-        const [xMundo] = rotarXZ(
+        const [xMundo] = puntoMundo(
           pieza.caja.x + pieza.caja.w / 2,
           pieza.caja.z + pieza.caja.d / 2,
-          angulo,
+          transformoDe(pieza.cuerpoId),
         )
         return xMundo < centroX
       }
@@ -428,17 +479,38 @@ export default function Escena3D({
       if (pieza.tipo === 'frente_puerta') {
         const izquierda = bisagraIzquierda(pieza)
         const bisagraXLocal = izquierda ? c.x : c.x + c.w
-        const [bisagraX, bisagraZ] = rotarXZ(bisagraXLocal, c.z + c.d / 2, angulo)
+        const [bisagraX, bisagraZ] = puntoMundo(
+          bisagraXLocal,
+          c.z + c.d / 2,
+          transformoDe(pieza.cuerpoId),
+        )
+
+        // La puerta de rincón del esquinero es bi-fold: dos hojas que,
+        // cerradas, quedan a 90° entre sí para cerrar visualmente la L
+        // (Tarea 3 / sesión). La hoja del vértice —la que hace bisagra
+        // contra el lado sin lateral, ver motor.ts `esVerticeDeEsquina`— es
+        // siempre la primera del grupo (`puertasPorCuerpo` ordena por x, y
+        // esa hoja arranca en frenteIzq, que coincide con el vértice): gira
+        // un extra de 90° sobre su propio reposo para plegarse hacia el
+        // hueco en vez de quedar coplanar con la otra hoja.
+        const cuerpoDeLaPuerta = cuerpoPorId.get(pieza.cuerpoId)
+        const grupoDeEstaPuerta = puertasPorCuerpo.get(pieza.cuerpoId) ?? [pieza]
+        const esHojaDelVerticeDelEsquinero =
+          cuerpoDeLaPuerta?.tipo === 'esquinero' &&
+          grupoDeEstaPuerta.length === 2 &&
+          grupoDeEstaPuerta.indexOf(pieza) === 0
+        const reposo = angulo + (esHojaDelVerticeDelEsquinero ? Math.PI / 2 : 0)
 
         // La puerta no gira sobre su propio centro: gira sobre el borde de la
         // bisagra. Un `Group` puesto justo ahí, con la malla corrida adentro,
         // es la forma estándar de rotar alrededor de un borde en vez del
-        // centro en three.js. `angulo` es el reposo del pivote —la pared a la
-        // que pertenece la puerta—; abrir y cerrar suma o resta a partir de
-        // ahí, nunca lo reemplaza (ver `animarPuerta`).
+        // centro en three.js. `reposo` es el descanso del pivote —la pared a
+        // la que pertenece la puerta, más el pliegue extra si es la hoja del
+        // vértice—; abrir y cerrar suma o resta a partir de ahí, nunca lo
+        // reemplaza (ver `animarPuerta`).
         const pivote = new THREE.Group()
         pivote.position.set(bisagraX, 0, bisagraZ)
-        pivote.rotation.y = angulo
+        pivote.rotation.y = reposo
         mesh.position.set(c.x + c.w / 2 - bisagraXLocal, c.y + c.h / 2, 0)
         pivote.add(mesh)
         grupo.add(pivote)
@@ -455,13 +527,13 @@ export default function Escena3D({
         infoPuertas.set(mesh, {
           pivote,
           abierta: false,
-          cerrado: angulo,
-          abierto: angulo + ANGULO_PUERTA_ABIERTA * signoBisagra,
+          cerrado: reposo,
+          abierto: reposo + ANGULO_PUERTA_ABIERTA * signoBisagra,
           cancelar: null,
         })
         objetosDePuertas.push(mesh)
       } else {
-        const [x, z] = rotarXZ(c.x + c.w / 2, c.z + c.d / 2, angulo)
+        const [x, z] = puntoMundo(c.x + c.w / 2, c.z + c.d / 2, transformoDe(pieza.cuerpoId))
         mesh.position.set(x, c.y + c.h / 2, z)
         mesh.rotation.y = angulo
         grupo.add(mesh)

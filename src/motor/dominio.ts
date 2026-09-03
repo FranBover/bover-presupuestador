@@ -239,9 +239,11 @@ export const FONDO_ESPESOR = 0.4
 
 // Un bajo mesada no lleva techo: arriba va el marmol, apoyado sobre los
 // laterales, y lo que da escuadra y tope a las puertas son dos fajas
-// estructurales, una al frente y otra al fondo. La profundidad de cada faja es
-// fija y no depende de la del mueble.
-export const PROFUNDIDAD_FAJA_SUPERIOR = 15
+// estructurales, una al frente y otra al fondo. Van de canto, no acostadas:
+// hacen de tope para las puertas y de apoyo para el marmol, así que el que
+// importa es su ALTO, no su profundidad -que es la del canto de la placa,
+// ESPESOR, fija sin importar la del mueble.
+export const ALTO_FAJA_SUPERIOR = 10
 
 // Que mueble es. Vive tambien en datos/tipos.ts (Arquetipo) sin que el motor
 // importe de aca: el motor es puro y no accede a datos (CLAUDE.md), asi que es

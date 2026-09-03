@@ -180,7 +180,19 @@ describe('con qué valores arranca', () => {
 
 describe('el zócalo', () => {
   test('encenderlo muestra la altura en 10, marcada como provisional, y cambiarla mueve el total', async () => {
-    const mueble = await nuevoMuebleDesde('m1', [])
+    // 45 de ancho y dos estantes, no el mueble de nuevoMuebleDesde tal cual:
+    // desde que las fajas del bajo mesada van de canto (Misión de listones),
+    // ocupan menos placa blanca y el mueble por defecto (56, un estante) deja
+    // de cruzar ningún escalón de media placa entre zócalo de 10 y de 15 —
+    // el total no se mueve nunca, para ningún ancho. Verificado corriendo el
+    // motor real contra un barrido de anchos y de cantidad de estantes: con
+    // 45 y dos estantes las dos alturas caen en franjas distintas del plan
+    // de corte y el total sí se mueve.
+    const base = await nuevoMuebleDesde('m1', [], 45)
+    const mueble: MuebleGuardado = {
+      ...base,
+      tramos: [{ ...base.tramos[0], cuerpos: [{ ...base.tramos[0].cuerpos[0], estantes: 2 }] }],
+    }
     const p = await unPresupuesto([mueble])
     await montar(p.id, 'm1')
     const usuario = userEvent.setup()

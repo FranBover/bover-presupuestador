@@ -23,7 +23,7 @@ import {
   ALTURA_ZOCALO,
   HOLGURA_FRENTE,
   ESPESOR,
-  PROFUNDIDAD_FAJA_SUPERIOR,
+  ALTO_FAJA_SUPERIOR,
   areaCorte,
   type Cuerpo,
   type Mueble,
@@ -250,26 +250,27 @@ describe('el bajo mesada no lleva techo: lleva dos fajas', () => {
     expect(piezas.filter((p) => p.tipo === 'faja_superior').length).toBe(2)
   })
 
-  test('cada faja mide lo mismo de ancho que el techo, y 15 de profundidad', () => {
+  test('cada faja va de canto: mide lo mismo de ancho que el techo, 10 de alto y el espesor de la placa de profundidad', () => {
     const fajas = piezasDeMueble(bajoMesada()).filter((p) => p.tipo === 'faja_superior')
     const anchoDelTecho = 80 - 2 * ESPESOR
     for (const f of fajas) {
       expect(f.caja.w).toBe(anchoDelTecho)
-      expect(f.caja.d).toBe(PROFUNDIDAD_FAJA_SUPERIOR)
-      expect(f.caja.h).toBe(ESPESOR)
-      expect(f.espesorEje).toBe('y')
+      expect(f.caja.h).toBe(ALTO_FAJA_SUPERIOR)
+      expect(f.caja.d).toBe(ESPESOR)
+      expect(f.espesorEje).toBe('z')
       expect(f.visible).toBe(false)
       expect(f.vetaVertical).toBe(false)
       expect(f.material).toBe('blanca')
     }
   })
 
-  test('una faja va al frente (z = 0) y la otra al fondo', () => {
-    const zetas = piezasDeMueble(bajoMesada())
-      .filter((p) => p.tipo === 'faja_superior')
-      .map((p) => p.caja.z)
-      .sort((a, b) => a - b)
-    expect(zetas).toStrictEqual([0, 56 - PROFUNDIDAD_FAJA_SUPERIOR])
+  test('las dos fajas van arriba de todo, una pegada al fondo y la otra al frente, detrás de las puertas', () => {
+    const fajas = piezasDeMueble(bajoMesada()).filter((p) => p.tipo === 'faja_superior')
+    for (const f of fajas) {
+      expect(f.caja.y).toBe(74 - ALTO_FAJA_SUPERIOR)
+    }
+    const zetas = fajas.map((p) => p.caja.z).sort((a, b) => a - b)
+    expect(zetas).toStrictEqual([0, 56 - ESPESOR])
   })
 
   test('un cuerpo sin techo (llevaTecho: false) tampoco lleva faja', () => {
@@ -313,7 +314,7 @@ describe('el bajo mesada no lleva techo: lleva dos fajas', () => {
     const areaFajas = fajas.reduce((a, p) => a + areaCorte(p), 0)
     const anchoDelTecho = 80 - 2 * ESPESOR
     const areaTechoQueReemplazan = anchoDelTecho * 56
-    expect(areaFajas).toBeCloseTo(anchoDelTecho * PROFUNDIDAD_FAJA_SUPERIOR * 2, 10)
+    expect(areaFajas).toBeCloseTo(anchoDelTecho * ALTO_FAJA_SUPERIOR * 2, 10)
     expect(areaFajas).toBeLessThan(areaTechoQueReemplazan)
   })
 
@@ -370,11 +371,29 @@ describe('cuerpo esquinero', () => {
   // interior gana ese espesor: llega hasta el vertice en vez de retranquearse
   // de los dos lados.
 
-  test('piso, techo y estantes miden profundidad menos un espesor: el vertice no tiene lateral', () => {
+  test('el techo mide profundidad menos un espesor: el vertice no tiene lateral', () => {
     const piezas = piezasDeMueble(esquinero())
-    const interiores = piezas.filter((p) => ['piso', 'techo', 'estante'].includes(p.tipo))
-    expect(interiores.length).toBe(4)
-    for (const p of interiores) expect(p.caja.w).toBe(54.2)
+    const techo = piezas.filter((p) => p.tipo === 'techo')
+    expect(techo.length).toBe(1)
+    expect(techo[0].caja.w).toBe(54.2)
+  })
+
+  // El piso y los estantes del esquinero salen en dos piezas rectangulares
+  // que forman una L, no un cuadrado entero: un cajon de rincon de verdad
+  // no aprovecha el fondo mas alejado del vertice. SUPUESTO, para
+  // simplificar el corte por ahora: cada brazo mide la mitad del ancho
+  // util (54,2 / 2 = 27,1).
+  const BRAZO = 54.2 / 2
+
+  test('el piso sale en dos piezas que forman una L, no un cuadrado', () => {
+    const piezas = piezasDeMueble(esquinero())
+    const piso = piezas.filter((p) => p.tipo === 'piso')
+    expect(piso.length).toBe(2)
+    const anchos = piso.map((p) => p.caja.w).sort((a, b) => a - b)
+    expect(anchos[0]).toBeCloseTo(BRAZO, 10)
+    expect(anchos[1]).toBe(54.2)
+    const areaTotal = piso.reduce((a, p) => a + p.caja.w * p.caja.d, 0)
+    expect(areaTotal).toBeLessThan(54.2 * 56)
   })
 
   test('un solo lateral, el derecho: el interior llega hasta el vertice y no lo sobrepasa', () => {
@@ -382,15 +401,20 @@ describe('cuerpo esquinero', () => {
     const laterales = piezas.filter((p) => p.tipo === 'lateral')
     expect(laterales.length).toBe(1)
     const [der] = laterales
-    const piso = piezas.find((p) => p.tipo === 'piso')
+    const [piso] = piezas.filter((p) => p.tipo === 'piso')
     expect(piso?.caja.x).toBe(0)
     expect((piso?.caja.x ?? 0) + (piso?.caja.w ?? 0)).toBeCloseTo(der.caja.x, 10)
   })
 
-  test('el estante del esquinero se retranquea 2 cm como cualquier otro', () => {
+  test('cada estante sale en dos piezas y entre las dos siguen cubriendo el retranqueo de 2 cm', () => {
     const piezas = piezasDeMueble(esquinero())
-    const estante = piezas.find((p) => p.tipo === 'estante')
-    expect(estante?.caja.d).toBe(54)
+    const estantes = piezas.filter((p) => p.tipo === 'estante')
+    // 2 estantes (cuerpo.estantes) x 2 piezas cada uno, por la L.
+    expect(estantes.length).toBe(4)
+    const [primero, segundo] = estantes
+    expect(primero.caja.z).toBe(0)
+    expect(segundo.caja.z).toBeCloseTo(BRAZO, 10)
+    expect(segundo.caja.z + segundo.caja.d).toBeCloseTo(54, 10)
   })
 
   test('el lateral que falta no depende de extremoIzq: el vertice nunca lo lleva', () => {
@@ -404,12 +428,8 @@ describe('cuerpo esquinero', () => {
   })
 })
 
-describe('bisagras del esquinero', () => {
-  // Regresion de DEUDA-MOTOR 4. Sin el override explicito este test pasa en
-  // verde sin tocar el error, porque el camino sin override si contemplaba el
-  // esquinero. El atajo de bisagrasPorPuerta multiplicaba por cuerpo.puertas,
-  // que en un esquinero es 0, y devolvia 0 bisagras.
-  const conEsquinero = (extra: Partial<Cuerpo>): Mueble => ({
+describe('puertas del esquinero: dos hojas bi-fold', () => {
+  const conEsquinero = (extra: Partial<Cuerpo> = {}, extraMueble: Partial<Mueble> = {}): Mueble => ({
     nombre: 'Esquinero',
     alto: 74,
     profundidad: 56,
@@ -425,18 +445,33 @@ describe('bisagras del esquinero', () => {
         extremoDer: 'visible',
       },
     ],
+    ...extraMueble,
   })
 
-  test('sin override sugiere dos bisagras', () => {
-    expect(contarHerrajes(conEsquinero({})).bisagras).toBe(2)
+  test('emite dos frente_puerta, no uno, que se reparten el ancho a mitades', () => {
+    const puertas = piezasDeMueble(conEsquinero()).filter((p) => p.tipo === 'frente_puerta')
+    expect(puertas.length).toBe(2)
+    for (const p of puertas) expect(p.caja.w).toBeCloseTo(45 / 2, 10)
+    const anchoTotal = puertas.reduce((a, p) => a + p.caja.w, 0)
+    expect(anchoTotal).toBeCloseTo(45, 10)
   })
 
-  test('con bisagrasPorPuerta en 3 da 3, no 0', () => {
-    expect(contarHerrajes(conEsquinero({ bisagrasPorPuerta: 3 })).bisagras).toBe(3)
+  // Regresion de DEUDA-MOTOR 4: el atajo de bisagrasPorPuerta multiplicaba
+  // por cuerpo.puertas, que en un esquinero llegó a ser 0, y devolvía 0
+  // bisagras. Ahora, sin override, el esquinero fija 4 en total: es el
+  // herraje de plegado del rincón, no 2 por hoja según el alto.
+  test('sin override, siempre 4 bisagras en total, sin importar el alto', () => {
+    expect(contarHerrajes(conEsquinero({})).bisagras).toBe(4)
+    const alto = conEsquinero({}, { alto: 150 })
+    expect(contarHerrajes(alto).bisagras).toBe(4)
   })
 
-  test('la puerta del esquinero cuenta una manija', () => {
-    expect(contarHerrajes(conEsquinero({ bisagrasPorPuerta: 3 })).manijas).toBe(1)
+  test('con bisagrasPorPuerta en 3 da 6 (2 hojas), no 0', () => {
+    expect(contarHerrajes(conEsquinero({ bisagrasPorPuerta: 3 })).bisagras).toBe(6)
+  })
+
+  test('las dos hojas del esquinero cuentan dos manijas', () => {
+    expect(contarHerrajes(conEsquinero({ bisagrasPorPuerta: 3 })).manijas).toBe(2)
   })
 })
 
@@ -1411,11 +1446,11 @@ describe('descripcionMueble', () => {
     expect(descripcionMueble(m)).toContain('178×74×56')
   })
 
-  test('la puerta a mano del esquinero se cuenta como puerta', () => {
+  test('las dos hojas del esquinero se cuentan como dos puertas', () => {
     const m = armar('Módulo', 74, 56, [
       tramo([{ ...cuerpoVacio('c', 'esquinero', 56), anchoPuertaEsquinero: 45 }]),
     ])
-    expect(descripcionMueble(m)).toContain('una puerta')
+    expect(descripcionMueble(m)).toContain('dos puertas')
   })
 
   test('las terminaciones que el motor conoce van al final', () => {
