@@ -27,8 +27,9 @@ export type Arquetipo = 'placard' | 'bajo_mesada' | 'alacena' | 'comoda' | 'cajo
  *
  * Puramente visual: no mueve ningún precio ni ningún corte, así que el motor
  * no la conoce (CLAUDE.md, el motor es puro). La usa la vista 3D para dibujar
- * la L de verdad en vez de una línea recta —`anguloDelSegundoTramo` en
- * conversion.ts— y solo tiene sentido cuando `tramos.length > 1`.
+ * la L hacia el lado que corresponde —`planta` en superpuestas/planta.ts:
+ * "derecha" es el espejo del conjunto— y solo tiene sentido cuando
+ * `tramos.length > 1`.
  */
 export type OrientacionEsquina = 'izquierda' | 'derecha'
 

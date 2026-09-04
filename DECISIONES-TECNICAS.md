@@ -1023,6 +1023,10 @@ suyos:
   según la orientación, sin traducción a ningún tipo del motor. La aplica
   quien tiene los objetos de Three.js, `Escena3D.tsx`.
 
+> **Superado en la Misión L.** El giro era el error: ver "Al cerrar la Misión
+> L", más abajo. `anguloDelSegundoTramo` ya no existe; la geometría vive en
+> `superpuestas/planta.ts` y el segundo tramo se espeja, no se gira.
+
 **La aplicación es un giro sin traslación.** Los dos tramos de una esquina
 arrancan en el mismo vértice —el cuerpo esquinero, que solo vive en el
 primero (mueble/logica.ts, `tramosDeEsquina`)—, así que ese vértice ya es un
@@ -1062,6 +1066,87 @@ lo manda al lado espejado. El despiece, aplicado con el mueble entero
 seleccionado, separa los dos brazos en direcciones distintas: si la rotación
 no estuviera aplicada, las piezas del segundo tramo explotarían en la misma
 dirección que las del primero.
+
+### Al cerrar la Misión L: el rincón como L real, y la vista 3D que lo dibuja
+
+Tres commits: el motor con las pantallas 3 y 4, la vista 3D, y los documentos.
+`npm test` da 863 en verde.
+
+**El rincón es un solo módulo en L, y lo que ocupa sale de un solo lugar.**
+`medidasDelRincon` (motor.ts) es la única función que sabe cuánto ocupa el
+rincón sobre cada pared: el rincón ciego —que mide la profundidad de la OTRA
+pared sobre cada una— más la hoja de esa pared. De ahí leen el despiece, los
+contadores de la pantalla 4 y la planta de la vista 3D. Antes había un
+cuadrado de `profundidad × profundidad` escrito en tres lugares distintos, y
+la Misión 3 le había agregado encima una L a medias —el piso partido a la mitad
+a ciegas— y dos hojas giradas a mano en la vista 3D. ESPECIFICACION §5.2 tiene
+la geometría entera; DEUDA-MOTOR §21, el diagnóstico.
+
+**La profundidad de cada tramo tiene una sola regla de lectura.**
+`profundidadDelTramo` (conversion.ts): el tramo 0 tiene la del mueble, el
+tramo 1 la de `profundidadBrazo2` si está, y si no la del mueble. La usan el
+motor —vía `aMuebleDelMotor`— y la pantalla 4. Antes la pantalla leía
+`tramo.profundidad` de lo guardado, y los muebles de antes de que se
+persistiera la tienen en `undefined` o en `0`: era el "Profundidad pared 1:
+0 cm" de la tarjeta del rincón. La pantalla 3 la escribe igual en cada tramo,
+para que lo guardado no mienta, pero nadie la lee de ahí.
+
+**La geometría de la vista 3D vive en `superpuestas/planta.ts`, pura.** Dónde
+va cada pieza en el mundo, de qué lado cuelga cada puerta y cómo se pliega la
+del rincón, sin una línea de Three.js, probado con números en
+`planta.test.ts`. `Escena3D.tsx` solo arma las mallas donde la planta dice.
+Es la misma separación que el motor: lo que se puede probar con un `expect`
+no se prueba mirando una pantalla.
+
+**El segundo tramo se espeja, no se gira.** En el modelo los dos tramos
+"arrancan en el vértice": el `x = 0` de cada uno es el rincón. Para la pared
+2 eso significa que su ancho corre a lo largo de +z y su frente mira hacia
++x, hacia adentro de la cocina. Un giro de 90° no puede dar las dos cosas a
+la vez —gira el ancho hacia +z y el frente queda mirando hacia afuera, o al
+revés—, y eso era exactamente lo que se veía: un mueble mirando para un lado
+y el otro para el otro. Lo que corresponde es cambiar los ejes, x por z: una
+reflexión. Como todas las piezas son cajas alineadas a los ejes, una caja
+reflejada sigue siendo una caja, solo cambian de lugar sus medidas.
+`orientacionEsquina` sigue existiendo con el mismo significado para Fernando:
+"derecha" es el espejo en x del conjunto entero, bisagras incluidas, que es lo
+que es una cocina en L dada vuelta.
+
+**Cada puerta lleva su bisagra, su frente y su sentido, en el mundo.**
+`PuertaEnPlanta`: el punto de la bisagra, hacia dónde mira el frente (el
+ángulo θ tal que la normal es `(sin θ, cos θ)`), hacia qué lado del pivote se
+extiende la hoja (`sentido`, ±1) y cuánto gira al abrirse (`apertura`, con
+signo). Con eso un `Group` en la bisagra girado `frente`, y adentro una caja
+de `largo × alto × ESPESOR` corrida `sentido · largo / 2`, reproducen la pieza
+del motor sin ningún caso especial por pared. Espejar es negar `bisagraX`,
+`frente`, `sentido` y `apertura`.
+
+**La puerta del rincón es plegable, y las dos hojas se mueven juntas.** La
+hoja de la pared 1 cuelga del mueble en la punta de su brazo y gira un cuarto
+de vuelta hacia adentro. La de la pared 2 cuelga de la primera —su pivote es
+hijo del pivote de aquella, `colgadaDe`— en el vértice de adentro, y al abrir
+se pliega sobre ella hasta quedarle a `ANGULO_ENTRE_HOJAS_PLEGADAS` (20°): las
+dos salen juntas hacia la cocina como un libro entreabierto, que es lo que se
+ve en la foto. Tocar cualquiera de las dos anima a las dos (`ligadas` en
+`InfoPuerta`). Qué hoja va bisagrada al mueble es una elección de dibujo y
+está preguntada en PREGUNTAS-FERNANDO.
+
+**La cámara arranca del lado de la cocina.** `ladoDeLaCocina(orientacion)`,
+en planta.ts, dice de qué lado de x están los frentes; con "derecha" —el
+default— es −x, y la cámara del hito 5 estaba fija en +x: se veía el mueble
+desde atrás de la pared 2.
+
+**La "pieza suelta" delante del rincón era la sombra.** La cámara de sombras
+de una `DirectionalLight` nace con un encuadre de 10 × 10 unidades —10 cm,
+acá—, así que la sombra del mueble solo se dibujaba en un cuadradito en el
+centro del piso, con borde y todo. Estaba desde el hito 5, en las capturas de
+la Misión 2 también. Ahora el encuadre escala con el radio del mueble, igual
+que la cámara y el despiece.
+
+**Lo que quedó sin tocar, a propósito.** El estado `puertasAbiertas` del panel
+de controles no se reinicia cuando la escena se vuelve a armar por un cambio
+del mueble: el botón puede decir "Cerrar puertas" con las puertas recién
+dibujadas cerradas. Es de antes de esta misión y no confunde el dibujo, solo
+la etiqueta; un toque lo sincroniza.
 
 ---
 

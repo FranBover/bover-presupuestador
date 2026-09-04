@@ -28,6 +28,7 @@ TARJETA         = + 20 %          (se aplica sobre el bancarizado)
 ALTO_PUERTA_TRES_BISAGRAS = 100 cm   (PROVISIONAL, no sale del cuaderno)
 HOLGURA_FRENTE            = 0 cm     (PROVISIONAL, luz entre frentes vecinos)
 ALTURA_ZOCALO             = 10 cm    (PROVISIONAL, no sale del cuaderno)
+ANCHO_PUERTA_RINCON_SUGERIDO = 45 cm (PROVISIONAL, con lo que nacen las hojas del rincón)
 ```
 
 `RECARGO_50_50` **no es un escalón de la cadena**: sale de `efectivo` y termina
@@ -73,7 +74,9 @@ pone tres cuando la puerta es grande, sin dar el número. Es una sugerencia que
 
 **El redondeo final del precio no es automático.** Se sugiere, decide Fernando. Es criterio comercial, no matemática.
 
-**La profundidad es constante dentro de un tramo.**
+**La profundidad es constante dentro de un tramo.** Cada tramo tiene la suya: la pared 2 de una esquina puede ser distinta.
+
+**El rincón es un solo módulo en L**: el rincón ciego del vértice, que mide la profundidad de la *otra* pared sobre cada una, más un brazo por pared del ancho de su hoja. Lo que ocupa sale de `medidasDelRincon` y de ningún otro lado.
 
 ## Principio de diseño
 

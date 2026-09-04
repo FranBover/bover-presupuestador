@@ -76,7 +76,13 @@ Es solo cómo se muestra: lo que se guarda son los dígitos pelados, así que co
 
 **¿Alguna vez pone las puertas embutidas en vez de superpuestas?** Asumimos superpuestas siempre, que es lo que se ve en las fotos.
 
-**El estante de un cuerpo esquinero, ¿lo cortás rectangular o en L siguiendo el rincón?** Para contar placas da casi igual, porque sale del rectángulo que lo contiene, pero cambia el dibujo.
+**El estante del rincón lo asumimos en L, en dos rectángulos, como el piso.** Es lo que se ve en la foto del rincón armado. Si lo cortás de otra forma, cambia el dibujo y unos centímetros de placa, no el precio.
+
+**Las hojas de la puerta del rincón nacen en 45 cm cada una.** Es un número nuestro: no sale de ningún presupuesto. La app lo acota a lo que entra en cada brazo y vos lo corregís tocando el rincón. ¿Cuánto hacés de ancho cada hoja, normalmente?
+
+**¿Qué hoja de la puerta del rincón va bisagrada al mueble?** La app dibuja la de la pared 1 colgada del lateral de su brazo y la de la pared 2 plegándose sobre ella. Es solo para la vista 3D, no cambia ningún número. Si las armás al revés, se da vuelta.
+
+**La segunda hoja del rincón la cortamos un espesor más angosta que el ancho cargado**, porque arranca detrás del canto de la primera. Si vos las cortás las dos enteras y resolvés el encuentro de otra forma, es 1,8 cm de placa: no mueve el precio, pero conviene saberlo.
 
 **¿Cuánto mide de alto el zócalo?** Sabemos que lo cortás de la misma placa y que corre solo por el frente —con eso ya entra en la cuenta de placas, que antes no entraba—, pero no cuánto mide. Está puesto en 10 cm, que es una suposición nuestra: no aparece en ninguna hoja del cuaderno.
 

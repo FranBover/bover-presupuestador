@@ -19,6 +19,10 @@ vuelta, que apareció usando la pantalla 4). §14, §19 y §20 son todos del mis
 lado: cómo se cobra la placa. Los huecos de documentos del final se van cerrando
 a medida que aparecen. `npm test` da 606 en verde.
 
+Al cerrar la Misión L (septiembre de 2026): **§21 resuelto** —el rincón es un
+solo módulo en L y §3 quedó superado por eso, ver la nota al pie de §3—.
+`npm test` da 863 en verde.
+
 ---
 
 ## Bloquean el port
@@ -73,6 +77,12 @@ decidir cuál vale y corregir el documento perdedor.
 Efecto secundario del mismo bloque: el `ancho` que se cargue para un cuerpo
 esquinero se descarta en silencio, porque `anchoUtil` pasa a ser la
 profundidad. Si eso es lo correcto, la interfaz no tiene que pedir ese ancho.
+
+> **Superado en la Misión L.** El esquinero ya no es un cuadrado de
+> `profundidad × profundidad`: es un módulo en L, y lo que ocupa sale de
+> `medidasDelRincon`. Ver §21. El aviso `ancho_de_esquinero_ignorado` se fue
+> con el cuadrado: el `ancho` cargado del esquinero no se usa para nada y ya
+> nada lo compara contra la profundidad.
 
 ### 4 · Un esquinero con bisagras corregidas a mano se queda sin bisagras
 
@@ -524,6 +534,45 @@ No cambia ninguna de las tres salidas de arriba ni la pregunta de prioridad 1.
 Lo agrego porque **amplía el alcance del defecto**: no es solo "los paneles", es
 todo lo que se corta de placa, y ahora que la pantalla de contenido existe
 Fernando lo va a ver más seguido.
+
+### 21 · El rincón era un cuadrado, y el rincón real es una L
+
+> **RESUELTO** en la Misión L (septiembre de 2026), en tres commits: motor y
+> pantallas 3 y 4, y después la vista 3D.
+
+El esquinero se modelaba como un cuadrado de `profundidad × profundidad` metido
+en la pared 1, con las dos hojas de la puerta emitidas pegadas en el frente de
+esa pared y giradas a mano en la vista 3D. El rincón que arma Fernando —la foto
+del taller— es otra cosa: **el rincón ciego del vértice más un brazo sobre cada
+pared, del ancho de la hoja de esa pared**, con el piso, el estante y las fajas
+siguiendo esa L y las dos hojas encontrándose en el vértice de adentro. Y el
+rincón ciego no es un cuadrado: mide, sobre cada pared, la profundidad de la
+**otra**, que es lo que los muebles de enfrente tapan.
+
+**Qué cambió en el motor.** `medidasDelRincon` es el único lugar que dice
+cuánto ocupa el rincón sobre cada pared (`pared1 = prof2 + puerta1`, `pared2 =
+prof1 + puerta2`); `anchoUtilDe` y `anchoOcupado` reciben la profundidad del
+brazo vecino, no la propia. `piezasDelRincon` emite los dos laterales en las
+puntas, el piso, el techo y cada estante en dos rectángulos, las cuatro fajas
+bordeando la L sin pisarse —la de fondo de la pared 2 arranca un espesor
+después del vértice, que era el "supuesto del inglete" que quedaba anotado—,
+la hoja 1 en el frente de la pared 1 y la hoja 2 en el de la pared 2, detrás
+del canto de la primera. El zócalo sigue el frente y no la pared: arranca en
+el vértice de adentro y dobla con el rincón. Un test verifica que ninguna pieza
+del rincón se pisa con otra. Se fueron `puerta_esquinero_muy_ancha` (la hoja es
+el brazo, y cuánto entra lo dice la pared) y `ancho_de_esquinero_ignorado`.
+
+**Lo que sigue provisional**, todo en `PREGUNTAS-FERNANDO.md`: el ancho con el
+que nacen las hojas (`ANCHO_PUERTA_RINCON_SUGERIDO = 45`), qué hoja va
+bisagrada al mueble (solo visual), que la segunda hoja se corta un espesor más
+angosta, y el estante en L.
+
+**Lo que no se tocó a propósito.** `frenteUtil` en mueble/logica.ts sigue
+siendo `brazoA + brazoB − profundidad`, que ESPECIFICACION §5.2 define como el
+largo por las paredes con la esquina contada una vez; con dos profundidades
+distintas ese número usa la de la pared 1. Solo se muestra en el resumen de la
+pantalla 3. Y §19 sigue abierto: el zócalo del rincón se pisa con sus hojas
+igual que en cualquier otro cuerpo.
 
 ---
 

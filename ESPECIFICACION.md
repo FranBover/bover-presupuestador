@@ -235,7 +235,20 @@ no coincidiera con lo que ocupan las piezas en cuanto había un esquinero.
 
 **La profundidad es constante dentro de un tramo.** Si cambia, es otro tramo o directamente otro mueble. Por eso un bajo mesada de 56 y una alacena de 35 en la misma pared son dos muebles.
 
-**Cuerpo esquinero.** Piso, techo y estantes ocupan un cuadrado de lado `profundidad`, pero como cualquier otro cuerpo van **entre los laterales**: miden `profundidad − 3,6`. No son cuadrados de `profundidad × profundidad` — esa redacción decía solamente que no es un rectángulo alargado, y el motor la tomó al pie de la letra, con lo cual el piso sobresalía 3,6 cm de sus propios laterales. Manda la regla general de §5.2. Los dos brazos de la L se miden **desde el vértice**, y se solapan en la esquina: el frente útil real es `brazoA + brazoB − profundidad`. El ancho de la puerta del esquinero lo escribe Fernando a mano, porque parte del frente queda tapado por el retorno del cuerpo vecino.
+**Cuerpo esquinero.** Es **un solo módulo en L**, como el que Fernando arma en el taller: el **rincón ciego** del vértice más un **brazo sobre cada pared**, del ancho de la hoja de la puerta de esa pared. El rincón ciego no es un cuadrado de `profundidad × profundidad`: mide la profundidad de la **otra** pared sobre cada una —es lo que los muebles de enfrente tapan—, así que con dos paredes de distinta profundidad es un rectángulo. Lo que el rincón ocupa sobre cada pared, medido desde el vértice, es
+
+```
+pared1 = profundidadPared2 + puerta1
+pared2 = profundidadPared1 + puerta2
+```
+
+y sale de un solo lugar, `medidasDelRincon` en `motor.ts`. De ahí leen el despiece, el contador de la pantalla 4 y la vista 3D.
+
+Las piezas: **dos laterales**, uno en la punta de cada brazo y ninguno en el vértice, donde la L sigue. **Piso, techo y estantes en dos rectángulos** que forman la L, entre los laterales como cualquier otro cuerpo, con el retranqueo de 2 cm en los dos frentes para los estantes. En un bajo mesada, **cuatro fajas** de canto bordeando la L, dos contra las paredes y dos por el frente encontrándose en el vértice de adentro. **Sin fondo**: se amura a las dos paredes. Y el frente es una **puerta plegable de dos hojas** que se encuentran en el vértice de adentro a 90°: la hoja 1 va en el plano del frente de la pared 1, desde el vértice de adentro hasta la punta de su brazo, tapando el lateral; la hoja 2 igual sobre la pared 2, arrancando detrás del canto de la primera, así que se corta un espesor más angosta que el ancho cargado. Lleva 4 bisagras fijas.
+
+Los anchos de las dos hojas son los únicos números del rincón que la app **sugiere en vez de calcular**: nacen en `ANCHO_PUERTA_RINCON_SUGERIDO` (45 cm, provisional), acotados en la pantalla 3 a lo que entra en cada pared, y Fernando los corrige en la hoja del rincón. Sin hoja no hay brazo: queda el rincón ciego cerrado por sus dos laterales, que es un rincón muerto de verdad.
+
+Los dos brazos de la L se miden **desde el vértice**, y se solapan en la esquina. En el PDF, el brazo de la pared sin esquinero es su ancho ocupado más lo que el rincón ocupa sobre esa pared, `pared2`. El largo de punta a punta por las paredes, con la esquina contada una sola vez, sigue siendo `brazoA + brazoB − profundidad`.
 
 **Regla de contenido.** Si un cuerpo tiene cajones, no tiene puertas. Si tiene estantes, puede tener puertas.
 
@@ -403,6 +416,18 @@ en 128 y 28, y el frente útil en 156.
 
 Si algún brazo es menor o igual a la profundidad, el cuerpo esquinero no entra y
 la pantalla lo dice con los dos números.
+
+La pared 2 puede tener **otra profundidad** —un brazo de 60 y otro de 57—, y se
+pide en un campo opcional al lado de los brazos: vacío es la misma del mueble.
+Se guarda en `MuebleGuardado.profundidadBrazo2` y en `Tramo.profundidad` de
+cada tramo; `profundidadDelTramo` (conversion.ts) es la única regla para
+leerla. El rincón ciego mide, sobre cada pared, la profundidad de la otra, así
+que el brazo A tiene que superar la profundidad de la pared 2 y el brazo B la
+de la pared 1.
+
+El esquinero nace con sus dos puertas sugeridas (§5.2), acotadas a lo que entra
+en cada pared: una hoja de 45 en un brazo que solo tiene 28 después del rincón
+ciego se pasaría de la pared antes de que Fernando toque nada.
 
 ### 6.4 Cuerpos
 
