@@ -109,6 +109,29 @@ export function agregarEnLaPared(indice: number): string {
   return `Agregar en la pared ${indice + 1}`
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// La tarjeta del rincón, Mision L
+//
+// Antes el rincón era el primer bloque de la Pared 1, igual que cualquier otra
+// sección. Con dos brazos que pueden tener profundidades distintas, mezclarlo
+// ahí ya no alcanza: hace falta un lugar propio, arriba de las dos paredes, que
+// diga las dos medidas de una vez. Estructuralmente nada cambió — sigue siendo
+// tramo[0].cuerpos[0] — esto es solo cómo se lo nombra en la tarjeta.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Las dos profundidades del rincón, una por pared. */
+export function profundidadesDelRincon(profundidadPared1: number, profundidadPared2: number): string {
+  return `Profundidad pared 1: ${enCentimetros(profundidadPared1)} cm · Profundidad pared 2: ${enCentimetros(profundidadPared2)} cm`
+}
+
+/** El nombre accesible de la tarjeta del rincón, para quien no ve el dibujo. */
+export function etiquetaDeLaTarjetaDelRincon(
+  profundidadPared1: number,
+  profundidadPared2: number,
+): string {
+  return `Editar el rincón. ${profundidadesDelRincon(profundidadPared1, profundidadPared2)}.`
+}
+
 /** Los seis tipos, dichos como se los nombra en la pantalla. */
 export const NOMBRE_DE_TIPO: Record<TipoCuerpo, string> = {
   puertas: 'Puertas',
@@ -147,7 +170,7 @@ export function tituloDeTramo(indice: number, cantidad: number, pared: number): 
     titulo: `Pared ${indice + 1} · ${medida}`,
     aclaracion:
       indice === 0
-        ? 'Arranca en el rincón, con la sección del rincón puesta.'
+        ? 'Arranca donde termina el rincón, que se configura arriba.'
         : 'Sigue por la otra pared, del otro lado del rincón.',
   }
 }
@@ -283,11 +306,16 @@ export const ANCHO_VACIO = 'Sin un número, el ancho queda como estaba.'
 export const ES_EL_RINCON =
   'Esta sección es el rincón de la esquina. No se cambia por otra: la puso la app al crear la esquina, en la pantalla anterior.'
 
-export const ETIQUETA_PUERTA_RINCON = 'Ancho de la puerta del rincón (cm)'
+// Mision L: el frente del rincón es una puerta de rincón bi-fold, dos hojas,
+// una por cada pared de la esquina. Los dos brazos pueden tener una
+// profundidad distinta, así que cada hoja se pregunta por separado en vez de
+// repartir un solo número a la mitad.
+export const ETIQUETA_PUERTA_RINCON_1 = 'Ancho puerta pared 1 (cm)'
+export const ETIQUETA_PUERTA_RINCON_2 = 'Ancho puerta pared 2 (cm)'
 
-/** Por qué se lo estamos preguntando. Una línea, y va arriba del campo. */
+/** Por qué se lo estamos preguntando. Una línea, y va arriba de los dos campos. */
 export const POR_QUE_LA_PUERTA_DEL_RINCON =
-  'Este es el único número del mueble que la app no puede sacar de ninguna otra medida: parte del frente del rincón queda tapado por el retorno de la sección de al lado, y cuánto queda tapado lo sabés vos.'
+  'Son los números del mueble que la app no puede sacar de ninguna otra medida: parte del frente del rincón queda tapado por el retorno de la sección de al lado, y cuánto queda tapado lo sabés vos.'
 
 /**
  * Lo que el motor tiene para decir de esta sección, dicho para Fernando.
@@ -477,6 +505,17 @@ export function notaDeBisagras(altoPuerta: number): string {
 export function volverALaSugerencia(altoPuerta: number): string {
   return `Volver a la sugerencia (${bisagrasSugeridas(altoPuerta)})`
 }
+
+/**
+ * Las bisagras del rincón, en vez del selector de siempre.
+ *
+ * El rincón no sugiere ni corrige: `bisagrasDe` (motor.ts) fija 4 en total,
+ * sin importar el alto ni `bisagrasPorPuerta` -es el herraje de plegado del
+ * rincón, no el de una puerta común- así que ofrecer "2 o 3 por puerta" acá
+ * estaría preguntando algo que el motor ya no escucha.
+ */
+export const BISAGRAS_DEL_RINCON =
+  'Este rincón lleva 4 bisagras bi-fold, ya incluidas en el cálculo.'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El total en vivo

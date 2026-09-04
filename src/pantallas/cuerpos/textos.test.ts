@@ -132,7 +132,7 @@ describe('el título de cada barra', () => {
   test('con dos paredes, cada una dice cuál es respecto del rincón', () => {
     expect(tituloDeTramo(0, 2, 128)).toStrictEqual({
       titulo: 'Pared 1 · 128 cm de pared',
-      aclaracion: 'Arranca en el rincón, con la sección del rincón puesta.',
+      aclaracion: 'Arranca donde termina el rincón, que se configura arriba.',
     })
     expect(tituloDeTramo(1, 2, 28)).toStrictEqual({
       titulo: 'Pared 2 · 28 cm de pared',

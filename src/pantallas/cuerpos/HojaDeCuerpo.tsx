@@ -30,6 +30,7 @@ import {
   anchoDelRincon,
   avisoDelAncho,
   avisoDelCuerpo,
+  BISAGRAS_DEL_RINCON,
   BORRAR,
   CON_FONDO,
   ETIQUETA_BISAGRAS,
@@ -37,7 +38,8 @@ import {
   ETIQUETA_ANCHO,
   ETIQUETA_DE_CAMPO,
   ETIQUETA_FONDO,
-  ETIQUETA_PUERTA_RINCON,
+  ETIQUETA_PUERTA_RINCON_1,
+  ETIQUETA_PUERTA_RINCON_2,
   ES_EL_RINCON,
   HUECO_VA_VACIO,
   NOMBRE_DE_TIPO,
@@ -144,15 +146,17 @@ export function HojaDeCuerpo({
               <p className="text-sm text-tinta-2">{ES_EL_RINCON}</p>
               <p className="text-sm text-tinta-2">{anchoDelRincon(mueble.profundidad)}</p>
 
-              <PuertaDelRincon
-                valor={escritoEn('puertaEsquinero', cuerpo.anchoPuertaEsquinero)}
+              <PuertasDelRincon
+                valor1={escritoEn('puertaEsquinero', cuerpo.anchoPuertaEsquinero)}
+                valor2={escritoEn('puertaEsquinero2', cuerpo.anchoPuertaEsquinero2)}
                 aviso={
                   avisos
                     .filter((codigo) => AVISOS_DE_LA_PUERTA.includes(codigo))
                     .map((codigo) => avisoDelCuerpo(codigo, mueble.profundidad))
                     .find((texto): texto is string => texto !== null) ?? null
                 }
-                alCambiar={(texto) => alEscribirMedida(cuerpo.id, 'puertaEsquinero', texto)}
+                alCambiar1={(texto) => alEscribirMedida(cuerpo.id, 'puertaEsquinero', texto)}
+                alCambiar2={(texto) => alEscribirMedida(cuerpo.id, 'puertaEsquinero2', texto)}
               />
             </>
           ) : (
@@ -337,22 +341,33 @@ function LoDemas({
           />
         ))}
 
-        <DosOpciones
-          etiqueta={ETIQUETA_FONDO}
-          opciones={[
-            { valor: true, nombre: CON_FONDO },
-            { valor: false, nombre: SIN_FONDO },
-          ]}
-          valor={cuerpo.llevaFondo}
-          alElegir={alCambiarFondo}
-        />
+        {/* El rincon no lleva fondo: se amura directo a las dos paredes de la
+            esquina, no hay pieza que lo cierre por atras (motor.ts lo ignora
+            para este tipo aunque el dato diga otra cosa). Ofrecer el
+            selector estaria preguntando algo que no cambia nada. */}
+        {!esRincon && (
+          <DosOpciones
+            etiqueta={ETIQUETA_FONDO}
+            opciones={[
+              { valor: true, nombre: CON_FONDO },
+              { valor: false, nombre: SIN_FONDO },
+            ]}
+            valor={cuerpo.llevaFondo}
+            alElegir={alCambiarFondo}
+          />
+        )}
 
         {/* Sin puertas no hay bisagras que contar. `puertasDe` y no
             `cuerpo.puertas` porque el rincon lleva una puerta en cuanto tiene
-            ancho de puerta, y esa tambien va con bisagras. */}
-        {puertasDe(cuerpo) > 0 && (
-          <Bisagras cuerpo={cuerpo} altoPuerta={altoPuerta} alCambiar={alCambiarBisagras} />
-        )}
+            ancho de puerta, y esa tambien va con bisagras. El rincon no
+            sugiere ni corrige -bisagrasDe fija 4 en total, el herraje de
+            plegado- asi que en vez del selector va un texto fijo. */}
+        {puertasDe(cuerpo) > 0 &&
+          (esRincon ? (
+            <p className="text-xs text-tinta-3">{BISAGRAS_DEL_RINCON}</p>
+          ) : (
+            <Bisagras cuerpo={cuerpo} altoPuerta={altoPuerta} alCambiar={alCambiarBisagras} />
+          ))}
 
         {/* El rincon no tiene ancho editable: el suyo es la profundidad del
             mueble, y por que no se toca ya esta dicho arriba de la hoja. */}
@@ -451,41 +466,61 @@ function Bisagras({
 }
 
 /**
- * El ancho de la puerta del rincon, y por que se lo estamos preguntando.
+ * Los anchos de las dos puertas del rincon, y por que se los estamos
+ * preguntando.
  *
- * **Es el unico numero del mueble que la app no puede calcular.** Todo lo demas
- * sale de otra medida: el ancho de un estante sale del ancho del cuerpo, el alto
- * de una puerta sale del alto del mueble. Este no sale de ninguna, porque parte
- * del frente del rincon queda tapado por el retorno del cuerpo vecino y cuanto
- * queda tapado depende de como se arma la esquina (ESPECIFICACION 5.2).
+ * **Son de los números del mueble que la app no puede calcular.** Todo lo
+ * demas sale de otra medida: el ancho de un estante sale del ancho del
+ * cuerpo, el alto de una puerta sale del alto del mueble. Estos no salen de
+ * ninguna, porque parte del frente del rincon queda tapado por el retorno
+ * del cuerpo vecino y cuanto queda tapado depende de como se arma la esquina
+ * (ESPECIFICACION 5.2). Mision L: son DOS numeros y no uno repartido a la
+ * mitad, porque cada hoja tapa el frente de un brazo y los dos brazos pueden
+ * no medir lo mismo.
  *
- * La explicacion va ARRIBA del campo y no abajo: sin ella, un campo vacio se lee
- * como un campo que falta llenar por olvido, y Fernando lo saltearia esperando
- * que la app lo complete sola como completa todo lo demas. Cuando lo saltea, la
- * puerta se cotiza en cero y el mueble sale por menos de lo que cuesta — que es
- * exactamente lo que venia pasando desde la 3.3, sin que nadie lo dijera.
+ * La explicacion va ARRIBA de los campos y no abajo: sin ella, un campo vacio
+ * se lee como un campo que falta llenar por olvido, y Fernando lo saltearia
+ * esperando que la app lo complete sola como completa todo lo demas. Cuando
+ * lo saltea la primera, la puerta se cotiza en cero y el mueble sale por
+ * menos de lo que cuesta — que es exactamente lo que venia pasando desde la
+ * 3.3, sin que nadie lo dijera. La segunda, en cambio, puede quedar vacia sin
+ * problema: cae en el ancho de la primera.
  */
-function PuertaDelRincon({
-  valor,
+function PuertasDelRincon({
+  valor1,
+  valor2,
   aviso,
-  alCambiar,
+  alCambiar1,
+  alCambiar2,
 }: {
-  valor: string
-  /** Lo que levanta `validarMueble` sobre esta puerta, ya traducido. */
+  valor1: string
+  valor2: string
+  /** Lo que levanta `validarMueble` sobre la primera puerta, ya traducido.
+   *  La segunda no tiene aviso propio: sin numero cae en el ancho de la
+   *  primera, que es un estado valido y no algo para avisar. */
   aviso: string | null
-  alCambiar: (texto: string) => void
+  alCambiar1: (texto: string) => void
+  alCambiar2: (texto: string) => void
 }) {
   return (
     <div>
       <p className="mb-2 text-sm text-tinta-2">{POR_QUE_LA_PUERTA_DEL_RINCON}</p>
-      <Campo
-        etiqueta={ETIQUETA_PUERTA_RINCON}
-        valor={valor}
-        alCambiar={alCambiar}
-        inputMode="numeric"
-        ayuda={aviso ?? undefined}
-        ayudaEsAviso
-      />
+      <div className="flex flex-col gap-3">
+        <Campo
+          etiqueta={ETIQUETA_PUERTA_RINCON_1}
+          valor={valor1}
+          alCambiar={alCambiar1}
+          inputMode="numeric"
+          ayuda={aviso ?? undefined}
+          ayudaEsAviso
+        />
+        <Campo
+          etiqueta={ETIQUETA_PUERTA_RINCON_2}
+          valor={valor2}
+          alCambiar={alCambiar2}
+          inputMode="numeric"
+        />
+      </div>
     </div>
   )
 }

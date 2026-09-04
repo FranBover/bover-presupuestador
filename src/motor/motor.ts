@@ -363,7 +363,11 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
       )
     }
 
-    if (cuerpo.llevaFondo) {
+    // El esquinero no lleva fondo: se amura directo a las dos paredes de la
+    // esquina, no hay pieza que lo cierre por atras. Es un hecho de la L, no
+    // una eleccion de Fernando, asi que se ignora `cuerpo.llevaFondo` para
+    // este tipo en vez de confiar en que la interfaz nunca lo ponga en true.
+    if (cuerpo.llevaFondo && !esquinero) {
       push(
         'fondo',
         cuerpo.id,
@@ -395,26 +399,36 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
     const anchoFrente = frenteDer - frenteIzq
 
     if (esquinero && cuerpo.anchoPuertaEsquinero) {
-      // El ancho lo escribe Fernando a mano, porque parte del frente queda
-      // tapado por el retorno del cuerpo vecino. Se respeta tal cual: solo se
-      // ubica desde el limite que corresponde.
+      // Los anchos los escribe Fernando a mano, porque parte del frente queda
+      // tapado por el retorno del cuerpo vecino y cuanto se tapa de cada lado
+      // depende de como se arma la esquina. Se respetan tal cual: solo se
+      // ubican desde el limite que corresponde.
       //
       // El esquinero real es un solo modulo en L, y su frente no es una
       // puerta simple: son dos hojas -una puerta de rincon, bi-fold, que se
       // pliega para entrar y salir del hueco- asi que emite dos
-      // frente_puerta en vez de uno, repartiendo el ancho a mano mitad y
-      // mitad. bisagrasDe las fija en 4 en total, sin importar el alto: ver
-      // esa funcion.
-      const w = (cuerpo.anchoPuertaEsquinero - (PUERTAS_ESQUINERO - 1) * HOLGURA_FRENTE) / PUERTAS_ESQUINERO
-      for (let j = 0; j < PUERTAS_ESQUINERO; j++) {
+      // frente_puerta en vez de uno. Mision L: cada hoja tapa el frente de UN
+      // brazo, y los dos brazos pueden no medir lo mismo, asi que cada una
+      // tiene su propio ancho en vez de partir un total a la mitad.
+      // `anchoPuertaEsquinero2` sin cargar cae en el mismo ancho que la
+      // primera -es el comportamiento de siempre, de antes de que existiera
+      // el segundo campo-. bisagrasDe las fija en 4 en total, sin importar
+      // el alto: ver esa funcion.
+      const anchoDeCadaHoja = [
+        cuerpo.anchoPuertaEsquinero,
+        cuerpo.anchoPuertaEsquinero2 ?? cuerpo.anchoPuertaEsquinero,
+      ]
+      let xHoja = frenteIzq
+      for (const w of anchoDeCadaHoja) {
         push(
           'frente_puerta',
           cuerpo.id,
-          { x: frenteIzq + j * (w + HOLGURA_FRENTE), y: 0, z: zFrente, w, h: alto, d: ESPESOR },
+          { x: xHoja, y: 0, z: zFrente, w, h: alto, d: ESPESOR },
           'z',
           true,
           true,
         )
+        xHoja += w + HOLGURA_FRENTE
       }
     } else {
       for (let j = 0; j < cuerpo.puertas; j++) {

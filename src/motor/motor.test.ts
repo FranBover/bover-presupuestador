@@ -476,6 +476,15 @@ describe('cuerpo esquinero', () => {
     const laterales = piezasDeMueble(conExtremoVisible).filter((p) => p.tipo === 'lateral')
     expect(laterales.length).toBe(1)
   })
+
+  test('nunca lleva fondo, aunque el cuerpo tenga llevaFondo en true', () => {
+    // Se amura directo a las dos paredes de la esquina: no hay pieza que lo
+    // cierre por atras. Es un hecho de la L, no una eleccion de Fernando, asi
+    // que el motor lo ignora en vez de confiar en que la interfaz nunca
+    // guarde `llevaFondo: true` para este tipo.
+    const m = esquinero({ llevaFondo: true })
+    expect(piezasDeMueble(m).some((p) => p.tipo === 'fondo')).toBe(false)
+  })
 })
 
 describe('esquinero de un bajo mesada: las fajas tambien trazan la L (Mision L)', () => {
@@ -573,12 +582,25 @@ describe('puertas del esquinero: dos hojas bi-fold', () => {
     ...extraMueble,
   })
 
-  test('emite dos frente_puerta, no uno, que se reparten el ancho a mitades', () => {
+  test('emite dos frente_puerta, no uno', () => {
     const puertas = piezasDeMueble(conEsquinero()).filter((p) => p.tipo === 'frente_puerta')
     expect(puertas.length).toBe(2)
-    for (const p of puertas) expect(p.caja.w).toBeCloseTo(45 / 2, 10)
-    const anchoTotal = puertas.reduce((a, p) => a + p.caja.w, 0)
-    expect(anchoTotal).toBeCloseTo(45, 10)
+  })
+
+  // Mision L: cada hoja tapa el frente de UN brazo, y los dos brazos pueden
+  // no medir lo mismo, asi que ya no se reparte un total a la mitad.
+  test('sin anchoPuertaEsquinero2, las dos hojas usan el ancho de la primera', () => {
+    const puertas = piezasDeMueble(conEsquinero()).filter((p) => p.tipo === 'frente_puerta')
+    for (const p of puertas) expect(p.caja.w).toBe(45)
+  })
+
+  test('con anchoPuertaEsquinero2 cargado, cada hoja usa su propio ancho', () => {
+    const puertas = piezasDeMueble(conEsquinero({ anchoPuertaEsquinero2: 30 }))
+      .filter((p) => p.tipo === 'frente_puerta')
+      .sort((a, b) => a.caja.x - b.caja.x)
+    expect(puertas.map((p) => p.caja.w)).toStrictEqual([45, 30])
+    // Se tocan borde con borde: la segunda arranca donde termina la primera.
+    expect(puertas[1].caja.x).toBeCloseTo(puertas[0].caja.x + puertas[0].caja.w, 10)
   })
 
   // Regresion de DEUDA-MOTOR 4: el atajo de bisagrasPorPuerta multiplicaba

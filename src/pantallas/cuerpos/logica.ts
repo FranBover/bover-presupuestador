@@ -174,6 +174,106 @@ export function esEsquinero(cuerpo: Cuerpo): boolean {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Mision L: separar el rincon de las paredes en la pantalla
+//
+// Estructuralmente nada cambia -el rincon sigue siendo tramo[0].cuerpos[0],
+// como siempre (Mision 4)-, pero la pantalla ahora lo dibuja en su propia
+// tarjeta arriba de todo, y no como el primer bloque de la Pared 1. Lo que
+// sigue es la cuenta de "lo que queda DESPUES del rincon", que es el numero
+// que le importa a Fernando una vez que el rincon ya esta resuelto arriba.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Si el mueble tiene dos tramos, es una esquina y uno de sus cuerpos es el rincon. */
+export function esEnEsquina(mueble: MuebleGuardado): boolean {
+  return mueble.tramos.length === 2
+}
+
+/** El cuerpo del rincon, o null si el mueble no esta en esquina. Vive siempre
+ *  en tramo[0].cuerpos[0] (Mision 4): esta funcion no repite esa regla, la
+ *  aplica. */
+export function elRincon(mueble: MuebleGuardado): Cuerpo | null {
+  return esEnEsquina(mueble) ? (mueble.tramos[0].cuerpos[0] ?? null) : null
+}
+
+/**
+ * El tramo[0], sin el rincon: sus cuerpos, sus uniones y cuanto le queda de
+ * pared una vez que se descuenta lo que el rincon ya ocupo.
+ *
+ * Los centimetros de cada cuerpo salen de `centimetrosDeCadaCuerpo` sobre el
+ * TRAMO ENTERO, con el rincon adentro: es la unica forma de que el descuento
+ * de una union compartida con el rincon (`centimetrosDeCadaCuerpo` ya lo
+ * resuelve) siga estando bien, en vez de recalcularse mal sobre un tramo
+ * cortado a mitad de camino. El rincon nunca pone su mitad -es la profundidad
+ * del tramo, no un ancho cargado- asi que su propio centimetro es siempre
+ * `cms[0]`, sin descuentos.
+ */
+function restoTrasElRincon(tramo: TramoGuardado, profundidad: number) {
+  const cms = centimetrosDeCadaCuerpo(tramo, profundidad)
+  const cmDelRincon = cms[0] ?? 0
+  return {
+    cuerpos: tramo.cuerpos.slice(1),
+    uniones: tramo.uniones.slice(1),
+    cms: cms.slice(1),
+    pared: Math.max(0, tramo.anchoEspacio - cmDelRincon),
+  }
+}
+
+/**
+ * La barra de la Pared 1, sin el bloque del rincon: ya tiene su propia
+ * tarjeta arriba, asi que volver a dibujarlo acá sería contarlo dos veces.
+ *
+ * La escala es la pared MENOS lo que el rincon ya ocupo, no la pared entera:
+ * asi "lo libre" de esta barra es literal -lo que falta llenar EN ESTA
+ * PARED, despues de lo que ya está resuelto arriba- y no un numero que
+ * necesita la resta de cabeza.
+ */
+export function barraSinRincon(tramo: TramoGuardado, profundidad: number): BarraDeTramo {
+  const { cuerpos, uniones, cms, pared } = restoTrasElRincon(tramo, profundidad)
+  const ocupado = cms.reduce((a, c) => a + c, 0)
+  const escala = Math.max(pared, ocupado)
+
+  if (escala <= 0) return { bloques: [], uniones, escala: 0, pared: 0, libre: 0 }
+
+  const bloques = cuerpos.map((cuerpo, i) => ({
+    cuerpoId: cuerpo.id,
+    tipo: cuerpo.tipo,
+    cm: cms[i],
+    porcentaje: (cms[i] / escala) * 100,
+  }))
+
+  return {
+    bloques,
+    uniones,
+    escala,
+    pared: (pared / escala) * 100,
+    libre: (Math.max(0, pared - ocupado) / escala) * 100,
+  }
+}
+
+/**
+ * El estado de la Pared 1 para el contador, con la misma resta que
+ * `barraSinRincon`: "pared" ya es lo que queda despues del rincon, y
+ * "ocupado" es lo que ocupan las demas secciones. `sinPared` sigue mirando el
+ * ancho CARGADO, no el restante -un rincon que ocupa la pared entera no es lo
+ * mismo que una pared sin medida, y las dos merecen un mensaje distinto en
+ * `contadorDeTramo`.
+ */
+export function estadoSinRincon(tramo: TramoGuardado, profundidad: number): EstadoDelTramo {
+  const { cms, pared } = restoTrasElRincon(tramo, profundidad)
+  const ocupado = cms.reduce((a, c) => a + c, 0)
+  return { pared, ocupado, libre: pared - ocupado, sinPared: tramo.anchoEspacio <= 0 }
+}
+
+/** Las filas de la Pared 1, sin la fila del rincon: ya tiene su propia
+ *  tarjeta arriba. Los extremos y las demas secciones quedan igual, con los
+ *  mismos centimetros que `filasDeTramo` calcula sobre el tramo entero. */
+export function filasSinRincon(tramo: TramoGuardado, profundidad: number): FilaDeLista[] {
+  return filasDeTramo(tramo, profundidad).filter(
+    (fila) => !(fila.clase === 'cuerpo' && esEsquinero(fila.cuerpo)),
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Agregar un cuerpo
 //
 // El ancho de un cuerpo nuevo sale de LO QUE QUEDA LIBRE, no de un numero fijo.
@@ -587,11 +687,11 @@ export function conFondo(mueble: MuebleGuardado, cuerpoId: string, lleva: boolea
 }
 
 /**
- * El ancho de la puerta del rincón.
+ * El ancho de la puerta de la primera pared de la esquina.
  *
- * **Es el único número del mueble que la app no puede calcular.** Parte del
- * frente del esquinero queda tapado por el retorno del cuerpo vecino, y cuánto
- * queda tapado depende de cómo se arma la esquina: eso es carpintería y lo sabe
+ * **Es de los números que la app no puede calcular.** Parte del frente del
+ * esquinero queda tapado por el retorno del cuerpo vecino, y cuánto queda
+ * tapado depende de cómo se arma la esquina: eso es carpintería y lo sabe
  * Fernando (ESPECIFICACION 5.2). Nace sin valor desde la 3.3, que es lo que
  * levanta `esquinero_sin_ancho_de_puerta`.
  *
@@ -613,6 +713,31 @@ export function conAnchoDePuertaEsquinero(
   })
 }
 
+/**
+ * El ancho de la puerta de la SEGUNDA pared de la esquina. Mision L: las dos
+ * hojas bi-fold tapan un brazo cada una, y los brazos pueden tener una
+ * profundidad distinta, así que el ancho de la segunda ya no sale de partir
+ * a la mitad el de la primera.
+ *
+ * `undefined` borra la clave, y no es un estado a evitar: el motor la hace
+ * caer en el mismo ancho que la primera (motor.ts, `piezasDeTramo`), que es
+ * el comportamiento de siempre para quien todavía no cargó las dos.
+ */
+export function conAnchoDePuertaEsquinero2(
+  mueble: MuebleGuardado,
+  cuerpoId: string,
+  ancho: number | undefined,
+): MuebleGuardado {
+  return conCuerpo(mueble, cuerpoId, (cuerpo) => {
+    if (!esEsquinero(cuerpo)) return cuerpo
+    if (ancho !== undefined) return { ...cuerpo, anchoPuertaEsquinero2: ancho }
+
+    const sinPuerta = { ...cuerpo }
+    delete sinPuerta.anchoPuertaEsquinero2
+    return sinPuerta
+  })
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Las medidas escritas a mano
 //
@@ -621,14 +746,14 @@ export function conAnchoDePuertaEsquinero(
 // regla salió de un defecto de la 3.3 que encontró el navegador y no los tests,
 // borrando un dígito de un brazo de la esquina.
 //
-// Los dos comparten el mismo hueco de estado porque nunca están abiertos a la
+// Los tres comparten el mismo hueco de estado porque nunca están abiertos a la
 // vez: el rincón no tiene ancho editable, y ninguna otra sección tiene puerta
 // de rincón.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type CampoDeMedida = 'ancho' | 'puertaEsquinero'
+export type CampoDeMedida = 'ancho' | 'puertaEsquinero' | 'puertaEsquinero2'
 
-/** Lo que hay TIPEADO en uno de los dos campos de medida de la hoja. */
+/** Lo que hay TIPEADO en uno de los tres campos de medida de la hoja. */
 export interface MedidaEscrita {
   cuerpoId: string
   campo: CampoDeMedida
@@ -638,11 +763,13 @@ export interface MedidaEscrita {
 /**
  * El mueble después de escribir una medida, y el texto que queda en el campo.
  *
- * **Los dos campos tratan el vacío al revés, y a propósito.** El ancho de una
- * sección no puede no existir, así que vacío y cero dejan el ancho como estaba:
- * son estados de tránsito de alguien tipeando, no una medida. El ancho de la
- * puerta del rincón sí puede no existir —nace así— así que borrarlo lo devuelve
- * a no tener valor y el aviso vuelve a salir, que es la verdad.
+ * **El ancho de una sección y el de las puertas del rincón tratan el vacío al
+ * revés, y a propósito.** El ancho de una sección no puede no existir, así que
+ * vacío y cero dejan el ancho como estaba: son estados de tránsito de alguien
+ * tipeando, no una medida. El ancho de cada puerta del rincón sí puede no
+ * existir —las dos nacen así— así que borrarlo lo devuelve a no tener valor;
+ * en la primera el aviso vuelve a salir, y en la segunda cae en el ancho de la
+ * primera (motor.ts), que son las dos la verdad.
  *
  * Un ancho por debajo de los dos espesores SÍ se aplica —la app no lo frena, que
  * es la regla de CLAUDE.md— y el aviso lo dice.
@@ -657,9 +784,10 @@ export function alEscribirMedida(
   const escrito: MedidaEscrita = { cuerpoId, campo, texto }
   const hayNumero = valor !== null && valor > 0
 
-  if (campo === 'puertaEsquinero') {
+  if (campo === 'puertaEsquinero' || campo === 'puertaEsquinero2') {
+    const conAncho = campo === 'puertaEsquinero' ? conAnchoDePuertaEsquinero : conAnchoDePuertaEsquinero2
     return {
-      mueble: conAnchoDePuertaEsquinero(mueble, cuerpoId, hayNumero ? valor : undefined),
+      mueble: conAncho(mueble, cuerpoId, hayNumero ? valor : undefined),
       escrito,
     }
   }

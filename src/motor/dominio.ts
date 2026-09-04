@@ -117,6 +117,15 @@ export interface Cuerpo {
   llevaPiso: boolean
   llevaTecho: boolean
   anchoPuertaEsquinero?: number
+  /**
+   * El ancho de la hoja de la SEGUNDA pared de la esquina. Mision L: las dos
+   * hojas bi-fold del rincon tapan un brazo cada una, y los dos brazos pueden
+   * tener una profundidad distinta, asi que sus anchos ya no se reparten a
+   * la mitad de un total. Sin cargar, la segunda hoja cae en el mismo ancho
+   * que `anchoPuertaEsquinero` (motor.ts, `piezasDeTramo`): es el
+   * comportamiento de siempre, de antes de que este campo existiera.
+   */
+  anchoPuertaEsquinero2?: number
   bisagrasPorPuerta?: number
 }
 

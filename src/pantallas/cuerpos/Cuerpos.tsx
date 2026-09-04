@@ -5,7 +5,7 @@ import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
-import { consumoPlacas, piezasDeMueble, type Extremo, type Union } from '../../motor/motor.ts'
+import { consumoPlacas, piezasDeMueble, type Cuerpo, type Extremo, type Union } from '../../motor/motor.ts'
 import { aMuebleDelMotor, exteriorEsRevestido } from '../../datos/conversion.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
@@ -29,6 +29,7 @@ import { HojaDeUnion } from './HojaDeUnion.tsx'
 import {
   alEscribirMedida,
   barraDeTramo,
+  barraSinRincon,
   claveDeExtremo,
   claveDeUnion,
   conBisagras,
@@ -40,8 +41,12 @@ import {
   conExtremo,
   conFondo,
   conUnion,
+  elRincon,
+  esEnEsquina,
   estadoDelTramo,
+  estadoSinRincon,
   filasDeTramo,
+  filasSinRincon,
   type CampoDeMedida,
   type MedidaEscrita,
   type BloqueDeBarra,
@@ -60,6 +65,7 @@ import {
   enCentimetros,
   ESTADO_DE_EXTREMO,
   ESTADO_DE_UNION,
+  etiquetaDeLaTarjetaDelRincon,
   ETIQUETA_DE_UNION,
   etiquetaDeBloque,
   etiquetaDeExtremo,
@@ -69,6 +75,7 @@ import {
   NOMBRE_DE_LADO,
   NOMBRE_DE_TIPO,
   OCULTAR_EDICION,
+  profundidadesDelRincon,
   resumenDelMueble,
   SEGUNDOS_DEL_MOVIMIENTO,
   TERMINACIONES,
@@ -268,6 +275,17 @@ export function Cuerpos() {
 
   const tramos = estado.mueble.tramos
 
+  // Mision L agregó `Tramo.profundidad` como campo obligatorio, pero los
+  // muebles en esquina guardados ANTES de esa tarea no lo tienen persistido:
+  // en el registro real de IndexedDB queda `undefined`, aunque el tipo diga
+  // `number`. Sin este resguardo, esos muebles viejos muestran "NaN cm" apenas
+  // se abren -lo que encontró probar esta pantalla en el navegador, no un
+  // test-, así que cae en `mueble.profundidad`, el mismo valor que usaba toda
+  // esta pantalla antes de esta tarea. Mismo patrón que `orientacionEsquina`
+  // en mueble/logica.ts: un campo que no existía se completa con un default
+  // en vez de romper la pantalla.
+  const profundidadDe = (tramo: TramoGuardado) => tramo.profundidad ?? estado.mueble.profundidad
+
   // El total sale del motor EN MEMORIA, no de lo que quedo guardado: el guardado
   // tiene 400 ms de espera y el numero tiene que moverse con la tecla, no cuatro
   // decimas despues, que es justo el rato en el que el cliente esta mirando.
@@ -418,18 +436,48 @@ export function Cuerpos() {
           </button>
 
           <div className="mt-4 flex flex-col gap-6">
-            {tramos.map((tramo, i) => (
-              <Tramo
-                key={i}
-                tramo={tramo}
-                indice={i}
-                cantidad={tramos.length}
-                profundidad={estado.mueble.profundidad}
-                alTocar={abrirCuerpo}
-                alTocarUnion={(indiceUnion) => abrir(PARAM_UNION, claveDeUnion(i, indiceUnion))}
-                alTocarExtremo={(lado) => abrir(PARAM_EXTREMO, claveDeExtremo(i, lado))}
-              />
-            ))}
+            {/* Mision L: con dos tramos el mueble esta en esquina, y el rincon
+                —siempre tramo[0].cuerpos[0], Mision 4— se dibuja aparte, arriba
+                de las dos paredes, en vez de como el primer bloque de la Pared
+                1. Es solo el orden en que se pinta: la estructura del mueble no
+                cambia, y agregarCuerpo/conCuerpoBorrado siguen operando sobre
+                los mismos tramos de siempre. */}
+            {esEnEsquina(estado.mueble) ? (
+              <>
+                <TarjetaDelRincon
+                  cuerpo={elRincon(estado.mueble)!}
+                  profundidadPared1={profundidadDe(estado.mueble.tramos[0])}
+                  profundidadPared2={profundidadDe(estado.mueble.tramos[1])}
+                  alTocar={abrirCuerpo}
+                />
+                {tramos.map((tramo, i) => (
+                  <Tramo
+                    key={i}
+                    tramo={tramo}
+                    indice={i}
+                    cantidad={tramos.length}
+                    profundidad={profundidadDe(tramo)}
+                    sinRincon={i === 0}
+                    alTocar={abrirCuerpo}
+                    alTocarUnion={(indiceUnion) => abrir(PARAM_UNION, claveDeUnion(i, indiceUnion))}
+                    alTocarExtremo={(lado) => abrir(PARAM_EXTREMO, claveDeExtremo(i, lado))}
+                  />
+                ))}
+              </>
+            ) : (
+              tramos.map((tramo, i) => (
+                <Tramo
+                  key={i}
+                  tramo={tramo}
+                  indice={i}
+                  cantidad={tramos.length}
+                  profundidad={profundidadDe(tramo)}
+                  alTocar={abrirCuerpo}
+                  alTocarUnion={(indiceUnion) => abrir(PARAM_UNION, claveDeUnion(i, indiceUnion))}
+                  alTocarExtremo={(lado) => abrir(PARAM_EXTREMO, claveDeExtremo(i, lado))}
+                />
+              ))
+            )}
           </div>
         </Marco>
       )}
@@ -477,6 +525,7 @@ function Tramo({
   indice,
   cantidad,
   profundidad,
+  sinRincon = false,
   alTocar,
   alTocarUnion,
   alTocarExtremo,
@@ -485,16 +534,32 @@ function Tramo({
   indice: number
   cantidad: number
   profundidad: number
+  /**
+   * Mision L. En la Pared 1 de una esquina el rincon ya tiene su propia
+   * tarjeta arriba —`TarjetaDelRincon`— y volver a dibujarlo acá lo contaria
+   * dos veces. Con esto en verdadero, la barra, el contador y la lista pasan
+   * a hablar de lo que queda DESPUES del rincon (`barraSinRincon` y
+   * compañía) en vez del tramo entero.
+   */
+  sinRincon?: boolean
   alTocar: (cuerpoId: string) => void
   alTocarUnion: (indiceUnion: number) => void
   alTocarExtremo: (lado: LadoDelTramo) => void
 }) {
-  const barra = barraDeTramo(tramo, profundidad)
+  const barra = sinRincon ? barraSinRincon(tramo, profundidad) : barraDeTramo(tramo, profundidad)
   const { titulo, aclaracion } = tituloDeTramo(indice, cantidad, tramo.anchoEspacio)
   // El contador sale de `anchoOcupado`, que es del motor. La pantalla no
   // recalcula esa cuenta: ya tiene adentro las uniones compartidas y el ancho
   // util del esquinero, incluido el arreglo de la 1.3.
-  const contador = contadorDeTramo(estadoDelTramo(tramo, profundidad))
+  const contador = contadorDeTramo(
+    sinRincon ? estadoSinRincon(tramo, profundidad) : estadoDelTramo(tramo, profundidad),
+  )
+  const filas = sinRincon ? filasSinRincon(tramo, profundidad) : filasDeTramo(tramo, profundidad)
+  // Las puntas del mueble son del TRAMO, no de lo que esta barra dibuja: el
+  // rincon sigue siendo parte de esta pared aunque ya no se vea acá, asi que
+  // "hay contenido" se pregunta sobre `tramo.cuerpos` entero y no sobre
+  // `barra.bloques`, que en la Pared 1 puede estar vacío con el rincon solo.
+  const hayCuerpos = tramo.cuerpos.length > 0
 
   return (
     // Mision 2: fondo traslucido para que el mueble 3D se perciba detras del
@@ -506,6 +571,7 @@ function Tramo({
       {aclaracion && <p className="text-xs text-tinta-3">{aclaracion}</p>}
       <BarraProporcional
         barra={barra}
+        hayCuerpos={hayCuerpos}
         extremos={{ izq: tramo.extremoIzq, der: tramo.extremoDer }}
         alTocar={alTocar}
         alTocarUnion={alTocarUnion}
@@ -514,15 +580,55 @@ function Tramo({
       <p className={`mt-1 text-xs ${contador.esAviso ? 'text-alerta' : 'text-tinta-2'}`}>
         {contador.texto}
       </p>
-      {tramo.cuerpos.length > 0 && (
+      {filas.some((fila) => fila.clase === 'cuerpo') && (
         <ListaDeLaPared
-          filas={filasDeTramo(tramo, profundidad)}
+          filas={filas}
           alTocarCuerpo={alTocar}
           alTocarUnion={alTocarUnion}
           alTocarExtremo={alTocarExtremo}
         />
       )}
     </section>
+  )
+}
+
+/**
+ * La tarjeta destacada del rincón, Mision L.
+ *
+ * Arriba de las dos paredes y no como el primer bloque de la Pared 1: con dos
+ * brazos que pueden tener una profundidad distinta cada uno, mezclar el
+ * rincón adentro de una barra que ya tiene su propia escala dejaba de alcanzar
+ * para decir las dos medidas. Estructuralmente sigue siendo
+ * `tramo[0].cuerpos[0]` (Mision 4): esto es solo dónde se dibuja.
+ *
+ * Se toca igual que cualquier otra sección —abre la misma hoja de
+ * contenido, `?cuerpo=<id>`— nada más que con más lugar para explicar las dos
+ * profundidades de una vez.
+ */
+function TarjetaDelRincon({
+  cuerpo,
+  profundidadPared1,
+  profundidadPared2,
+  alTocar,
+}: {
+  cuerpo: Cuerpo
+  profundidadPared1: number
+  profundidadPared2: number
+  alTocar: (cuerpoId: string) => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => alTocar(cuerpo.id)}
+      aria-label={etiquetaDeLaTarjetaDelRincon(profundidadPared1, profundidadPared2)}
+      className="tocable flex w-full flex-col items-start gap-1 rounded-xl border-2 border-marron
+                 bg-marron/5 p-3 text-left shadow-sm"
+    >
+      <span className="text-sm font-semibold text-marron">{NOMBRE_DE_TIPO.esquinero}</span>
+      <span className="text-xs text-tinta-2">
+        {profundidadesDelRincon(profundidadPared1, profundidadPared2)}
+      </span>
+    </button>
   )
 }
 
@@ -618,12 +724,21 @@ function ListaDeLaPared({
  */
 function BarraProporcional({
   barra,
+  hayCuerpos,
   extremos,
   alTocar,
   alTocarUnion,
   alTocarExtremo,
 }: {
   barra: ReturnType<typeof barraDeTramo>
+  /**
+   * Si el TRAMO tiene contenido, mas alla de lo que esta barra dibuja. Mision
+   * L: en la Pared 1 de una esquina, con el rincon solo y nada mas cargado
+   * todavia, `barra.bloques` viene vacío —el rincon ya tiene su tarjeta
+   * arriba y no vuelve a dibujarse acá— pero las puntas del mueble siguen
+   * siendo del tramo entero, asi que tienen que poder tocarse igual.
+   */
+  hayCuerpos: boolean
   extremos: { izq: Extremo; der: Extremo }
   alTocar: (cuerpoId: string) => void
   alTocarUnion: (indiceUnion: number) => void
@@ -670,7 +785,7 @@ function BarraProporcional({
       {/* Las dos puntas del mueble. Van posicionadas encima de los bloques y no
           adentro de la fila, para no comerle ancho a la proporcion: la barra
           tiene que seguir diciendo la verdad sobre cuanta pared queda. */}
-      {barra.bloques.length > 0 && (
+      {hayCuerpos && (
         <>
           <PuntaDelMueble lado="izq" estado={extremos.izq} alTocar={alTocarExtremo} />
           <PuntaDelMueble lado="der" estado={extremos.der} alTocar={alTocarExtremo} />

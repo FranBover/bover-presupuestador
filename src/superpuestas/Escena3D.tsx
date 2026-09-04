@@ -4,7 +4,6 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { IconoOjo } from '../componentes/IconoOjo.tsx'
 import {
-  anchoOcupado,
   piezasDeMueble,
   type Cuerpo,
   type Material,
@@ -314,33 +313,29 @@ export default function Escena3D({
     const anguloTramo2 = esEnL ? anguloDelSegundoTramo(orientacionEsquina) : 0
 
     // Dónde ancla el segundo tramo, además de cuánto gira. El tramo 1 (el
-    // del esquinero) nunca se mueve.
+    // del esquinero) nunca se mueve, y las dos orientaciones tienen que
+    // anclar en el MISMO punto: el vértice del esquinero (x=0, z=0 del
+    // tramo 1, motor.ts `esVerticeDeEsquina`), que es el único lado sin
+    // lateral. Anclar en cualquier otro lado dibuja el esquinero lejos de
+    // la esquina que se ve, o superpone el tramo 2 con sus propias piezas
+    // —los dos bugs que tenía esta cuenta antes de validarla con números
+    // reales (script de verificación, ver conversación).
     //
-    // "Izquierda" gira -90° y ancla en el vértice del esquinero (x=0, z=0
-    // del tramo 1, motor.ts `esVerticeDeEsquina`): con ese signo, el ANCHO
-    // del tramo 2 se proyecta hacia +Z —se aleja de la pared del tramo 1,
-    // arrancando justo del vertice— y su PROFUNDIDAD hacia -X —se aleja del
-    // tramo 1 hacia el lado que no pisa nada—. Las dos caras que se tocan
-    // (el lado sin lateral del esquinero, x=0 del tramo 1 en Z ∈
-    // [0, profundidad], contra el fondo del tramo 2, X=0 en Z ∈
-    // [0, anchoOcupado(tramo2)]) quedan en el mismo plano de verdad, no solo
-    // tocandose en un punto.
+    // "Izquierda" gira -90°: el ancho del tramo 2 se proyecta hacia +Z desde
+    // el vértice y su profundidad hacia -X, así que con origen (0, 0) ya
+    // queda pegado al vértice sin superponerse.
     //
-    // "Derecha" (el default) gira +90°, el signo opuesto, y con ESE giro la
-    // profundidad del tramo 2 se proyecta hacia +X en vez de -X: anclado en
-    // el mismo vértice se superpondría con el propio esquinero (mismo rango
-    // de X que el tramo 1). Por eso ancla en cambio en el otro extremo del
-    // tramo 1 en X —`anchoOcupado(tramo1)`, el final de esa pared, un lugar
-    // que no pisa nada— y, para que las caras se toquen a lo largo de un
-    // borde y no en un solo punto, en el ancho ENTERO del tramo 2 en Z: así
-    // la cara de atrás del tramo 2 (x local 0, el extremo mas lejano del
-    // vértice) queda pegada al plano Z=0 y el resto se acomoda hacia el
-    // mismo lado que el tramo 1, en vez de proyectarse para el lado
-    // contrario y solo tocarlo en la esquina.
-    const anchoTramo1 = esEnL ? anchoOcupado(mueble.tramos[0], mueble.profundidad) : 0
-    const anchoTramo2 = esEnL ? anchoOcupado(mueble.tramos[1], mueble.profundidad) : 0
+    // "Derecha" gira +90°, el signo opuesto: con ESE giro la profundidad se
+    // proyecta hacia +X en vez de -X, y con origen (0, 0) el tramo 2 caería
+    // encima del propio esquinero (mismo rango de X). Correrlo en X por su
+    // propia profundidad —`-profundidadTramo2`— lo manda al mismo lado que
+    // "izquierda" (X negativo) sin tocarle el signo al giro, y el vértice
+    // sigue siendo el punto de anclaje en los dos casos.
+    const profundidadTramo2 = esEnL ? mueble.tramos[1].profundidad : 0
     const origenTramo2 =
-      orientacionEsquina === 'izquierda' ? { x: 0, z: 0 } : { x: anchoTramo1, z: anchoTramo2 }
+      orientacionEsquina === 'izquierda'
+        ? { x: 0, z: 0 }
+        : { x: -profundidadTramo2, z: 0 }
 
     const TRANSFORMO_IDENTIDAD: Transformo = { angulo: 0, ox: 0, oz: 0 }
     function transformoDe(cuerpoId: string): Transformo {
