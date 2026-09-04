@@ -22,7 +22,9 @@ import {
   textoDeDiferencia,
   tituloDeUnion,
   totalDeOpcion,
-  anchoDelRincon,
+  avisoDelRinconQueSePasa,
+  loQueOcupaElRincon,
+  ocupacionDelRincon,
   avisoDelAncho,
   contadorDeTramo,
   enCentimetros,
@@ -173,9 +175,35 @@ describe('lo que se lee de un cuerpo', () => {
     expect(tituloDeLaHoja('puertas', 1, 2)).toBe('Puertas · pared 2')
   })
 
-  test('el rincón explica de dónde sale su ancho', () => {
-    expect(anchoDelRincon(56)).toContain('56 cm')
-    expect(anchoDelRincon(56)).toContain('no se edita')
+  test('el rincón explica lo que ocupa sobre cada pared y de dónde sale', () => {
+    const m = {
+      profundidadPared1: 56,
+      profundidadPared2: 60,
+      puerta1: 45,
+      puerta2: 28,
+      pared1: 105,
+      pared2: 84,
+    }
+    const texto = loQueOcupaElRincon(m)
+    expect(texto).toContain('105 cm de la pared 1')
+    expect(texto).toContain('60 del rincón ciego más la puerta de 45')
+    expect(texto).toContain('84 cm de la pared 2')
+    expect(texto).toContain('se cambian acá abajo')
+    expect(ocupacionDelRincon(m)).toBe(
+      'Ocupa 105 cm de la pared 1 y 84 de la pared 2. Puertas de 45 y 28 cm.',
+    )
+  })
+
+  test('el rincón que se pasa dice de qué pared y por cuánto', () => {
+    expect(avisoDelRinconQueSePasa(null)).toBeNull()
+    expect(avisoDelRinconQueSePasa({ pared1: 0, pared2: 0 })).toBeNull()
+    expect(avisoDelRinconQueSePasa({ pared1: 18, pared2: 0 })).toBe(
+      'El rincón se pasa 18 cm de la pared 1. Achicá la puerta 1 o revisá el brazo.',
+    )
+    expect(avisoDelRinconQueSePasa({ pared1: 0, pared2: 17 })).toContain('17 cm de la pared 2')
+    expect(avisoDelRinconQueSePasa({ pared1: 18, pared2: 17 })).toContain(
+      '18 cm de la pared 1 y 17 de la pared 2',
+    )
   })
 })
 
@@ -600,22 +628,19 @@ describe('lo que dice la hoja del rincón', () => {
     expect(ES_EL_RINCON).toContain('No se cambia')
   })
 
-  test('explica por qué le estamos preguntando el ancho de la puerta', () => {
-    expect(POR_QUE_LA_PUERTA_DEL_RINCON).toContain('no puede sacar de ninguna otra medida')
+  test('explica que los anchos de las puertas son una sugerencia', () => {
+    expect(POR_QUE_LA_PUERTA_DEL_RINCON).toContain('sugerencia nuestra')
+    expect(POR_QUE_LA_PUERTA_DEL_RINCON).toContain('lo decidís vos')
   })
 })
 
 describe('los avisos del motor, dichos para Fernando', () => {
   test('sin ancho de puerta dice qué pasa si no lo pone', () => {
-    expect(avisoDelCuerpo('esquinero_sin_ancho_de_puerta', 56)).toContain('se cotiza en cero')
-  })
-
-  test('la puerta muy ancha dice contra qué medida se pasó', () => {
-    expect(avisoDelCuerpo('puerta_esquinero_muy_ancha', 56)).toContain('56 cm')
+    expect(avisoDelCuerpo('esquinero_sin_ancho_de_puerta')).toContain('caja ciega')
   })
 
   test('cajones y puertas dice la regla y qué hacer', () => {
-    const texto = avisoDelCuerpo('cajones_y_puertas', 56)
+    const texto = avisoDelCuerpo('cajones_y_puertas')
     expect(texto).toContain('no lleva puertas')
     expect(texto).toContain('en cero')
   })
@@ -623,7 +648,7 @@ describe('los avisos del motor, dichos para Fernando', () => {
   test('un código que esta hoja no muestra no imprime nada crudo', () => {
     // Agregar un problema nuevo al motor no puede hacer aparecer su mensaje
     // técnico, con el id del cuerpo adentro, en la pantalla de Fernando.
-    expect(avisoDelCuerpo('uniones_descuadradas', 56)).toBe(null)
-    expect(avisoDelCuerpo('lo_que_sea', 56)).toBe(null)
+    expect(avisoDelCuerpo('uniones_descuadradas')).toBe(null)
+    expect(avisoDelCuerpo('lo_que_sea')).toBe(null)
   })
 })

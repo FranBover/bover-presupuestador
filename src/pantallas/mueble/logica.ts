@@ -1,8 +1,10 @@
 import {
+  ANCHO_PUERTA_RINCON_SUGERIDO,
   cuerpoPorDefecto,
   MULTIPLICADOR_MANO_OBRA,
   sinCuerpoEn,
   type Confianza,
+  type Cuerpo,
   type Extremo,
   type Union,
 } from '../../motor/motor.ts'
@@ -201,6 +203,12 @@ export interface FormularioMueble {
   /** Los dos brazos de la L, medidos DESDE EL VERTICE. Solo con `esquina`. */
   brazoA: string
   brazoB: string
+  /**
+   * La profundidad de la pared 2, solo con `esquina`. Vacio es "la misma que
+   * la del mueble": es lo mas comun, y asi no hay un numero de mas que
+   * escribir. Se guarda en `MuebleGuardado.profundidadBrazo2`.
+   */
+  profundidadBrazo2: string
   /** Hacia que lado dobla el rincon. Solo importa con `esquina`, pero nunca
    *  es null: sin ella elegida arranca en "derecha", el mismo default que
    *  usa `formularioDe` al releer un mueble de antes de este campo. */
@@ -217,6 +225,7 @@ export const FORMULARIO_VACIO: FormularioMueble = {
   ladoPared: null,
   brazoA: '',
   brazoB: '',
+  profundidadBrazo2: '',
   orientacionEsquina: 'derecha',
 }
 
@@ -248,6 +257,9 @@ export function formularioDe(mueble: MuebleGuardado | null): FormularioMueble {
       mueble.tramos.length > 1
         ? textoDeMedida((mueble.tramos[1]?.anchoEspacio ?? 0) + mueble.profundidad)
         : '',
+    // Vacia cuando no se cargo: la pared 2 tiene la misma profundidad que el
+    // mueble, y el campo lo dice.
+    profundidadBrazo2: textoDeMedida(mueble.profundidadBrazo2 ?? null),
     // Esta si se guarda de verdad —a diferencia de ladoPared, que solo deja
     // su efecto en los extremos— asi que releerla no miente: es lo que
     // Fernando eligio. "Derecha" es el default para lo guardado antes de que
@@ -297,25 +309,39 @@ export function aplicarPreset(form: FormularioMueble, arquetipo: Arquetipo): For
 export interface Esquina {
   brazoA: number
   brazoB: number
+  /** La profundidad de la pared 1, que es la del mueble. */
   profundidad: number
+  /** La de la pared 2. Sin cargar, la misma que la pared 1. */
+  profundidadBrazo2?: number
+}
+
+/** Las dos profundidades, con la de la pared 2 cayendo en la del mueble. */
+export function profundidadesDe(esquina: Esquina): { pared1: number; pared2: number } {
+  return { pared1: esquina.profundidad, pared2: esquina.profundidadBrazo2 || esquina.profundidad }
 }
 
 export interface AnchosDeEsquina {
   /** Ancho de pared del primer tramo: el brazo A entero. */
   tramo1: number
-  /** Ancho de pared del segundo: el brazo B menos lo que se comio la esquina. */
+  /** Ancho de pared del segundo: el brazo B menos el rincon ciego, que sobre
+   *  esa pared mide la profundidad de la pared 1. */
   tramo2: number
-  /** Lo que queda en el primer tramo despues del cuerpo esquinero. */
+  /** Lo que queda en la pared 1 despues del rincon ciego, que sobre esa pared
+   *  mide la profundidad de la pared 2. La puerta del rincon —su brazo— no
+   *  esta descontada: se decide en la pantalla 4 y ahi se descuenta. */
   restoTramo1: number
-  /** brazoA + brazoB - profundidad. El frente que se ve de verdad. */
+  /** brazoA + brazoB - profundidad. De punta a punta por las paredes, con la
+   *  esquina contada una sola vez (ESPECIFICACION 5.2). */
   frenteUtil: number
 }
 
-export function anchosDeEsquina({ brazoA, brazoB, profundidad }: Esquina): AnchosDeEsquina {
+export function anchosDeEsquina(esquina: Esquina): AnchosDeEsquina {
+  const { brazoA, brazoB, profundidad } = esquina
+  const { pared1, pared2 } = profundidadesDe(esquina)
   return {
     tramo1: brazoA,
-    tramo2: brazoB - profundidad,
-    restoTramo1: brazoA - profundidad,
+    tramo2: brazoB - pared1,
+    restoTramo1: brazoA - pared2,
     frenteUtil: brazoA + brazoB - profundidad,
   }
 }
@@ -323,18 +349,50 @@ export function anchosDeEsquina({ brazoA, brazoB, profundidad }: Esquina): Ancho
 /**
  * Que brazos no llegan.
  *
- * El cuerpo esquinero ocupa un cuadrado de lado `profundidad` en el vertice, o
- * sea que se come esa medida de LOS DOS brazos. Un brazo que mide lo mismo o
- * menos que la profundidad no lo puede contener.
+ * El rincon ciego del vertice mide la profundidad de la pared 2 a lo largo de
+ * la pared 1, y la de la pared 1 a lo largo de la pared 2: es lo que los
+ * muebles de la otra pared tapan. Un brazo que mide lo mismo o menos que eso
+ * no lo puede contener.
  *
  * Devuelve los brazos que fallan y no un booleano: el aviso tiene que decir
  * cual, con el numero.
  */
-export function brazosQueNoEntran({ brazoA, brazoB, profundidad }: Esquina): ('a' | 'b')[] {
+export function brazosQueNoEntran(esquina: Esquina): ('a' | 'b')[] {
+  const { pared1, pared2 } = profundidadesDe(esquina)
   const fallan: ('a' | 'b')[] = []
-  if (brazoA <= profundidad) fallan.push('a')
-  if (brazoB <= profundidad) fallan.push('b')
+  if (esquina.brazoA <= pared2) fallan.push('a')
+  if (esquina.brazoB <= pared1) fallan.push('b')
   return fallan
+}
+
+/**
+ * Con que ancho de puerta nace cada hoja del rincon.
+ *
+ * El motor sugiere ANCHO_PUERTA_RINCON_SUGERIDO (cuerpoPorDefecto), pero aca
+ * se sabe algo mas: cuanto mide cada pared. Una hoja de 45 en un brazo que
+ * solo tiene 28 despues del rincon ciego se pasaria de la pared antes de que
+ * Fernando toque nada, asi que la sugerencia se acota a lo que entra. Sigue
+ * siendo una sugerencia: se corrige en la hoja del rincon, en la pantalla 4.
+ */
+export function puertasSugeridasDelRincon(esquina: Esquina): { puerta1: number; puerta2: number } {
+  const anchos = anchosDeEsquina(esquina)
+  return {
+    puerta1: Math.max(0, Math.min(ANCHO_PUERTA_RINCON_SUGERIDO, anchos.restoTramo1)),
+    puerta2: Math.max(0, Math.min(ANCHO_PUERTA_RINCON_SUGERIDO, anchos.tramo2)),
+  }
+}
+
+/**
+ * El cuerpo del rincon como nace: los defaults del motor, con las puertas
+ * acotadas a las paredes. La segunda solo se escribe si difiere de la
+ * primera: sin cargar cae en ella (motor.ts, `medidasDelRincon`).
+ */
+export function cuerpoDelRincon(esquina: Esquina, id: string): Cuerpo {
+  const { puerta1, puerta2 } = puertasSugeridasDelRincon(esquina)
+  const base = cuerpoPorDefecto(id, 'esquinero', esquina.profundidad)
+  return puerta2 === puerta1
+    ? { ...base, anchoPuertaEsquinero: puerta1 }
+    : { ...base, anchoPuertaEsquinero: puerta1, anchoPuertaEsquinero2: puerta2 }
 }
 
 export function laEsquinaEntra(esquina: Esquina): boolean {
@@ -344,29 +402,28 @@ export function laEsquinaEntra(esquina: Esquina): boolean {
 /**
  * Los dos tramos de la esquina, con el cuerpo esquinero en el primero.
  *
- * El esquinero nace con los valores por defecto de `cuerpoPorDefecto`, o sea
- * SIN `anchoPuertaEsquinero`, disparando el aviso `esquinero_sin_ancho_de_puerta`
- * de `validarMueble`. Es a proposito: ese numero lo escribe Fernando a mano
- * porque parte del frente queda tapado por el retorno del vecino, y es el unico
- * numero del mueble que la app no puede calcular.
+ * El esquinero nace con `cuerpoDelRincon`: los valores por defecto del motor
+ * y las dos puertas sugeridas, acotadas a lo que entra en cada pared. Fernando
+ * las corrige en la hoja del rincon; si las borra, el motor avisa
+ * `esquinero_sin_ancho_de_puerta`.
  *
- * El ancho del cuerpo se carga con la profundidad, que es lo que el esquinero
- * ocupa de verdad (`anchoUtilDe`). Cargarlo con otra cosa levantaria el aviso
- * `ancho_de_esquinero_ignorado`, que estaria diciendo la verdad.
+ * El ancho del cuerpo se carga con la profundidad por costumbre: el motor no
+ * lo usa para nada (`anchoUtilDe` mira el rincon ciego y la puerta).
  *
  * El id del cuerpo entra por parametro: esto es puro y no genera identificadores.
  */
 export function tramosDeEsquina(esquina: Esquina, idDelEsquinero: string): TramoGuardado[] {
   const anchos = anchosDeEsquina(esquina)
+  const { pared1, pared2 } = profundidadesDe(esquina)
   const extremos = extremosDe('esquina')
   return [
     {
       anchoEspacio: anchos.tramo1,
-      cuerpos: [cuerpoPorDefecto(idDelEsquinero, 'esquinero', esquina.profundidad)],
+      cuerpos: [cuerpoDelRincon(esquina, idDelEsquinero)],
       uniones: [],
       extremoIzq: extremos.izq,
       extremoDer: extremos.der,
-      profundidad: esquina.profundidad,
+      profundidad: pared1,
     },
     {
       anchoEspacio: anchos.tramo2,
@@ -374,7 +431,7 @@ export function tramosDeEsquina(esquina: Esquina, idDelEsquinero: string): Tramo
       uniones: [],
       extremoIzq: extremos.izq,
       extremoDer: extremos.der,
-      profundidad: esquina.profundidad,
+      profundidad: pared2,
     },
   ]
 }
@@ -409,7 +466,11 @@ export function esquinaDelFormulario(form: FormularioMueble): Esquina | null {
   const brazoB = interpretarMedida(form.brazoB)
   const profundidad = interpretarMedida(form.profundidad)
   if (brazoA === null || brazoB === null || !profundidad) return null
-  return { brazoA, brazoB, profundidad }
+  // La de la pared 2 es opcional: vacia o en cero es "la misma".
+  const profundidadBrazo2 = interpretarMedida(form.profundidadBrazo2)
+  return profundidadBrazo2
+    ? { brazoA, brazoB, profundidad, profundidadBrazo2 }
+    : { brazoA, brazoB, profundidad }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -462,6 +523,7 @@ export const CAMPOS_DEL_FORMULARIO: readonly (keyof FormularioMueble)[] = [
   'ladoPared',
   'brazoA',
   'brazoB',
+  'profundidadBrazo2',
   'orientacionEsquina',
 ]
 
@@ -597,11 +659,18 @@ export function muebleDelFormulario(
   const preset = presetDe(form.arquetipo)
   const alto = interpretarMedida(form.alto) ?? 0
   const profundidad = interpretarMedida(form.profundidad) ?? 0
+  // Vacia o en cero es "la misma que el mueble", y se guarda como ausente.
+  const profundidadBrazo2 = interpretarMedida(form.profundidadBrazo2) || undefined
   const extremos = extremosDe(form.ubicacion, form.ladoPared)
-  const conExtremos = (t: TramoGuardado): TramoGuardado => ({
+  // Los extremos y la profundidad son de esta pantalla: se escriben en cada
+  // tramo cada vez. La profundidad del tramo tambien la reconstruye la
+  // conversion (`profundidadDelTramo`) para los muebles de antes de que se
+  // persistiera; aca se escribe para que lo guardado no mienta.
+  const conExtremos = (t: TramoGuardado, i: number): TramoGuardado => ({
     ...t,
     extremoIzq: extremos.izq,
     extremoDer: extremos.der,
+    profundidad: i === 0 ? profundidad : (profundidadBrazo2 ?? profundidad),
   })
 
   // La esquina se arma sola en cuanto los dos brazos alcanzan. No hay nada que
@@ -619,12 +688,13 @@ export function muebleDelFormulario(
     const primero = base.tramos[0] ?? TRAMO_VACIO
     const yaEsta = primero.cuerpos.some((c) => c.tipo === 'esquinero')
 
-    // El ancho del esquinero sigue a la profundidad del mueble: es lo que ocupa
-    // de verdad, y cargarlo con otra cosa levanta el aviso
-    // ancho_de_esquinero_ignorado, que estaria diciendo la verdad.
+    // El rincon nace una sola vez, con sus puertas sugeridas (`cuerpoDelRincon`).
+    // Si ya esta, no se le tocan las puertas: pueden ser las que Fernando
+    // corrigio. Su `ancho` sigue a la profundidad por costumbre; el motor no
+    // lo usa.
     const cuerpos = yaEsta
       ? primero.cuerpos.map((c) => (c.tipo === 'esquinero' ? { ...c, ancho: profundidad } : c))
-      : [cuerpoPorDefecto(nuevoIdCuerpo(), 'esquinero', profundidad), ...primero.cuerpos]
+      : [cuerpoDelRincon(esquina, nuevoIdCuerpo()), ...primero.cuerpos]
 
     // Si ya habia cuerpos cargados, el esquinero entra adelante y hace falta una
     // union mas. Doble, que es el valor por defecto: dos cajas independientes.
@@ -677,9 +747,10 @@ export function muebleDelFormulario(
     alto,
     profundidad,
     tramos,
-    // Se limpia al salir de esquina, igual que el cuerpo esquinero: fuera de
-    // esquina no significa nada, y dejarla puesta seria un dato viejo
-    // esperando a que alguien vuelva a entrar en esquina y la lea sin querer.
+    // Se limpian al salir de esquina, igual que el cuerpo esquinero: fuera de
+    // esquina no significan nada, y dejarlas puestas seria un dato viejo
+    // esperando a que alguien vuelva a entrar en esquina y lo lea sin querer.
     orientacionEsquina: laEsquinaManda ? form.orientacionEsquina : undefined,
+    profundidadBrazo2: laEsquinaManda ? profundidadBrazo2 : undefined,
   }
 }

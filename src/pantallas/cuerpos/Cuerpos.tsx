@@ -5,8 +5,19 @@ import { Marco } from '../../componentes/Marco'
 import { db, nuevoId } from '../../datos/db.ts'
 import { guardarPresupuesto } from '../../datos/repositorios.ts'
 import type { MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
-import { consumoPlacas, piezasDeMueble, type Cuerpo, type Extremo, type Union } from '../../motor/motor.ts'
-import { aMuebleDelMotor, exteriorEsRevestido } from '../../datos/conversion.ts'
+import {
+  consumoPlacas,
+  piezasDeMueble,
+  type Cuerpo,
+  type Extremo,
+  type MedidasDelRincon,
+  type Union,
+} from '../../motor/motor.ts'
+import {
+  aMuebleDelMotor,
+  exteriorEsRevestido,
+  profundidadDelTramo,
+} from '../../datos/conversion.ts'
 import { comoListaDelMotor, intentarTotalEfectivo, type Intento } from '../../datos/totales.ts'
 import { useAutoguardado } from '../../estado/useAutoguardado.ts'
 import { avisoDeFalla, formatearPesos } from '../../formato.ts'
@@ -45,8 +56,12 @@ import {
   esEnEsquina,
   estadoDelTramo,
   estadoSinRincon,
+  excesoDelRincon,
   filasDeTramo,
   filasSinRincon,
+  medidasDelRinconDe,
+  profundidadVecina,
+  yaOcupadoPorElRincon,
   type CampoDeMedida,
   type MedidaEscrita,
   type BloqueDeBarra,
@@ -75,6 +90,8 @@ import {
   NOMBRE_DE_LADO,
   NOMBRE_DE_TIPO,
   OCULTAR_EDICION,
+  avisoDelRinconQueSePasa,
+  ocupacionDelRincon,
   profundidadesDelRincon,
   resumenDelMueble,
   SEGUNDOS_DEL_MOVIMIENTO,
@@ -275,16 +292,15 @@ export function Cuerpos() {
 
   const tramos = estado.mueble.tramos
 
-  // Mision L agregó `Tramo.profundidad` como campo obligatorio, pero los
-  // muebles en esquina guardados ANTES de esa tarea no lo tienen persistido:
-  // en el registro real de IndexedDB queda `undefined`, aunque el tipo diga
-  // `number`. Sin este resguardo, esos muebles viejos muestran "NaN cm" apenas
-  // se abren -lo que encontró probar esta pantalla en el navegador, no un
-  // test-, así que cae en `mueble.profundidad`, el mismo valor que usaba toda
-  // esta pantalla antes de esta tarea. Mismo patrón que `orientacionEsquina`
-  // en mueble/logica.ts: un campo que no existía se completa con un default
-  // en vez de romper la pantalla.
-  const profundidadDe = (tramo: TramoGuardado) => tramo.profundidad ?? estado.mueble.profundidad
+  // Las profundidades NO se leen de `tramo.profundidad`: los muebles en esquina
+  // guardados antes de que se persistiera la tienen en `undefined` o en `0`, y
+  // mostraban "NaN cm" o "0 cm" en la tarjeta del rincón. Salen de la misma
+  // regla que usa el motor (`profundidadDelTramo`, conversion.ts), así que la
+  // barra, la tarjeta y el 3D nunca se contradicen.
+  //
+  // Y lo que cada barra necesita no es la propia sino la VECINA: el rincón
+  // ciego mide, sobre cada pared, la profundidad de la otra.
+  const rincon = elRincon(estado.mueble)
 
   // El total sale del motor EN MEMORIA, no de lo que quedo guardado: el guardado
   // tiene 400 ms de espera y el numero tiene que moverse con la tecla, no cuatro
@@ -442,12 +458,14 @@ export function Cuerpos() {
                 1. Es solo el orden en que se pinta: la estructura del mueble no
                 cambia, y agregarCuerpo/conCuerpoBorrado siguen operando sobre
                 los mismos tramos de siempre. */}
-            {esEnEsquina(estado.mueble) ? (
+            {esEnEsquina(estado.mueble) && rincon ? (
               <>
                 <TarjetaDelRincon
-                  cuerpo={elRincon(estado.mueble)!}
-                  profundidadPared1={profundidadDe(estado.mueble.tramos[0])}
-                  profundidadPared2={profundidadDe(estado.mueble.tramos[1])}
+                  cuerpo={rincon}
+                  profundidadPared1={profundidadDelTramo(estado.mueble, 0)}
+                  profundidadPared2={profundidadDelTramo(estado.mueble, 1)}
+                  medidas={medidasDelRinconDe(estado.mueble, rincon, 0)}
+                  aviso={avisoDelRinconQueSePasa(excesoDelRincon(estado.mueble))}
                   alTocar={abrirCuerpo}
                 />
                 {tramos.map((tramo, i) => (
@@ -456,7 +474,8 @@ export function Cuerpos() {
                     tramo={tramo}
                     indice={i}
                     cantidad={tramos.length}
-                    profundidad={profundidadDe(tramo)}
+                    profundidadVecina={profundidadVecina(estado.mueble, i)}
+                    yaOcupado={yaOcupadoPorElRincon(estado.mueble, i)}
                     sinRincon={i === 0}
                     alTocar={abrirCuerpo}
                     alTocarUnion={(indiceUnion) => abrir(PARAM_UNION, claveDeUnion(i, indiceUnion))}
@@ -471,7 +490,7 @@ export function Cuerpos() {
                   tramo={tramo}
                   indice={i}
                   cantidad={tramos.length}
-                  profundidad={profundidadDe(tramo)}
+                  profundidadVecina={profundidadVecina(estado.mueble, i)}
                   alTocar={abrirCuerpo}
                   alTocarUnion={(indiceUnion) => abrir(PARAM_UNION, claveDeUnion(i, indiceUnion))}
                   alTocarExtremo={(lado) => abrir(PARAM_EXTREMO, claveDeExtremo(i, lado))}
@@ -524,7 +543,8 @@ function Tramo({
   tramo,
   indice,
   cantidad,
-  profundidad,
+  profundidadVecina,
+  yaOcupado = 0,
   sinRincon = false,
   alTocar,
   alTocarUnion,
@@ -533,7 +553,11 @@ function Tramo({
   tramo: TramoGuardado
   indice: number
   cantidad: number
-  profundidad: number
+  /** La de la OTRA pared: es lo que el rincon ciego mide sobre esta. */
+  profundidadVecina: number
+  /** Lo que el rincon ya se llevo de esta pared sin ser un cuerpo de ella:
+   *  su puerta sobre la pared 2. Ver `yaOcupadoPorElRincon`. */
+  yaOcupado?: number
   /**
    * Mision L. En la Pared 1 de una esquina el rincon ya tiene su propia
    * tarjeta arriba —`TarjetaDelRincon`— y volver a dibujarlo acá lo contaria
@@ -546,15 +570,21 @@ function Tramo({
   alTocarUnion: (indiceUnion: number) => void
   alTocarExtremo: (lado: LadoDelTramo) => void
 }) {
-  const barra = sinRincon ? barraSinRincon(tramo, profundidad) : barraDeTramo(tramo, profundidad)
+  const barra = sinRincon
+    ? barraSinRincon(tramo, profundidadVecina)
+    : barraDeTramo(tramo, profundidadVecina, yaOcupado)
   const { titulo, aclaracion } = tituloDeTramo(indice, cantidad, tramo.anchoEspacio)
   // El contador sale de `anchoOcupado`, que es del motor. La pantalla no
   // recalcula esa cuenta: ya tiene adentro las uniones compartidas y el ancho
   // util del esquinero, incluido el arreglo de la 1.3.
   const contador = contadorDeTramo(
-    sinRincon ? estadoSinRincon(tramo, profundidad) : estadoDelTramo(tramo, profundidad),
+    sinRincon
+      ? estadoSinRincon(tramo, profundidadVecina)
+      : estadoDelTramo(tramo, profundidadVecina, yaOcupado),
   )
-  const filas = sinRincon ? filasSinRincon(tramo, profundidad) : filasDeTramo(tramo, profundidad)
+  const filas = sinRincon
+    ? filasSinRincon(tramo, profundidadVecina)
+    : filasDeTramo(tramo, profundidadVecina)
   // Las puntas del mueble son del TRAMO, no de lo que esta barra dibuja: el
   // rincon sigue siendo parte de esta pared aunque ya no se vea acá, asi que
   // "hay contenido" se pregunta sobre `tramo.cuerpos` entero y no sobre
@@ -609,11 +639,17 @@ function TarjetaDelRincon({
   cuerpo,
   profundidadPared1,
   profundidadPared2,
+  medidas,
+  aviso,
   alTocar,
 }: {
   cuerpo: Cuerpo
   profundidadPared1: number
   profundidadPared2: number
+  /** Lo que ocupa sobre cada pared y sus dos puertas, del motor. */
+  medidas: MedidasDelRincon
+  /** Si se pasa de alguna pared. Ver `excesoDelRincon`. */
+  aviso: string | null
   alTocar: (cuerpoId: string) => void
 }) {
   return (
@@ -628,6 +664,8 @@ function TarjetaDelRincon({
       <span className="text-xs text-tinta-2">
         {profundidadesDelRincon(profundidadPared1, profundidadPared2)}
       </span>
+      <span className="text-xs text-tinta-2">{ocupacionDelRincon(medidas)}</span>
+      {aviso && <span className="text-xs text-alerta">{aviso}</span>}
     </button>
   )
 }

@@ -34,12 +34,14 @@ export function interiorDe(cuerpo: Cuerpo): number {
 }
 
 // Cuanto de la pared ocupa el tramo. Suma anchos utiles, no anchos cargados:
-// en un esquinero manda la profundidad, igual que en piezasDeTramo. Antes
-// sumaba cuerpo.ancho y el contador de la pantalla 4 mentia en cuanto habia un
-// esquinero. La profundidad es obligatoria justamente para que no se pueda
-// llamar de la manera que daba mal.
-export function anchoOcupado(tramo: Tramo, profundidad: number): number {
-  const suma = tramo.cuerpos.reduce((a, c) => a + anchoUtilDe(c, profundidad), 0)
+// en un esquinero manda lo que el rincon ocupa de verdad sobre esa pared —la
+// profundidad del brazo VECINO mas su puerta, ver `medidasDelRincon`—, igual
+// que en piezasDeTramo. Antes sumaba cuerpo.ancho y el contador de la pantalla
+// 4 mentia en cuanto habia un esquinero. La profundidad vecina es obligatoria
+// justamente para que no se pueda llamar de la manera que daba mal; en un
+// tramo sin esquinero no se usa.
+export function anchoOcupado(tramo: Tramo, profundidadDelBrazoVecino: number): number {
+  const suma = tramo.cuerpos.reduce((a, c) => a + anchoUtilDe(c, profundidadDelBrazoVecino), 0)
   const compartidas = tramo.uniones.filter((u) => u === 'compartida').length
   return suma - compartidas * ESPESOR
 }
@@ -75,61 +77,303 @@ export function contarLaterales(tramo: Tramo): number {
   return extremos + internos
 }
 
-// El esquinero ocupa un cuadrado de lado igual a la profundidad, asi que su
-// ancho cargado no se usa. Vive aca y no repetido en cada lugar que lo
-// necesite: duplicar la regla es lo que causo DEUDA-MOTOR 4.
-export function anchoUtilDe(cuerpo: Cuerpo, profundidad: number): number {
-  return cuerpo.tipo === 'esquinero' ? profundidad : cuerpo.ancho
+/**
+ * Lo que el rincon ocupa sobre cada pared, y de donde sale.
+ *
+ * El rincon es un solo modulo en L, como el que arma Fernando: el rectangulo
+ * CIEGO del vertice —que mide la profundidad de la pared 2 a lo largo de la
+ * pared 1 y la profundidad de la pared 1 a lo largo de la pared 2, porque es
+ * lo que los muebles de la otra pared tapan— mas un BRAZO sobre cada pared,
+ * del ancho de la hoja de esa pared. Las dos hojas se encuentran en el
+ * vertice de adentro de la L y cada una tapa el lateral de la punta de su
+ * brazo (ESPECIFICACION 5.2).
+ *
+ *     pared1 = profundidadPared2 + puerta1
+ *     pared2 = profundidadPared1 + puerta2
+ *
+ * Todo sale de aca: `anchoUtilDe` y `anchoOcupado` usan `pared1`, la vista 3D
+ * corre el segundo tramo `pared2` desde el vertice, y la pantalla 4 descuenta
+ * los dos de sus paredes. Escrito en un solo lugar por la misma razon que
+ * `anchoUtilDe`: duplicar la regla es lo que causo DEUDA-MOTOR 4 y 11.
+ */
+export interface MedidasDelRincon {
+  profundidadPared1: number
+  profundidadPared2: number
+  /** Ancho de la hoja sobre la pared 1. Cero si no esta cargada: caja ciega. */
+  puerta1: number
+  /** Ancho de la hoja sobre la pared 2. Sin cargar, cae en la primera. */
+  puerta2: number
+  /** Lo que ocupa sobre la pared 1, desde el vertice. */
+  pared1: number
+  /** Lo que ocupa sobre la pared 2, desde el vertice. */
+  pared2: number
+}
+
+export function medidasDelRincon(
+  cuerpo: Cuerpo,
+  profundidadPared1: number,
+  profundidadPared2: number,
+): MedidasDelRincon {
+  const puerta1 = cuerpo.anchoPuertaEsquinero ?? 0
+  const puerta2 = cuerpo.anchoPuertaEsquinero2 ?? puerta1
+  return {
+    profundidadPared1,
+    profundidadPared2,
+    puerta1,
+    puerta2,
+    pared1: profundidadPared2 + puerta1,
+    pared2: profundidadPared1 + puerta2,
+  }
 }
 
 /**
- * Cuanto entra el otro brazo de la esquina en el cuadrado de este cuerpo,
- * ya neto de sus dos laterales.
- *
- * Mision L: antes del segundo tramo tener su propia profundidad, el unico
- * numero disponible para partir el cuadrado del esquinero era el propio
- * ancho, y la mitad era la unica forma razonable de partirlo sin un dato
- * real (Mision 4: "no sale de ningun presupuesto real"). Con
- * `Tramo.profundidad` por brazo, el numero real existe: es lo que el otro
- * brazo ocupa del rincon, `profundidadOtroBrazo`, menos sus dos laterales.
- *
- * Clampeado, no descartado: el motor informa, no bloquea (CLAUDE.md). Si el
- * otro brazo mide menos que dos espesores o mas que el propio cuadrado, el
- * numero no tiene sentido fisico, pero el despiece tiene que seguir dando un
- * rectangulo valido en vez de romperse.
+ * La profundidad del OTRO brazo de la esquina, que es la que necesita el
+ * rincon de este tramo para saber cuanto ocupa sobre su pared. Sin otro tramo
+ * cae en la propia: es un mueble de una sola pared, y un esquinero ahi —los
+ * tests lo hacen— se comporta como si las dos paredes midieran lo mismo.
  */
-function brazoDeLOtroLado(profundidadOtroBrazo: number, ancho: number, profundo: number): number {
-  const interior = profundidadOtroBrazo - 2 * ESPESOR
-  return Math.min(Math.max(interior, 0), ancho, profundo)
+export function profundidadDelBrazoVecino(
+  mueble: Pick<Mueble, 'tramos'>,
+  indiceTramo: number,
+): number {
+  const propio = mueble.tramos[indiceTramo]
+  const vecino = mueble.tramos[indiceTramo === 0 ? 1 : 0]
+  return vecino?.profundidad ?? propio?.profundidad ?? 0
 }
 
+// El esquinero ocupa sobre su pared el rincon ciego mas su brazo, no su ancho
+// cargado (`medidasDelRincon`). Vive aca y no repetido en cada lugar que lo
+// necesite: duplicar la regla es lo que causo DEUDA-MOTOR 4. La profundidad
+// vecina solo se usa para el esquinero; en cualquier otro cuerpo manda el
+// ancho.
+export function anchoUtilDe(cuerpo: Cuerpo, profundidadDelBrazoVecino: number): number {
+  return cuerpo.tipo === 'esquinero'
+    ? medidasDelRincon(cuerpo, 0, profundidadDelBrazoVecino).pared1
+    : cuerpo.ancho
+}
+
+/** El rincon del mueble, con sus medidas. */
+export interface Rincon {
+  cuerpo: Cuerpo
+  indiceTramo: number
+  medidas: MedidasDelRincon
+}
+
+/** El rincon del mueble, o null si no tiene. Si hubiera mas de uno —no hay
+ *  forma de crearlo desde la interfaz— vale el primero. */
+export function rinconDe(mueble: Pick<Mueble, 'tramos'>): Rincon | null {
+  for (const [indiceTramo, tramo] of mueble.tramos.entries()) {
+    const cuerpo = tramo.cuerpos.find((c) => c.tipo === 'esquinero')
+    if (!cuerpo) continue
+    const medidas = medidasDelRincon(
+      cuerpo,
+      tramo.profundidad,
+      profundidadDelBrazoVecino(mueble, indiceTramo),
+    )
+    return { cuerpo, indiceTramo, medidas }
+  }
+  return null
+}
+
+type Emitir = (
+  tipo: Pieza['tipo'],
+  cuerpoId: string,
+  caja: Pieza['caja'],
+  espesorEje: Pieza['espesorEje'],
+  visible: boolean,
+  vetaVertical: boolean,
+  material?: Material,
+) => void
+
 /**
- * El piso o un estante del esquinero, en dos piezas rectangulares que forman
- * una L en vez de un solo cuadrado.
+ * Las piezas del rincon: un solo modulo en L, como el que arma Fernando.
  *
- * El esquinero real es un solo modulo en L que conecta ambos brazos, y un
- * cajon de rincon de verdad no aprovecha el cuadrado entero: el fondo mas
- * alejado del vertice queda inutilizable. No hay forma de representar una L
- * con una sola pieza rectangular -el plan de corte solo entiende
- * rectangulos-, asi que se simplifica en dos.
+ * Todo en el sistema del tramo al que pertenece el cuerpo (ESPECIFICACION
+ * 4.3), con el vertice de la esquina en `x`, la pared 1 a lo largo de +x y la
+ * pared 2 a lo largo de +z. Las piezas del brazo de la pared 2 se pasan de la
+ * profundidad del tramo a proposito: son del rincon, no del segundo tramo, y
+ * la vista 3D las dibuja donde estan. Lo que ocupa sobre cada pared sale de
+ * `medidasDelRincon`; aca solo se recortan las piezas.
  *
- * `brazo` (ya clampeado por `brazoDeLOtroLado`) es cuanto entra el OTRO
- * brazo de la esquina: la primera pieza cubre el ancho entero hasta esa
- * profundidad -la franja que el otro brazo alcanza a cubrir tambien-, y la
- * segunda cubre lo que sigue de profundidad, pero solo en el ancho que
- * todavia esta cerca del vertice. Lo que queda afuera de las dos -lejos del
- * vertice Y lejos de la pared- es el rincon inutilizable de siempre.
+ * El piso, el techo y cada estante son dos rectangulos que forman la L: el
+ * brazo de la pared 1 a lo ancho entero, y el de la pared 2 a continuacion,
+ * sin pisarse. El plan de corte solo entiende rectangulos, y una L se corta
+ * asi de verdad, en dos.
+ *
+ * Los laterales son los de las dos puntas. En el vertice no hay ninguno —ahi
+ * la L sigue— y en cada punta manda lo de siempre: la union con el vecino de
+ * la pared 1, y el extremo del vertice del otro tramo en la pared 2.
+ *
+ * Las hojas de la puerta se encuentran en el vertice de adentro, a 90°. La
+ * segunda arranca detras del canto de la primera, asi que se corta un espesor
+ * mas angosta que el ancho cargado: es el unico lugar donde una medida de
+ * Fernando no sale entera, y es un espesor, no una decision.
+ *
+ * Con las dos hojas en cero no hay brazos: queda el rectangulo ciego cerrado
+ * por sus dos laterales, que es un rincon muerto de verdad. Los `Math.min` de
+ * abajo son para que ese caso —y el de una sola hoja— sigan dando rectangulos
+ * validos en vez de piezas que se pisan.
  */
-function piezasDeLaLDeEsquinero(
-  ix: number,
-  ancho: number,
-  profundo: number,
-  brazo: number,
-): { x: number; z: number; w: number; d: number }[] {
-  return [
-    { x: ix, z: 0, w: ancho, d: brazo },
-    { x: ix, z: brazo, w: brazo, d: profundo - brazo },
-  ]
+function piezasDelRincon(
+  cuerpo: Cuerpo,
+  x: number,
+  medidas: MedidasDelRincon,
+  tramo: Tramo,
+  indiceCuerpo: number,
+  otroTramo: Tramo | undefined,
+  mueble: Mueble,
+  emitir: Emitir,
+): void {
+  const { alto } = mueble
+  const { profundidadPared1: prof1, profundidadPared2: prof2, puerta1, puerta2 } = medidas
+  const { pared1, pared2 } = medidas
+  const ultimo = tramo.cuerpos.length - 1
+  const id = cuerpo.id
+
+  // Hasta donde llega cada brazo antes de su lateral, y hasta donde llega el
+  // brazo de la pared 1 en profundidad si el lateral de la pared 2 esta antes
+  // (una segunda hoja mas angosta que un espesor).
+  const anchoBrazoA = pared1 - ESPESOR
+  const finBrazoB = pared2 - ESPESOR
+  const profBrazoA = Math.min(prof1, finBrazoB)
+  const anchoBrazoB = Math.min(prof2, anchoBrazoA)
+  const hayBrazoB = finBrazoB > prof1
+
+  // Los dos laterales, uno en la punta de cada brazo.
+  const hayLateralA = !(indiceCuerpo === ultimo && tramo.extremoDer === 'sin_lateral')
+  if (hayLateralA) {
+    const visible = indiceCuerpo === ultimo && tramo.extremoDer === 'visible'
+    emitir(
+      'lateral',
+      id,
+      { x: x + pared1 - ESPESOR, y: 0, z: 0, w: ESPESOR, h: alto, d: prof1 },
+      'x',
+      visible,
+      true,
+    )
+  }
+  // El de la pared 2 es la punta del vertice del otro tramo: se ve si ese
+  // extremo esta a la vista, y existe siempre, porque sin el la L queda
+  // abierta. `sin_lateral` en ese extremo le saca el suyo al primer cuerpo
+  // del otro tramo, que se apoya en este.
+  emitir(
+    'lateral',
+    id,
+    { x, y: 0, z: finBrazoB, w: prof2, h: alto, d: ESPESOR },
+    'z',
+    otroTramo?.extremoIzq === 'visible',
+    true,
+  )
+
+  // Una L horizontal: piso, techo o estante. El retranqueo es el de los
+  // estantes, 2 cm desde el frente de cada brazo.
+  const enL = (tipo: 'piso' | 'techo' | 'estante', y: number, retranqueo: number) => {
+    emitir(
+      tipo,
+      id,
+      { x, y, z: 0, w: anchoBrazoA, h: ESPESOR, d: profBrazoA - retranqueo },
+      'y',
+      false,
+      false,
+    )
+    if (!hayBrazoB) return
+    const desde = prof1 - retranqueo
+    emitir(
+      tipo,
+      id,
+      { x, y, z: desde, w: anchoBrazoB - retranqueo, h: ESPESOR, d: finBrazoB - desde },
+      'y',
+      false,
+      false,
+    )
+  }
+
+  if (cuerpo.llevaPiso) enL('piso', 0, 0)
+
+  if (cuerpo.llevaTecho) {
+    if (mueble.arquetipo === 'bajo_mesada') {
+      // Cuatro fajas de canto bordeando la L, como en cualquier bajo mesada
+      // (ver piezasDeTramo): las dos de fondo contra las paredes y las dos de
+      // frente encontrandose en el vertice de adentro. Donde dos se cruzan,
+      // una arranca un espesor despues para no pisar a la otra: ese
+      // cuadradito de ESPESOR x ESPESOR es la esquina que en el taller se
+      // ingletea, y aca lo cubre una sola de las dos.
+      const y = alto - ALTO_FAJA_SUPERIOR
+      const h = ALTO_FAJA_SUPERIOR
+      emitir('faja_superior', id, { x, y, z: 0, w: anchoBrazoA, h, d: ESPESOR }, 'z', false, false)
+      if (finBrazoB > ESPESOR) {
+        emitir(
+          'faja_superior',
+          id,
+          { x, y, z: ESPESOR, w: ESPESOR, h, d: finBrazoB - ESPESOR },
+          'x',
+          false,
+          false,
+        )
+      }
+      const hayFrenteA = puerta1 > ESPESOR
+      if (hayFrenteA) {
+        emitir(
+          'faja_superior',
+          id,
+          { x: x + prof2, y, z: prof1 - ESPESOR, w: puerta1 - ESPESOR, h, d: ESPESOR },
+          'z',
+          false,
+          false,
+        )
+      }
+      if (hayBrazoB) {
+        const desde = hayFrenteA ? prof1 - ESPESOR : prof1
+        emitir(
+          'faja_superior',
+          id,
+          { x: x + prof2 - ESPESOR, y, z: desde, w: ESPESOR, h, d: finBrazoB - desde },
+          'x',
+          false,
+          false,
+        )
+      }
+    } else {
+      enL('techo', alto - ESPESOR, 0)
+    }
+  }
+
+  for (let j = 0; j < cuerpo.estantes; j++) {
+    enL('estante', (alto * (j + 1)) / (cuerpo.estantes + 1), 2)
+  }
+
+  // El rincon no lleva fondo: se amura directo a las dos paredes de la
+  // esquina. Es un hecho de la L, no una eleccion de Fernando, asi que
+  // `cuerpo.llevaFondo` se ignora en vez de confiar en que la interfaz nunca
+  // lo ponga en true.
+
+  // Las dos hojas, superpuestas como cualquier frente, cada una en el plano
+  // del frente de su pared. La holgura con el vecino de cada pared es media,
+  // como entre cualquier par de frentes vecinos (ver piezasDeTramo).
+  const vecinoEnPared1 = indiceCuerpo < ultimo
+  const vecinoEnPared2 = (otroTramo?.cuerpos.length ?? 0) > 0
+  if (puerta1 > 0) {
+    const w = puerta1 - (vecinoEnPared1 ? HOLGURA_FRENTE / 2 : 0)
+    emitir(
+      'frente_puerta',
+      id,
+      { x: x + prof2, y: 0, z: prof1, w, h: alto, d: ESPESOR },
+      'z',
+      true,
+      true,
+    )
+  }
+  if (puerta2 > ESPESOR) {
+    const d = puerta2 - ESPESOR - (vecinoEnPared2 ? HOLGURA_FRENTE / 2 : 0)
+    emitir(
+      'frente_puerta',
+      id,
+      { x: x + prof2, y: 0, z: prof1 + ESPESOR, w: ESPESOR, h: alto, d },
+      'x',
+      true,
+      true,
+    )
+  }
 }
 
 export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
@@ -138,18 +382,17 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
   const prof = tramo.profundidad
   const ultimo = tramo.cuerpos.length - 1
 
+  // Que tramo es, para saber cual es el brazo vecino del rincon. Un tramo que
+  // no es de este mueble —no pasa desde piezasDeMueble— se trata como si
+  // fuera el unico.
+  const indiceTramo = mueble.tramos.indexOf(tramo)
+  const otroTramo = indiceTramo < 0 ? undefined : mueble.tramos[indiceTramo === 0 ? 1 : 0]
+  const profundidadVecina = otroTramo?.profundidad ?? prof
+
   const mat = (visible: boolean): Material =>
     visible && exteriorRevestido ? 'revestida' : 'blanca'
 
-  const push = (
-    tipo: Pieza['tipo'],
-    cuerpoId: string,
-    caja: Pieza['caja'],
-    espesorEje: Pieza['espesorEje'],
-    visible: boolean,
-    vetaVertical: boolean,
-    material?: Material,
-  ) => {
+  const push: Emitir = (tipo, cuerpoId, caja, espesorEje, visible, vetaVertical, material) => {
     piezas.push({
       tipo,
       cuerpoId,
@@ -164,25 +407,28 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
   let x = 0
 
   tramo.cuerpos.forEach((cuerpo, i) => {
-    const esquinero = cuerpo.tipo === 'esquinero'
-    const anchoUtil = anchoUtilDe(cuerpo, prof)
-    // Mision L: la profundidad del otro brazo, para partir el cuadrado del
-    // esquinero en la L de verdad y no a la mitad. Sin segundo tramo -o en
-    // cualquier cuerpo que no sea esquinero, donde no se usa- cae en la
-    // propia, que es el comportamiento de siempre.
-    const profundidadOtroBrazo = mueble.tramos[1]?.profundidad ?? tramo.profundidad
+    const anchoUtil = anchoUtilDe(cuerpo, profundidadVecina)
+    const compartida = i < ultimo && tramo.uniones[i] === 'compartida'
 
-    // El esquinero vive siempre en el vertice de la esquina —es la unica forma
-    // en que nace, `tramosDeEsquina` en mueble/logica.ts, y siempre como el
-    // primer cuerpo de su tramo—, asi que su lado izquierdo no pega contra
-    // ninguna pared: sigue hacia el otro tramo, que en la vista 3D gira 90°
-    // sobre ese mismo vertice (`anguloDelSegundoTramo`, conversion.ts). Un
-    // lateral ahi no cierra nada — al girar el segundo tramo terminaria
-    // metido adentro de esa pared, en vez de contra ella. Mision 4.
-    const esVerticeDeEsquina = esquinero && i === 0
+    if (cuerpo.tipo === 'esquinero') {
+      // El rincon es un modulo aparte, en L, que ocupa las dos paredes: ver
+      // piezasDelRincon. Aca solo se avanza lo que ocupa sobre ESTA pared; lo
+      // que ocupa sobre la otra lo descuenta quien ubica el otro tramo.
+      piezasDelRincon(
+        cuerpo,
+        x,
+        medidasDelRincon(cuerpo, prof, profundidadVecina),
+        tramo,
+        i,
+        otroTramo,
+        mueble,
+        push,
+      )
+      x += anchoUtil - (compartida ? ESPESOR : 0)
+      return
+    }
 
     const hayIzq =
-      !esVerticeDeEsquina &&
       !(i === 0 && tramo.extremoIzq === 'sin_lateral') &&
       !(i > 0 && tramo.uniones[i - 1] === 'compartida')
     const hayDer = !(i === ultimo && tramo.extremoDer === 'sin_lateral')
@@ -210,28 +456,12 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
       )
     }
 
-    // Sin el lateral izquierdo del esquinero no hay nada de que retranquearse
-    // de ese lado: el piso, el techo y los estantes llegan hasta el vertice
-    // (x del cuerpo), y solo descuentan el espesor del lateral derecho, que
-    // si existe. Sin esto quedaba un hueco vacio de 1,8 cm justo en el rincon
-    // —el lateral que lo hubiera cerrado ya no se dibuja, pero el interior
-    // seguia retranqueado como si siguiera ahi.
-    const ix = x + (esVerticeDeEsquina ? 0 : ESPESOR)
-    // Entre los laterales, tambien en el esquinero. anchoUtil ya vale prof
-    // cuando el cuerpo es esquinero, asi que no hace falta distinguirlo: la
-    // regla general de CLAUDE.md alcanza para los dos casos, salvo el vertice
-    // de la esquina, que solo descuenta un espesor y no dos.
-    const iw = anchoUtil - (esVerticeDeEsquina ? ESPESOR : 2 * ESPESOR)
+    // Entre los laterales: la regla general de CLAUDE.md.
+    const ix = x + ESPESOR
+    const iw = anchoUtil - 2 * ESPESOR
 
     if (cuerpo.llevaPiso) {
-      if (esquinero) {
-        const brazo = brazoDeLOtroLado(profundidadOtroBrazo, iw, prof)
-        for (const c of piezasDeLaLDeEsquinero(ix, iw, prof, brazo)) {
-          push('piso', cuerpo.id, { ...c, y: 0, h: ESPESOR }, 'y', false, false)
-        }
-      } else {
-        push('piso', cuerpo.id, { x: ix, y: 0, z: 0, w: iw, h: ESPESOR, d: prof }, 'y', false, false)
-      }
+      push('piso', cuerpo.id, { x: ix, y: 0, z: 0, w: iw, h: ESPESOR, d: prof }, 'y', false, false)
     }
     if (cuerpo.llevaTecho) {
       if (mueble.arquetipo === 'bajo_mesada') {
@@ -244,95 +474,29 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
         // de la placa. Las dos van arriba de todo (y = alto − alto de faja):
         // una pegada al fondo (z = 0) y la otra al frente, justo detrás de las
         // puertas (z = profundidad − ESPESOR).
-        if (esquinero) {
-          // Mision L. El esquinero es un modulo en L, y sus fajas tienen que
-          // bordear los dos brazos, no solo el propio: cuatro listones en vez
-          // de dos, siguiendo el mismo corte que ya usan el piso y los
-          // estantes (`brazo`, `brazoDeLOtroLado`). Los dos primeros son los
-          // de siempre (fondo y frente del brazo propio, este ultimo acortado
-          // a `brazo` porque mas alla no hay piso debajo). Los otros dos son
-          // su espejo sobre el brazo vecino: contra el vertice (equivalente al
-          // "fondo", de canto en el eje x) y al frente de ESE brazo, cerrando
-          // el mismo escalon que el piso.
-          //
-          // SUPUESTO no verificado con Fernando: las dos "de fondo" se pisan
-          // un cuadrado de ESPESOR x ESPESOR justo en el vertice, porque ahi
-          // es donde de verdad se cruzan los dos brazos. Es la misma esquina
-          // que en la realidad se ingletea o se superpone; el motor la cobra
-          // dos veces por una superficie minima (unos pocos cm2) en vez de
-          // modelar el inglete.
-          const brazo = brazoDeLOtroLado(profundidadOtroBrazo, iw, prof)
-          push(
-            'faja_superior',
-            cuerpo.id,
-            { x: ix, y: alto - ALTO_FAJA_SUPERIOR, z: 0, w: iw, h: ALTO_FAJA_SUPERIOR, d: ESPESOR },
-            'z',
-            false,
-            false,
-          )
-          push(
-            'faja_superior',
-            cuerpo.id,
-            {
-              x: ix,
-              y: alto - ALTO_FAJA_SUPERIOR,
-              z: prof - ESPESOR,
-              w: brazo,
-              h: ALTO_FAJA_SUPERIOR,
-              d: ESPESOR,
-            },
-            'z',
-            false,
-            false,
-          )
-          push(
-            'faja_superior',
-            cuerpo.id,
-            { x: ix, y: alto - ALTO_FAJA_SUPERIOR, z: 0, w: ESPESOR, h: ALTO_FAJA_SUPERIOR, d: prof },
-            'x',
-            false,
-            false,
-          )
-          push(
-            'faja_superior',
-            cuerpo.id,
-            {
-              x: ix + brazo - ESPESOR,
-              y: alto - ALTO_FAJA_SUPERIOR,
-              z: brazo,
-              w: ESPESOR,
-              h: ALTO_FAJA_SUPERIOR,
-              d: prof - brazo,
-            },
-            'x',
-            false,
-            false,
-          )
-        } else {
-          push(
-            'faja_superior',
-            cuerpo.id,
-            { x: ix, y: alto - ALTO_FAJA_SUPERIOR, z: 0, w: iw, h: ALTO_FAJA_SUPERIOR, d: ESPESOR },
-            'z',
-            false,
-            false,
-          )
-          push(
-            'faja_superior',
-            cuerpo.id,
-            {
-              x: ix,
-              y: alto - ALTO_FAJA_SUPERIOR,
-              z: prof - ESPESOR,
-              w: iw,
-              h: ALTO_FAJA_SUPERIOR,
-              d: ESPESOR,
-            },
-            'z',
-            false,
-            false,
-          )
-        }
+        push(
+          'faja_superior',
+          cuerpo.id,
+          { x: ix, y: alto - ALTO_FAJA_SUPERIOR, z: 0, w: iw, h: ALTO_FAJA_SUPERIOR, d: ESPESOR },
+          'z',
+          false,
+          false,
+        )
+        push(
+          'faja_superior',
+          cuerpo.id,
+          {
+            x: ix,
+            y: alto - ALTO_FAJA_SUPERIOR,
+            z: prof - ESPESOR,
+            w: iw,
+            h: ALTO_FAJA_SUPERIOR,
+            d: ESPESOR,
+          },
+          'z',
+          false,
+          false,
+        )
       } else {
         push(
           'techo',
@@ -346,13 +510,6 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
     }
     for (let j = 0; j < cuerpo.estantes; j++) {
       const y = (alto * (j + 1)) / (cuerpo.estantes + 1)
-      if (esquinero) {
-        const brazo = brazoDeLOtroLado(profundidadOtroBrazo, iw, prof - 2)
-        for (const c of piezasDeLaLDeEsquinero(ix, iw, prof - 2, brazo)) {
-          push('estante', cuerpo.id, { ...c, y, h: ESPESOR }, 'y', false, false)
-        }
-        continue
-      }
       push(
         'estante',
         cuerpo.id,
@@ -363,11 +520,7 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
       )
     }
 
-    // El esquinero no lleva fondo: se amura directo a las dos paredes de la
-    // esquina, no hay pieza que lo cierre por atras. Es un hecho de la L, no
-    // una eleccion de Fernando, asi que se ignora `cuerpo.llevaFondo` para
-    // este tipo en vez de confiar en que la interfaz nunca lo ponga en true.
-    if (cuerpo.llevaFondo && !esquinero) {
+    if (cuerpo.llevaFondo) {
       push(
         'fondo',
         cuerpo.id,
@@ -398,146 +551,111 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
       x + anchoUtil - (compartidaDer ? ESPESOR / 2 : 0) - (vecinoDer ? HOLGURA_FRENTE / 2 : 0)
     const anchoFrente = frenteDer - frenteIzq
 
-    if (esquinero && cuerpo.anchoPuertaEsquinero) {
-      // Los anchos los escribe Fernando a mano, porque parte del frente queda
-      // tapado por el retorno del cuerpo vecino y cuanto se tapa de cada lado
-      // depende de como se arma la esquina. Se respetan tal cual: solo se
-      // ubican desde el limite que corresponde.
-      //
-      // El esquinero real es un solo modulo en L, y su frente no es una
-      // puerta simple: son dos hojas -una puerta de rincon, bi-fold, que se
-      // pliega para entrar y salir del hueco- asi que emite dos
-      // frente_puerta en vez de uno. Mision L: cada hoja tapa el frente de UN
-      // brazo, y los dos brazos pueden no medir lo mismo, asi que cada una
-      // tiene su propio ancho en vez de partir un total a la mitad.
-      // `anchoPuertaEsquinero2` sin cargar cae en el mismo ancho que la
-      // primera -es el comportamiento de siempre, de antes de que existiera
-      // el segundo campo-. bisagrasDe las fija en 4 en total, sin importar
-      // el alto: ver esa funcion.
-      const anchoDeCadaHoja = [
-        cuerpo.anchoPuertaEsquinero,
-        cuerpo.anchoPuertaEsquinero2 ?? cuerpo.anchoPuertaEsquinero,
-      ]
-      let xHoja = frenteIzq
-      for (const w of anchoDeCadaHoja) {
-        push(
-          'frente_puerta',
-          cuerpo.id,
-          { x: xHoja, y: 0, z: zFrente, w, h: alto, d: ESPESOR },
-          'z',
-          true,
-          true,
-        )
-        xHoja += w + HOLGURA_FRENTE
-      }
-    } else {
-      for (let j = 0; j < cuerpo.puertas; j++) {
-        // Entre dos puertas del mismo cuerpo va una holgura completa.
-        const w = (anchoFrente - (cuerpo.puertas - 1) * HOLGURA_FRENTE) / cuerpo.puertas
-        push(
-          'frente_puerta',
-          cuerpo.id,
-          { x: frenteIzq + j * (w + HOLGURA_FRENTE), y: 0, z: zFrente, w, h: alto, d: ESPESOR },
-          'z',
-          true,
-          true,
-        )
-      }
-      for (let j = 0; j < cuerpo.cajones; j++) {
-        const h = alto / cuerpo.cajones
-        push(
-          'frente_cajon',
-          cuerpo.id,
-          { x: frenteIzq, y: j * h, z: zFrente, w: anchoFrente, h, d: ESPESOR },
-          'z',
-          true,
-          true,
-        )
+    for (let j = 0; j < cuerpo.puertas; j++) {
+      // Entre dos puertas del mismo cuerpo va una holgura completa.
+      const w = (anchoFrente - (cuerpo.puertas - 1) * HOLGURA_FRENTE) / cuerpo.puertas
+      push(
+        'frente_puerta',
+        cuerpo.id,
+        { x: frenteIzq + j * (w + HOLGURA_FRENTE), y: 0, z: zFrente, w, h: alto, d: ESPESOR },
+        'z',
+        true,
+        true,
+      )
+    }
+    for (let j = 0; j < cuerpo.cajones; j++) {
+      const h = alto / cuerpo.cajones
+      push(
+        'frente_cajon',
+        cuerpo.id,
+        { x: frenteIzq, y: j * h, z: zFrente, w: anchoFrente, h, d: ESPESOR },
+        'z',
+        true,
+        true,
+      )
 
-        // La caja interior del cajon: cuatro placas de blanca de 18 mm mas un
-        // fondo de 3 mm. Todas ocultas (visible: false), asi que se cobran
-        // como placa blanca sin importar el acabado exterior del mueble.
-        const anchoInterno = interiorDe(cuerpo)
-        const anchoCaja = anchoInterno - 2.6
-        const profundidadCaja = prof - 5
-        const altoCaja = h - 5
-        const xCaja = ix + 1.3
-        const yCaja = j * h
+      // La caja interior del cajon: cuatro placas de blanca de 18 mm mas un
+      // fondo de 3 mm. Todas ocultas (visible: false), asi que se cobran
+      // como placa blanca sin importar el acabado exterior del mueble.
+      const anchoInterno = interiorDe(cuerpo)
+      const anchoCaja = anchoInterno - 2.6
+      const profundidadCaja = prof - 5
+      const altoCaja = h - 5
+      const xCaja = ix + 1.3
+      const yCaja = j * h
 
-        push(
-          'lateral_cajon',
-          cuerpo.id,
-          { x: xCaja, y: yCaja, z: 0, w: ESPESOR, h: altoCaja, d: profundidadCaja },
-          'x',
-          false,
-          true,
-          'blanca',
-        )
-        push(
-          'lateral_cajon',
-          cuerpo.id,
-          {
-            x: xCaja + anchoCaja - ESPESOR,
-            y: yCaja,
-            z: 0,
-            w: ESPESOR,
-            h: altoCaja,
-            d: profundidadCaja,
-          },
-          'x',
-          false,
-          true,
-          'blanca',
-        )
-        push(
-          'contrafrente_cajon',
-          cuerpo.id,
-          {
-            x: xCaja + ESPESOR,
-            y: yCaja,
-            z: profundidadCaja - ESPESOR,
-            w: anchoCaja - 2 * ESPESOR,
-            h: altoCaja,
-            d: ESPESOR,
-          },
-          'z',
-          false,
-          true,
-          'blanca',
-        )
-        push(
-          'contrafondo_cajon',
-          cuerpo.id,
-          {
-            x: xCaja + ESPESOR,
-            y: yCaja,
-            z: 0,
-            w: anchoCaja - 2 * ESPESOR,
-            h: altoCaja,
-            d: ESPESOR,
-          },
-          'z',
-          false,
-          true,
-          'blanca',
-        )
-        push(
-          'fondo_cajon',
-          cuerpo.id,
-          { x: xCaja, y: yCaja, z: 0, w: anchoCaja, h: FONDO_ESPESOR, d: profundidadCaja },
-          'y',
-          false,
-          false,
-          'fondo',
-        )
-      }
+      push(
+        'lateral_cajon',
+        cuerpo.id,
+        { x: xCaja, y: yCaja, z: 0, w: ESPESOR, h: altoCaja, d: profundidadCaja },
+        'x',
+        false,
+        true,
+        'blanca',
+      )
+      push(
+        'lateral_cajon',
+        cuerpo.id,
+        {
+          x: xCaja + anchoCaja - ESPESOR,
+          y: yCaja,
+          z: 0,
+          w: ESPESOR,
+          h: altoCaja,
+          d: profundidadCaja,
+        },
+        'x',
+        false,
+        true,
+        'blanca',
+      )
+      push(
+        'contrafrente_cajon',
+        cuerpo.id,
+        {
+          x: xCaja + ESPESOR,
+          y: yCaja,
+          z: profundidadCaja - ESPESOR,
+          w: anchoCaja - 2 * ESPESOR,
+          h: altoCaja,
+          d: ESPESOR,
+        },
+        'z',
+        false,
+        true,
+        'blanca',
+      )
+      push(
+        'contrafondo_cajon',
+        cuerpo.id,
+        {
+          x: xCaja + ESPESOR,
+          y: yCaja,
+          z: 0,
+          w: anchoCaja - 2 * ESPESOR,
+          h: altoCaja,
+          d: ESPESOR,
+        },
+        'z',
+        false,
+        true,
+        'blanca',
+      )
+      push(
+        'fondo_cajon',
+        cuerpo.id,
+        { x: xCaja, y: yCaja, z: 0, w: anchoCaja, h: FONDO_ESPESOR, d: profundidadCaja },
+        'y',
+        false,
+        false,
+        'fondo',
+      )
     }
 
-    const compartida = i < ultimo && tramo.uniones[i] === 'compartida'
     x += anchoUtil - (compartida ? ESPESOR : 0)
   })
 
-  piezas.push(...piezasDeZocalo(tramo, mueble))
+  piezas.push(...piezasDeZocalo(tramo, mueble, profundidadVecina))
 
   return piezas
 }
@@ -567,32 +685,72 @@ export function piezasDeTramo(tramo: Tramo, mueble: Mueble): Pieza[] {
  * distinto de un estante de 300 —ahi hay que partir la seccion, porque partir el
  * estante cambia el mueble— y por eso el zocalo se parte solo y los demas no.
  * Sin esto, cualquier cocina de mas de 2,75 m dejaria de cotizar.
+ *
+ * **En la esquina el zocalo sigue el frente, no la pared.** El rectangulo
+ * ciego del rincon no tiene frente —lo tapa el otro brazo—, asi que la tira
+ * de la pared 1 arranca en el vertice de adentro, y el brazo del rincon sobre
+ * la pared 2 lleva su propio pedazo, de canto en el eje x, debajo de la
+ * segunda hoja. Lo que queda de la pared 2 sale con el segundo tramo, como
+ * siempre.
  */
-function piezasDeZocalo(tramo: Tramo, mueble: Mueble): Pieza[] {
+function piezasDeZocalo(tramo: Tramo, mueble: Mueble, profundidadVecina: number): Pieza[] {
   if (!mueble.llevaZocalo) return []
 
   const alto = mueble.alturaZocalo ?? ALTURA_ZOCALO
-  const largoTotal = anchoOcupado(tramo, tramo.profundidad)
-  if (alto <= 0 || largoTotal <= 0) return []
-
-  // Lo mas largo que puede medir una tira: el lado largo de la placa menos lo
-  // que se lleva el corte. Sale de las constantes, no de un numero a mano.
-  const largoMaximo = PLACA_ALTO - KERF
-  const cuantas = Math.max(1, Math.ceil(largoTotal / largoMaximo))
-  const largo = largoTotal / cuantas
-
   const material: Material = mueble.exteriorRevestido ? 'revestida' : 'blanca'
+  const cuerpoId = tramo.cuerpos[0]?.id ?? ''
+  const primero = tramo.cuerpos[0]
+  const rincon =
+    primero?.tipo === 'esquinero'
+      ? medidasDelRincon(primero, tramo.profundidad, profundidadVecina)
+      : null
 
-  return Array.from({ length: cuantas }, (_, i) => ({
-    tipo: 'zocalo' as const,
-    cuerpoId: tramo.cuerpos[0]?.id ?? '',
-    caja: { x: i * largo, y: 0, z: tramo.profundidad, w: largo, h: alto, d: ESPESOR },
-    espesorEje: 'z' as const,
-    visible: true,
-    // A lo largo de la tira. Ver arriba: es una suposicion nuestra.
-    vetaVertical: false,
-    material,
-  }))
+  const desde = rincon?.profundidadPared2 ?? 0
+  const largoTotal = anchoOcupado(tramo, profundidadVecina) - desde
+  if (alto <= 0) return []
+
+  const piezas: Pieza[] = []
+
+  if (largoTotal > 0) {
+    // Lo mas largo que puede medir una tira: el lado largo de la placa menos
+    // lo que se lleva el corte. Sale de las constantes, no de un numero a mano.
+    const largoMaximo = PLACA_ALTO - KERF
+    const cuantas = Math.max(1, Math.ceil(largoTotal / largoMaximo))
+    const largo = largoTotal / cuantas
+    for (let i = 0; i < cuantas; i++) {
+      piezas.push({
+        tipo: 'zocalo',
+        cuerpoId,
+        caja: { x: desde + i * largo, y: 0, z: tramo.profundidad, w: largo, h: alto, d: ESPESOR },
+        espesorEje: 'z',
+        visible: true,
+        // A lo largo de la tira. Ver arriba: es una suposicion nuestra.
+        vetaVertical: false,
+        material,
+      })
+    }
+  }
+
+  if (rincon && rincon.puerta2 > ESPESOR) {
+    piezas.push({
+      tipo: 'zocalo',
+      cuerpoId,
+      caja: {
+        x: rincon.profundidadPared2,
+        y: 0,
+        z: rincon.profundidadPared1 + ESPESOR,
+        w: ESPESOR,
+        h: alto,
+        d: rincon.puerta2 - ESPESOR,
+      },
+      espesorEje: 'x',
+      visible: true,
+      vetaVertical: false,
+      material,
+    })
+  }
+
+  return piezas
 }
 
 export function piezasDeMueble(mueble: Mueble): Pieza[] {
@@ -639,7 +797,9 @@ export function puertasDe(cuerpo: Cuerpo): number {
   // El esquinero lleva puertas: PUERTAS_ESQUINERO, porque su frente sale de
   // anchoPuertaEsquinero partido en dos hojas. Se cuenta una sola vez, antes
   // de cualquier bifurcacion.
-  return cuerpo.tipo === 'esquinero' && cuerpo.anchoPuertaEsquinero ? PUERTAS_ESQUINERO : cuerpo.puertas
+  return cuerpo.tipo === 'esquinero' && cuerpo.anchoPuertaEsquinero
+    ? PUERTAS_ESQUINERO
+    : cuerpo.puertas
 }
 
 /**
@@ -740,7 +900,7 @@ export function validarMueble(mueble: Mueble): Problema[] {
         })
       }
 
-      const anchoUtil = anchoUtilDe(cuerpo, tramo.profundidad)
+      const anchoUtil = anchoUtilDe(cuerpo, profundidadDelBrazoVecino(mueble, t))
       if (anchoUtil <= interiorMinimo) {
         problemas.push({
           codigo: 'ancho_insuficiente',
@@ -765,30 +925,18 @@ export function validarMueble(mueble: Mueble): Problema[] {
         }
       }
 
-      if (cuerpo.tipo === 'esquinero') {
-        if (!cuerpo.anchoPuertaEsquinero) {
-          problemas.push({
-            codigo: 'esquinero_sin_ancho_de_puerta',
-            gravedad: 'aviso',
-            mensaje: `El cuerpo esquinero "${cuerpo.id}" no tiene ancho de puerta. Lo escribe Fernando a mano, porque parte del frente queda tapado por el retorno del cuerpo vecino.`,
-            ...en,
-          })
-        } else if (cuerpo.anchoPuertaEsquinero > tramo.profundidad) {
-          problemas.push({
-            codigo: 'puerta_esquinero_muy_ancha',
-            gravedad: 'aviso',
-            mensaje: `La puerta del esquinero "${cuerpo.id}" mide ${cuerpo.anchoPuertaEsquinero} y el cuerpo solo ${tramo.profundidad} de frente.`,
-            ...en,
-          })
-        }
-        if (cuerpo.ancho !== tramo.profundidad) {
-          problemas.push({
-            codigo: 'ancho_de_esquinero_ignorado',
-            gravedad: 'aviso',
-            mensaje: `El cuerpo esquinero "${cuerpo.id}" tiene cargado un ancho de ${cuerpo.ancho}, pero se usa la profundidad del tramo, ${tramo.profundidad}. Ese ancho no se usa para nada.`,
-            ...en,
-          })
-        }
+      // El rincon sin ancho de puerta es una caja ciega: no tiene brazos ni
+      // frente, y el mueble se cotiza sin esas piezas. Nace con un ancho
+      // sugerido (cuerpoPorDefecto), asi que esto solo sale si Fernando lo
+      // borro. Es aviso y no error: un rincon muerto se hace, y es el quien
+      // sabe si lo quiere.
+      if (cuerpo.tipo === 'esquinero' && !cuerpo.anchoPuertaEsquinero) {
+        problemas.push({
+          codigo: 'esquinero_sin_ancho_de_puerta',
+          gravedad: 'aviso',
+          mensaje: `El cuerpo esquinero "${cuerpo.id}" no tiene ancho de puerta: queda como una caja ciega, sin brazos ni frente.`,
+          ...en,
+        })
       }
     }
   })
@@ -1019,15 +1167,21 @@ export function descripcionMueble(mueble: Mueble): string {
   // los dos anchos ocupados.
   const conEsquinero = (t: Tramo) => t.cuerpos.some((c) => c.tipo === 'esquinero')
   const enL = tramos.length === 2 && tramos.filter(conEsquinero).length === 1
+  const rincon = rinconDe(mueble)
 
   // Sin esquinero, o con uno en cada tramo, no hay vertice que descontar: no
   // se convierte nada y no se dice "en L". Salen los anchos ocupados tal cual.
   // Con un tramo son los tres numeros de siempre. Con tres o mas no hay nada
   // documentado, asi que se listan los brazos en vez de inventar un ancho
   // unico que no significaria nada.
-  const brazos = tramos.map((t) => {
-    const ocupado = anchoOcupado(t, profundidad)
-    return enL && !conEsquinero(t) ? ocupado + profundidad : ocupado
+  //
+  // Al tramo sin esquinero le falta, para llegar al vertice, lo que el rincon
+  // ocupa sobre SU pared: el rectangulo ciego mas el brazo de ese lado,
+  // `medidasDelRincon.pared2`. Sin puerta cargada es la profundidad de
+  // siempre.
+  const brazos = tramos.map((t, i) => {
+    const ocupado = anchoOcupado(t, profundidadDelBrazoVecino(mueble, i))
+    return enL && rincon && i !== rincon.indiceTramo ? ocupado + rincon.medidas.pared2 : ocupado
   })
 
   const medidas =
@@ -1095,6 +1249,7 @@ export {
   ESPESOR,
   FONDO_ESPESOR,
   ALTURA_ZOCALO,
+  ANCHO_PUERTA_RINCON_SUGERIDO,
   ALTO_PUERTA_TRES_BISAGRAS,
   ALTO_FAJA_SUPERIOR,
   PLACA_ANCHO,

@@ -6,15 +6,17 @@ import {
   cuerpoPorDefecto,
   cuerpoVacio,
   ESPESOR,
+  medidasDelRincon,
   sinCuerpoEn,
   type Cuerpo,
   type Extremo,
   type Material,
+  type MedidasDelRincon,
   type TipoCuerpo,
   type Union,
 } from '../../motor/motor.ts'
 import type { Acabado, MuebleGuardado, TramoGuardado } from '../../datos/tipos.ts'
-import { aMuebleDelMotor } from '../../datos/conversion.ts'
+import { aMuebleDelMotor, profundidadDelTramo } from '../../datos/conversion.ts'
 import { interpretarMedida } from '../../formato.ts'
 
 // La logica pura de la pantalla 4. Nada de React y nada de base: recibe datos y
@@ -83,18 +85,22 @@ export interface BarraDeTramo {
  * `anchoOcupado`, o sea que la barra y el contador de abajo nunca se pueden
  * contradecir.
  *
- * **El esquinero no pone su mitad.** Su ancho no es un ancho cargado: es la
- * profundidad del mueble, y esa es toda la explicacion de por que no se edita
- * —la hoja del rincon lo dice con esas palabras—. Descontarle 0,9 dejaba la
- * lista diciendo "Rincon, 55,1 cm" al lado de una hoja que dice "ocupa siempre
- * lo mismo que la profundidad, 56 cm". El vecino absorbe el espesor entero: la
- * suma sigue dando `anchoOcupado` y ninguna de las dos pantallas miente.
+ * **El esquinero no pone su mitad.** Su ancho no es un ancho cargado: es lo
+ * que el rincon ocupa sobre la pared —el rincon ciego mas su puerta,
+ * `medidasDelRincon`—, y la hoja del rincon lo dice con ese numero. Descontarle
+ * 0,9 dejaba la lista diciendo una cosa y la hoja otra. El vecino absorbe el
+ * espesor entero: la suma sigue dando `anchoOcupado` y ninguna de las dos
+ * pantallas miente.
  *
  * Aparecio usando la pantalla despacio, compartiendo el panel entre el rincon y
  * la seccion de al lado en una cocina en L.
+ *
+ * `profundidadVecina` es la de la OTRA pared de la esquina, que es lo que el
+ * rincon ciego mide sobre esta (`profundidadVecina`, mas abajo). En un tramo
+ * sin rincon no se usa.
  */
-export function centimetrosDeCadaCuerpo(tramo: TramoGuardado, profundidad: number): number[] {
-  const cms = tramo.cuerpos.map((c) => anchoUtilDe(c, profundidad))
+export function centimetrosDeCadaCuerpo(tramo: TramoGuardado, profundidadVecina: number): number[] {
+  const cms = tramo.cuerpos.map((c) => anchoUtilDe(c, profundidadVecina))
 
   tramo.uniones.forEach((union, i) => {
     if (union !== 'compartida') return
@@ -120,17 +126,26 @@ export function centimetrosDeCadaCuerpo(tramo: TramoGuardado, profundidad: numbe
  * Con la escala en cero —ni pared cargada ni cuerpos— devuelve la barra vacia.
  * Es un estado real y alcanzable: la pantalla 3 no obliga a cargar el ancho de
  * la pared, asi que se puede llegar aca sin el.
+ *
+ * `yaOcupado` es lo que de esta pared ya se llevo algo que no esta en los
+ * cuerpos del tramo: la puerta del rincon sobre la pared 2
+ * (`yaOcupadoPorElRincon`). Se descuenta de la pared, no se suma a lo
+ * ocupado, para que "lo libre" siga siendo lo que falta llenar ACA.
  */
-export function barraDeTramo(tramo: TramoGuardado, profundidad: number): BarraDeTramo {
-  const ocupado = anchoOcupado(tramo, profundidad)
-  const pared = Math.max(0, tramo.anchoEspacio)
+export function barraDeTramo(
+  tramo: TramoGuardado,
+  profundidadVecina: number,
+  yaOcupado = 0,
+): BarraDeTramo {
+  const ocupado = anchoOcupado(tramo, profundidadVecina)
+  const pared = Math.max(0, tramo.anchoEspacio - yaOcupado)
   const escala = Math.max(pared, ocupado)
 
   if (escala <= 0) {
     return { bloques: [], uniones: [], escala: 0, pared: 0, libre: 0 }
   }
 
-  const cms = centimetrosDeCadaCuerpo(tramo, profundidad)
+  const cms = centimetrosDeCadaCuerpo(tramo, profundidadVecina)
   const bloques = tramo.cuerpos.map((cuerpo, i) => ({
     cuerpoId: cuerpo.id,
     tipo: cuerpo.tipo,
@@ -162,15 +177,84 @@ export interface EstadoDelTramo {
   sinPared: boolean
 }
 
-export function estadoDelTramo(tramo: TramoGuardado, profundidad: number): EstadoDelTramo {
-  const pared = Math.max(0, tramo.anchoEspacio)
-  const ocupado = anchoOcupado(tramo, profundidad)
-  return { pared, ocupado, libre: pared - ocupado, sinPared: pared <= 0 }
+export function estadoDelTramo(
+  tramo: TramoGuardado,
+  profundidadVecina: number,
+  yaOcupado = 0,
+): EstadoDelTramo {
+  const pared = Math.max(0, tramo.anchoEspacio - yaOcupado)
+  const ocupado = anchoOcupado(tramo, profundidadVecina)
+  // `sinPared` mira el ancho CARGADO: una pared que el rincon ocupa entera no
+  // es lo mismo que una pared sin medida, y merecen mensajes distintos.
+  return { pared, ocupado, libre: pared - ocupado, sinPared: tramo.anchoEspacio <= 0 }
 }
 
 /** Si el cuerpo es el del rincon, que no se edita ni se borra desde esta pantalla. */
 export function esEsquinero(cuerpo: Cuerpo): boolean {
   return cuerpo.tipo === 'esquinero'
+}
+
+/**
+ * La profundidad de la OTRA pared de la esquina, que es la que necesita todo
+ * lo que mide el rincon sobre esta pared (`anchoUtilDe`, `anchoOcupado`,
+ * `centimetrosDeCadaCuerpo`). Sale de la misma regla que usa el motor
+ * (`profundidadDelTramo`), asi que la barra y el 3D nunca se contradicen. En
+ * un mueble de una sola pared es la propia.
+ */
+export function profundidadVecina(mueble: MuebleGuardado, indiceTramo: number): number {
+  const vecino = indiceTramo === 0 ? 1 : 0
+  return profundidadDelTramo(mueble, mueble.tramos.length > vecino ? vecino : indiceTramo)
+}
+
+/** Las medidas del rincon: lo que ocupa sobre cada pared, y sus dos puertas. */
+export function medidasDelRinconDe(
+  mueble: MuebleGuardado,
+  cuerpo: Cuerpo,
+  indiceTramo: number,
+): MedidasDelRincon {
+  return medidasDelRincon(
+    cuerpo,
+    profundidadDelTramo(mueble, indiceTramo),
+    profundidadVecina(mueble, indiceTramo),
+  )
+}
+
+/**
+ * Lo que el rincon ya se llevo de una pared sin estar en sus cuerpos.
+ *
+ * Sobre la pared 1 el rincon ES un cuerpo del tramo y `anchoOcupado` lo cuenta
+ * solo. Sobre la pared 2 no esta: la pantalla 3 ya le desconto el rincon
+ * ciego al ancho de esa pared (`anchosDeEsquina.tramo2`), pero la puerta del
+ * rincon —su brazo sobre esa pared— se decide aca y hay que descontarla aca.
+ */
+export function yaOcupadoPorElRincon(mueble: MuebleGuardado, indiceTramo: number): number {
+  if (indiceTramo !== 1) return 0
+  const rincon = elRincon(mueble)
+  return rincon ? medidasDelRinconDe(mueble, rincon, 0).puerta2 : 0
+}
+
+/**
+ * Cuanto se pasa el rincon de cada pared, en centimetros. Cero si entra.
+ *
+ * El rincon solo no lo cuenta ningun contador: la barra de la pared 1 habla
+ * de lo que queda DESPUES de el, y sobre la pared 2 no es un cuerpo. Una
+ * puerta de 90 en una pared de 128 dejaria las dos barras en "entran 0" sin
+ * decir por que. Esto es lo que la tarjeta del rincon y su hoja muestran en
+ * rojo. Null sin rincon, o con las paredes sin ancho cargado: ahi no hay
+ * contra que medirse y ya lo dice el contador.
+ */
+export function excesoDelRincon(mueble: MuebleGuardado): { pared1: number; pared2: number } | null {
+  const rincon = elRincon(mueble)
+  if (!rincon) return null
+  const [pared1, pared2] = mueble.tramos
+  if (pared1.anchoEspacio <= 0 || pared2.anchoEspacio <= 0) return null
+  const m = medidasDelRinconDe(mueble, rincon, 0)
+  return {
+    pared1: Math.max(0, m.pared1 - pared1.anchoEspacio),
+    // El ancho de la pared 2 ya viene sin el rincon ciego (pantalla 3), asi
+    // que lo que compite con el es solo la puerta.
+    pared2: Math.max(0, m.puerta2 - pared2.anchoEspacio),
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -352,7 +436,11 @@ export function conCuerpoAgregado(
   const tramo = mueble.tramos[indiceTramo]
   if (!tramo) return mueble
 
-  const { libre } = estadoDelTramo(tramo, mueble.profundidad)
+  const { libre } = estadoDelTramo(
+    tramo,
+    profundidadVecina(mueble, indiceTramo),
+    yaOcupadoPorElRincon(mueble, indiceTramo),
+  )
   const cuerpo = cuerpoPorDefecto(idNuevo, TIPO_POR_DEFECTO, anchoSugerido(libre))
 
   const nuevo: TramoGuardado = {
@@ -399,10 +487,10 @@ export function ubicarCuerpo(mueble: MuebleGuardado, cuerpoId: string): CuerpoUb
 /**
  * El mueble con otro ancho en uno de sus cuerpos.
  *
- * El esquinero no se toca: su ancho lo manda la profundidad del mueble
- * (`anchoUtilDe`), y escribirle otro levanta el aviso
- * `ancho_de_esquinero_ignorado` del motor, que estaria diciendo la verdad.
- * Ofrecer editar un numero que despues se ignora es peor que no ofrecerlo.
+ * El esquinero no se toca: lo que ocupa sale del rincon ciego y de sus puertas
+ * (`anchoUtilDe`, `medidasDelRincon`), y el `ancho` cargado no se usa para
+ * nada. Ofrecer editar un numero que despues se ignora es peor que no
+ * ofrecerlo: lo que se edita del rincon son sus dos puertas.
  */
 export function conAnchoDeCuerpo(
   mueble: MuebleGuardado,
@@ -785,7 +873,8 @@ export function alEscribirMedida(
   const hayNumero = valor !== null && valor > 0
 
   if (campo === 'puertaEsquinero' || campo === 'puertaEsquinero2') {
-    const conAncho = campo === 'puertaEsquinero' ? conAnchoDePuertaEsquinero : conAnchoDePuertaEsquinero2
+    const conAncho =
+      campo === 'puertaEsquinero' ? conAnchoDePuertaEsquinero : conAnchoDePuertaEsquinero2
     return {
       mueble: conAncho(mueble, cuerpoId, hayNumero ? valor : undefined),
       escrito,
@@ -823,7 +912,7 @@ export function avisosDelCuerpo(
 }
 
 /** Los que hablan del ancho de la puerta del rincón, que se dicen bajo el campo. */
-export const AVISOS_DE_LA_PUERTA = ['esquinero_sin_ancho_de_puerta', 'puerta_esquinero_muy_ancha']
+export const AVISOS_DE_LA_PUERTA = ['esquinero_sin_ancho_de_puerta']
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La lista de la pared

@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { cuerpoPorDefecto, MULTIPLICADOR_MANO_OBRA } from '../../motor/motor.ts'
+import {
+  ANCHO_PUERTA_RINCON_SUGERIDO,
+  cuerpoPorDefecto,
+  MULTIPLICADOR_MANO_OBRA,
+} from '../../motor/motor.ts'
 import type { Acabado, MuebleGuardado } from '../../datos/tipos.ts'
 import {
   anchosDeEsquina,
@@ -18,6 +22,7 @@ import {
   quitarEsquinero,
   muebleVacio,
   presetDe,
+  puertasSugeridasDelRincon,
   terminacionesPorDefecto,
   tramosDeEsquina,
   type FormularioMueble,
@@ -202,16 +207,35 @@ describe('los dos tramos de la esquina', () => {
     expect(tramos[1].cuerpos).toEqual([])
   })
 
-  test('el esquinero nace SIN ancho de puerta, que es el aviso del motor', () => {
-    expect(tramos[0].cuerpos[0].anchoPuertaEsquinero).toBeUndefined()
+  test('el esquinero nace con las dos puertas sugeridas, acotadas a lo que entra en cada pared', () => {
+    // 45 en la pared 1, donde despues del rincon ciego quedan 72; y 28 en la
+    // pared 2, donde quedan solo 28: una hoja de 45 ahi se pasaria de la
+    // pared antes de que Fernando toque nada.
+    expect(tramos[0].cuerpos[0].anchoPuertaEsquinero).toBe(ANCHO_PUERTA_RINCON_SUGERIDO)
+    expect(tramos[0].cuerpos[0].anchoPuertaEsquinero2).toBe(28)
+    expect(puertasSugeridasDelRincon(QTH)).toStrictEqual({ puerta1: 45, puerta2: 28 })
   })
 
-  test('el ancho del esquinero es la profundidad: es lo que ocupa de verdad', () => {
+  test('con pared de sobra las dos hojas nacen iguales, y la segunda no se escribe', () => {
+    const [primero] = tramosDeEsquina({ brazoA: 200, brazoB: 200, profundidad: 56 }, 'e')
+    expect(primero.cuerpos[0].anchoPuertaEsquinero).toBe(45)
+    expect(primero.cuerpos[0].anchoPuertaEsquinero2).toBeUndefined()
+  })
+
+  test('el ancho del esquinero se carga con la profundidad por costumbre', () => {
     expect(tramos[0].cuerpos[0].ancho).toBe(56)
   })
 
-  test('nace con los valores por defecto de cuerpoPorDefecto', () => {
-    expect(tramos[0].cuerpos[0]).toEqual(cuerpoPorDefecto('c-esquinero', 'esquinero', 56))
+  test('nace con los valores por defecto de cuerpoPorDefecto, mas las puertas acotadas', () => {
+    expect(tramos[0].cuerpos[0]).toEqual({
+      ...cuerpoPorDefecto('c-esquinero', 'esquinero', 56),
+      anchoPuertaEsquinero: 45,
+      anchoPuertaEsquinero2: 28,
+    })
+  })
+
+  test('cada tramo se lleva su profundidad', () => {
+    expect(tramos.map((t) => t.profundidad)).toEqual([56, 56])
   })
 
   test('los dos tramos llevan los extremos de la esquina', () => {
@@ -682,6 +706,67 @@ describe('el formulario de un mueble ya guardado', () => {
     // Simula un mueble guardado antes de que orientacionEsquina existiera.
     const sinCampo = { ...m, orientacionEsquina: undefined }
     expect(formularioDe(sinCampo).orientacionEsquina).toBe('derecha')
+  })
+})
+
+describe('las dos profundidades de la esquina', () => {
+  const dosProf = { brazoA: 128, brazoB: 84, profundidad: 56, profundidadBrazo2: 60 }
+
+  test('el rincón ciego mide, sobre cada pared, la profundidad de la otra', () => {
+    expect(anchosDeEsquina(dosProf).restoTramo1).toBe(68)
+    expect(anchosDeEsquina(dosProf).tramo2).toBe(28)
+    expect(brazosQueNoEntran({ ...dosProf, brazoA: 60 })).toEqual(['a'])
+    expect(brazosQueNoEntran({ ...dosProf, brazoA: 61 })).toEqual([])
+    expect(brazosQueNoEntran({ ...dosProf, brazoB: 56 })).toEqual(['b'])
+  })
+
+  test('cada tramo se lleva la suya', () => {
+    expect(tramosDeEsquina(dosProf, 'e').map((t) => t.profundidad)).toEqual([56, 60])
+  })
+
+  test('el formulario la lee, y vacía o en cero es "la misma"', () => {
+    expect(
+      esquinaDelFormulario(form({ brazoA: '128', brazoB: '84', profundidadBrazo2: '60' })),
+    ).toEqual(dosProf)
+    expect(
+      esquinaDelFormulario(form({ brazoA: '128', brazoB: '84', profundidadBrazo2: '0' })),
+    ).toEqual(QTH)
+  })
+
+  test('se guarda en el mueble y en el segundo tramo, y se limpia al salir de esquina', () => {
+    const ids = nuevoIdDePrueba()
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84', profundidadBrazo2: '60' }),
+      ids,
+    )
+    expect(m.profundidadBrazo2).toBe(60)
+    expect(m.tramos.map((t) => t.profundidad)).toEqual([56, 60])
+    expect(formularioDe(m).profundidadBrazo2).toBe('60')
+
+    const salido = muebleDelFormulario(m, form({ ubicacion: 'suelto' }), ids)
+    expect(salido.profundidadBrazo2).toBeUndefined()
+    expect(salido.tramos[0].profundidad).toBe(56)
+  })
+
+  test('sin cargarla, el segundo tramo tiene la del mueble y el campo vuelve vacío', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ ubicacion: 'esquina', brazoA: '128', brazoB: '84' }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.profundidadBrazo2).toBeUndefined()
+    expect(m.tramos.map((t) => t.profundidad)).toEqual([56, 56])
+    expect(formularioDe(m).profundidadBrazo2).toBe('')
+  })
+
+  test('un mueble normal también guarda la profundidad en su tramo', () => {
+    const m = muebleDelFormulario(
+      base(),
+      form({ anchoEspacio: '270', ubicacion: 'entre_paredes' }),
+      nuevoIdDePrueba(),
+    )
+    expect(m.tramos[0].profundidad).toBe(56)
   })
 })
 

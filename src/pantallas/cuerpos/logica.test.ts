@@ -42,8 +42,11 @@ import {
   conUnion,
   esEsquinero,
   estadoDelTramo,
+  excesoDelRincon,
   EXTREMOS,
   filasDeTramo,
+  profundidadVecina,
+  yaOcupadoPorElRincon,
   GASTO_DE_EXTREMO,
   GASTO_DE_UNION,
   leerExtremo,
@@ -159,12 +162,59 @@ describe('la barra proporcional', () => {
     expect(barra.bloques[0].porcentaje).toBe(100)
   })
 
-  test('el esquinero ocupa la profundidad, no el ancho que tenga cargado', () => {
+  test('el esquinero ocupa el rincón ciego más su puerta, no el ancho que tenga cargado', () => {
     const esquinero = { ...cuerpo('e1', 999, 'esquinero'), ancho: 999 }
     const barra = barraDeTramo(tramo(128, [esquinero]), PROFUNDIDAD)
 
-    expect(barra.bloques[0].cm).toBe(PROFUNDIDAD)
-    expect(barra.bloques[0].porcentaje).toBeCloseTo((56 / 128) * 100)
+    // 56 del rincón ciego —la profundidad de la otra pared— más los 45 de la
+    // puerta sugerida con la que nace.
+    expect(barra.bloques[0].cm).toBe(PROFUNDIDAD + 45)
+    expect(barra.bloques[0].porcentaje).toBeCloseTo((101 / 128) * 100)
+  })
+})
+
+describe('lo que el rincón se lleva de cada pared', () => {
+  const enL = (extra: Partial<Cuerpo> = {}) =>
+    mueble([tramo(128, [{ ...cuerpo('e1', PROFUNDIDAD, 'esquinero'), ...extra }]), tramo(28)])
+
+  test('la profundidad vecina es la de la otra pared, y sin otra pared es la propia', () => {
+    const m = { ...enL(), profundidadBrazo2: 60 }
+    expect(profundidadVecina(m, 0)).toBe(60)
+    expect(profundidadVecina(m, 1)).toBe(56)
+    expect(profundidadVecina(mueble([tramo(300, [cuerpo('a', 90)])]), 0)).toBe(56)
+  })
+
+  test('sobre la pared 2 ya se llevó su puerta; sobre la 1 nada, porque ahí es un cuerpo más', () => {
+    expect(yaOcupadoPorElRincon(enL(), 0)).toBe(0)
+    expect(yaOcupadoPorElRincon(enL(), 1)).toBe(45)
+    expect(yaOcupadoPorElRincon(enL({ anchoPuertaEsquinero2: 20 }), 1)).toBe(20)
+  })
+
+  test('la pared 2 descuenta la puerta del rincón antes de contar lo libre', () => {
+    const m = enL({ anchoPuertaEsquinero2: 20 })
+    const estado = estadoDelTramo(m.tramos[1], profundidadVecina(m, 1), yaOcupadoPorElRincon(m, 1))
+    expect(estado.pared).toBe(8)
+    expect(estado.libre).toBe(8)
+    expect(estado.sinPared).toBe(false)
+  })
+
+  test('agregar en la pared 2 nace con lo que queda después de la puerta del rincón', () => {
+    const m = conCuerpoAgregado(enL({ anchoPuertaEsquinero2: 8 }), 1, 'nuevo')
+    expect(m.tramos[1].cuerpos[0].ancho).toBe(20)
+  })
+
+  test('el exceso dice cuánto se pasa el rincón de cada pared, y nada si entra', () => {
+    // 56 + 45 = 101 en una pared de 128; y 45 en los 28 que quedan de la pared 2.
+    expect(excesoDelRincon(enL())).toStrictEqual({ pared1: 0, pared2: 17 })
+    expect(excesoDelRincon(enL({ anchoPuertaEsquinero: 90 }))).toStrictEqual({
+      pared1: 18,
+      pared2: 62,
+    })
+    expect(excesoDelRincon(enL({ anchoPuertaEsquinero2: 28 }))).toStrictEqual({
+      pared1: 0,
+      pared2: 0,
+    })
+    expect(excesoDelRincon(mueble([tramo(300, [cuerpo('a', 90)])]))).toBeNull()
   })
 })
 
@@ -179,14 +229,14 @@ describe('el reparto de las uniones compartidas', () => {
     expect(centimetrosDeCadaCuerpo(t, PROFUNDIDAD)).toStrictEqual([89.1, 89.1])
   })
 
-  test('el rincón no pone su mitad: su ancho es la profundidad y no se negocia', () => {
+  test('el rincón no pone su mitad: lo que ocupa no se negocia', () => {
     // Apareció usando la pantalla despacio. Descontarle 0,9 al rincón dejaba la
-    // lista diciendo "Rincón, 55,1 cm" al lado de una hoja que dice que ocupa
-    // siempre lo mismo que la profundidad. El vecino se lleva el espesor entero.
+    // lista diciendo un número distinto del que dice su hoja. El vecino se
+    // lleva el espesor entero.
     const t = tramo(128, [cuerpo('e', PROFUNDIDAD, 'esquinero'), cuerpo('f', 72)], ['compartida'])
     const cms = centimetrosDeCadaCuerpo(t, PROFUNDIDAD)
 
-    expect(cms[0]).toBe(PROFUNDIDAD)
+    expect(cms[0]).toBe(PROFUNDIDAD + 45)
     expect(cms[1]).toBeCloseTo(70.2, 10)
     // Y la suma sigue siendo la del motor: nadie miente.
     expect(cms[0] + cms[1]).toBeCloseTo(anchoOcupado(t, PROFUNDIDAD), 10)
@@ -297,13 +347,16 @@ describe('agregar un cuerpo', () => {
     expect(dos.tramos[0].uniones).toHaveLength(dos.tramos[0].cuerpos.length - 1)
   })
 
-  test('en la esquina, el segundo tramo de 28 cm admite un cuerpo de 28', () => {
-    // El punto 0: no hace falta ningún caso especial para el tramo corto.
-    const enL = mueble([tramo(128, [cuerpo('e1', PROFUNDIDAD, 'esquinero')]), tramo(28)])
+  test('en la esquina, lo que queda de la pared 2 después de la puerta del rincón admite un cuerpo justo', () => {
+    // El punto 0: no hace falta ningún caso especial para el tramo corto. La
+    // pared 2 tiene 56 después del rincón ciego; la puerta del rincón se
+    // lleva 28 y quedan 28.
+    const rincon = { ...cuerpo('e1', PROFUNDIDAD, 'esquinero'), anchoPuertaEsquinero2: 28 }
+    const enL = mueble([tramo(128, [rincon]), tramo(56)])
     const conCuerpo = conCuerpoAgregado(enL, 1, 'nuevo')
 
     expect(conCuerpo.tramos[1].cuerpos[0].ancho).toBe(28)
-    expect(estadoDelTramo(conCuerpo.tramos[1], PROFUNDIDAD).libre).toBe(0)
+    expect(estadoDelTramo(conCuerpo.tramos[1], PROFUNDIDAD, 28).libre).toBe(0)
   })
 
   test('agregar al tramo que no existe deja el mueble como estaba', () => {
@@ -901,8 +954,8 @@ describe('el ancho de la puerta del rincón', () => {
   const enL = () => mueble([tramo(128, [cuerpo('e1', PROFUNDIDAD, 'esquinero')])])
   const puerta = (m: MuebleGuardado) => m.tramos[0].cuerpos[0].anchoPuertaEsquinero
 
-  test('nace sin valor, que es lo que dispara el aviso', () => {
-    expect(puerta(enL())).toBeUndefined()
+  test('nace con la sugerencia del motor, que Fernando corrige', () => {
+    expect(puerta(enL())).toBe(45)
   })
 
   test('se escribe a mano', () => {
@@ -944,19 +997,14 @@ describe('los avisos de una sección', () => {
   const rincon = () => mueble([tramo(128, [cuerpo('e1', PROFUNDIDAD, 'esquinero')])])
 
   test('el rincón sin ancho de puerta lo levanta', () => {
-    expect(avisosDelCuerpo(rincon(), acabados, 'e1')).toContain('esquinero_sin_ancho_de_puerta')
+    const sinPuerta = conAnchoDePuertaEsquinero(rincon(), 'e1', undefined)
+    expect(avisosDelCuerpo(sinPuerta, acabados, 'e1')).toContain('esquinero_sin_ancho_de_puerta')
   })
 
-  test('con el ancho puesto, se calla', () => {
-    const m = conAnchoDePuertaEsquinero(rincon(), 'e1', 40)
-
-    expect(avisosDelCuerpo(m, acabados, 'e1')).not.toContain('esquinero_sin_ancho_de_puerta')
-  })
-
-  test('una puerta más ancha que el frente del rincón lo levanta', () => {
-    const m = conAnchoDePuertaEsquinero(rincon(), 'e1', 90)
-
-    expect(avisosDelCuerpo(m, acabados, 'e1')).toContain('puerta_esquinero_muy_ancha')
+  test('con el ancho puesto, se calla, mida lo que mida la hoja', () => {
+    expect(avisosDelCuerpo(rincon(), acabados, 'e1')).not.toContain('esquinero_sin_ancho_de_puerta')
+    const ancha = conAnchoDePuertaEsquinero(rincon(), 'e1', 90)
+    expect(avisosDelCuerpo(ancha, acabados, 'e1')).toStrictEqual([])
   })
 
   test('cajones y puertas a la vez lo levanta', () => {
@@ -974,10 +1022,7 @@ describe('los avisos de una sección', () => {
     expect(avisosDelCuerpo(m, acabados, 'b')).not.toContain('cajones_y_puertas')
   })
 
-  test('los dos del rincón van bajo el campo de la puerta', () => {
-    expect(AVISOS_DE_LA_PUERTA).toStrictEqual([
-      'esquinero_sin_ancho_de_puerta',
-      'puerta_esquinero_muy_ancha',
-    ])
+  test('el del rincón va bajo el campo de la puerta', () => {
+    expect(AVISOS_DE_LA_PUERTA).toStrictEqual(['esquinero_sin_ancho_de_puerta'])
   })
 })

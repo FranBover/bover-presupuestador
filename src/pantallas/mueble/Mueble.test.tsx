@@ -333,9 +333,11 @@ describe('la esquina', () => {
     expect(screen.queryByRole('button', { name: 'Crear la esquina' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled()
 
-    // El resumen, con los numeros del cuaderno.
-    expect(screen.getByText(/quedan 72 para el resto/)).toBeInTheDocument()
-    expect(screen.getByText(/El frente que se ve mide 156 cm/)).toBeInTheDocument()
+    // El resumen, con los numeros del cuaderno: el rincon ocupa 56 + 45 de
+    // los 128 de la pared 1, y 56 + 28 de los 84 de la pared 2.
+    expect(screen.getByText(/El rincón ocupa 101 y quedan 27 para el resto/)).toBeInTheDocument()
+    expect(screen.getByText(/El rincón ocupa 84 y quedan 0\./)).toBeInTheDocument()
+    expect(screen.getByText(/mide 156 cm por las paredes/)).toBeInTheDocument()
 
     await waitFor(async () => {
       const mueble = await muebleGuardado(p.id)
@@ -439,7 +441,7 @@ describe('la esquina', () => {
     })
   })
 
-  test('el esquinero nace sin ancho de puerta, y la pantalla dice que lo escribe él', async () => {
+  test('el esquinero nace con las dos puertas sugeridas, y la pantalla lo dice', async () => {
     const p = await unPresupuesto()
     await montar(p.id)
     const usuario = await conEsquina()
@@ -447,12 +449,42 @@ describe('la esquina', () => {
     await usuario.type(await screen.findByLabelText('Brazo A (cm)'), '128')
     await usuario.type(screen.getByLabelText('Brazo B (cm)'), '84')
 
-    expect(screen.getByText(/El ancho de su puerta lo ponés vos/)).toBeInTheDocument()
+    expect(screen.getByText(/con sus dos puertas sugeridas/)).toBeInTheDocument()
 
     await waitFor(async () => {
       const mueble = await muebleGuardado(p.id)
-      expect(mueble?.tramos[0].cuerpos[0].anchoPuertaEsquinero).toBeUndefined()
+      expect(mueble?.tramos[0].cuerpos[0].anchoPuertaEsquinero).toBe(45)
+      // Acotada a los 28 que quedan de la pared 2.
+      expect(mueble?.tramos[0].cuerpos[0].anchoPuertaEsquinero2).toBe(28)
     })
+  })
+
+  test('la esquina pide la profundidad de la pared 2, y se guarda en el mueble y en su tramo', async () => {
+    const p = await unPresupuesto()
+    await montar(p.id)
+    const usuario = await conEsquina()
+
+    await usuario.type(await screen.findByLabelText('Brazo A (cm)'), '128')
+    await usuario.type(screen.getByLabelText('Brazo B (cm)'), '84')
+    await usuario.type(screen.getByLabelText('Profundidad pared 2 (cm)'), '60')
+
+    await waitFor(async () => {
+      const mueble = await muebleGuardado(p.id)
+      expect(mueble?.profundidadBrazo2).toBe(60)
+      expect(mueble?.tramos.map((t) => t.profundidad)).toEqual([56, 60])
+    })
+  })
+
+  test('las otras tres ubicaciones no piden la profundidad de la pared 2', async () => {
+    const p = await unPresupuesto()
+    await montar(p.id)
+    const usuario = userEvent.setup()
+    await usuario.click(tarjeta(/Bajo mesada/))
+
+    for (const ubicacion of ['Entre paredes', 'Contra una pared', 'Suelto']) {
+      await usuario.click(await screen.findByRole('radio', { name: ubicacion }))
+      expect(screen.queryByLabelText('Profundidad pared 2 (cm)')).not.toBeInTheDocument()
+    }
   })
 })
 

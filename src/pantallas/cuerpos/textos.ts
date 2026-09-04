@@ -6,6 +6,7 @@ import {
   type Cuerpo,
   type Extremo,
   type Material,
+  type MedidasDelRincon,
   type TipoCuerpo,
   type Union,
 } from '../../motor/motor.ts'
@@ -120,7 +121,10 @@ export function agregarEnLaPared(indice: number): string {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Las dos profundidades del rincón, una por pared. */
-export function profundidadesDelRincon(profundidadPared1: number, profundidadPared2: number): string {
+export function profundidadesDelRincon(
+  profundidadPared1: number,
+  profundidadPared2: number,
+): string {
   return `Profundidad pared 1: ${enCentimetros(profundidadPared1)} cm · Profundidad pared 2: ${enCentimetros(profundidadPared2)} cm`
 }
 
@@ -259,15 +263,43 @@ export function tituloDeLaHoja(
 }
 
 /**
- * Que el ancho del rincon no se edita, y por que.
+ * Lo que el rincon ocupa sobre cada pared, y de donde sale cada numero.
  *
- * El cuerpo esquinero ocupa un cuadrado de lado igual a la profundidad del
- * mueble: es lo que usa `anchoUtilDe` y lo que cuenta `anchoOcupado`. Un campo
- * editable ahi estaria ofreciendo un numero que el motor ignora, y el motor lo
- * dice: `ancho_de_esquinero_ignorado`.
+ * El rincon no tiene ancho editable: lo que ocupa es el rincon ciego —que
+ * mide la profundidad de la OTRA pared— mas su puerta (`medidasDelRincon`).
+ * Las profundidades vienen de la pantalla anterior; las puertas se editan en
+ * los dos campos de abajo.
  */
-export function anchoDelRincon(profundidad: number): string {
-  return `El rincón ocupa siempre lo mismo que la profundidad del mueble, ${enCentimetros(profundidad)} cm. Ese número sale de la pantalla anterior y no se edita acá.`
+export function loQueOcupaElRincon(m: MedidasDelRincon): string {
+  return (
+    `El rincón ocupa ${enCentimetros(m.pared1)} cm de la pared 1 (${enCentimetros(m.profundidadPared2)} del rincón ciego más la puerta de ${enCentimetros(m.puerta1)}) ` +
+    `y ${enCentimetros(m.pared2)} cm de la pared 2 (${enCentimetros(m.profundidadPared1)} más ${enCentimetros(m.puerta2)}). ` +
+    'Las profundidades salen de la pantalla anterior; las puertas se cambian acá abajo.'
+  )
+}
+
+/**
+ * Cuando el rincon no entra en una pared, o en las dos. Null si entra: no se
+ * dice nada. Con el numero, en rojo, en la tarjeta del rincon y en su hoja.
+ */
+export function avisoDelRinconQueSePasa(
+  exceso: { pared1: number; pared2: number } | null,
+): string | null {
+  if (!exceso) return null
+  const { pared1, pared2 } = exceso
+  if (pared1 > 0 && pared2 > 0) {
+    return `El rincón se pasa ${enCentimetros(pared1)} cm de la pared 1 y ${enCentimetros(pared2)} de la pared 2. Achicá las puertas o revisá los brazos.`
+  }
+  if (pared1 > 0)
+    return `El rincón se pasa ${enCentimetros(pared1)} cm de la pared 1. Achicá la puerta 1 o revisá el brazo.`
+  if (pared2 > 0)
+    return `El rincón se pasa ${enCentimetros(pared2)} cm de la pared 2. Achicá la puerta 2 o revisá el brazo.`
+  return null
+}
+
+/** La segunda linea de la tarjeta del rincon: lo que ocupa, con sus puertas. */
+export function ocupacionDelRincon(m: MedidasDelRincon): string {
+  return `Ocupa ${enCentimetros(m.pared1)} cm de la pared 1 y ${enCentimetros(m.pared2)} de la pared 2. Puertas de ${enCentimetros(m.puerta1)} y ${enCentimetros(m.puerta2)} cm.`
 }
 
 /**
@@ -290,32 +322,30 @@ export const ANCHO_VACIO = 'Sin un número, el ancho queda como estaba.'
 // ─────────────────────────────────────────────────────────────────────────────
 // El cuerpo esquinero
 //
-// La hoja del rincón muestra lo único que la app NO puede calcular. Todo lo
-// demás del mueble sale de otra medida: el ancho de un estante sale del ancho
-// del cuerpo, el alto de una puerta sale del alto del mueble. El ancho de la
-// puerta del rincón no sale de ninguna, porque parte del frente queda tapado
-// por el retorno del cuerpo vecino y cuánto queda tapado depende de cómo se
-// arma la esquina (ESPECIFICACION 5.2).
+// La hoja del rincón muestra las dos puertas, que son los dos números del
+// rincón que la app sugiere en vez de calcular: cada hoja va desde el rincón
+// de adentro hasta la punta de su brazo, y cuánto sobresale ese brazo lo
+// decide Fernando (ESPECIFICACION 5.2). Nacen en ANCHO_PUERTA_RINCON_SUGERIDO,
+// acotadas a lo que entra en cada pared, y él las corrige.
 //
-// Por eso la explicación no es opcional: un campo vacío sin explicar parece un
-// campo que falta llenar por olvido, y Fernando lo saltearía esperando que la
-// app lo complete sola como completa todo lo demás.
+// Por eso la explicación no es opcional: dos números ya puestos que no
+// vienen de ninguna medida parecen calculados, y Fernando los dejaría como
+// están creyendo que la app los sacó de algún lado.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Que esta sección es el rincón, y que no se cambia por otra. */
 export const ES_EL_RINCON =
   'Esta sección es el rincón de la esquina. No se cambia por otra: la puso la app al crear la esquina, en la pantalla anterior.'
 
-// Mision L: el frente del rincón es una puerta de rincón bi-fold, dos hojas,
-// una por cada pared de la esquina. Los dos brazos pueden tener una
-// profundidad distinta, así que cada hoja se pregunta por separado en vez de
-// repartir un solo número a la mitad.
+// El frente del rincón es una puerta plegable de dos hojas, una por cada
+// pared de la esquina, que se encuentran en el rincón de adentro. Cada hoja
+// se pregunta por separado: los dos brazos pueden no medir lo mismo.
 export const ETIQUETA_PUERTA_RINCON_1 = 'Ancho puerta pared 1 (cm)'
 export const ETIQUETA_PUERTA_RINCON_2 = 'Ancho puerta pared 2 (cm)'
 
-/** Por qué se lo estamos preguntando. Una línea, y va arriba de los dos campos. */
+/** Por qué se lo estamos preguntando. Va arriba de los dos campos. */
 export const POR_QUE_LA_PUERTA_DEL_RINCON =
-  'Son los números del mueble que la app no puede sacar de ninguna otra medida: parte del frente del rincón queda tapado por el retorno de la sección de al lado, y cuánto queda tapado lo sabés vos.'
+  'Cada hoja va desde el rincón de adentro hasta la punta de su brazo, y cuánto sobresale ese brazo lo decidís vos. Los anchos que ves son una sugerencia nuestra, no salen de ningún presupuesto: corregilos con lo que hacés en el taller.'
 
 /**
  * Lo que el motor tiene para decir de esta sección, dicho para Fernando.
@@ -328,12 +358,10 @@ export const POR_QUE_LA_PUERTA_DEL_RINCON =
  * en otro lado, como el ancho sin interior— para que agregar un problema nuevo
  * al motor no haga aparecer un texto crudo en la pantalla.
  */
-export function avisoDelCuerpo(codigo: string, profundidad: number): string | null {
+export function avisoDelCuerpo(codigo: string): string | null {
   switch (codigo) {
     case 'esquinero_sin_ancho_de_puerta':
-      return 'Sin este número la puerta del rincón se cotiza en cero, así que el mueble sale por menos de lo que cuesta.'
-    case 'puerta_esquinero_muy_ancha':
-      return `La puerta no puede medir más que el frente del rincón, que son ${enCentimetros(profundidad)} cm.`
+      return 'Sin este número el rincón queda como una caja ciega, sin brazos ni puerta, y el mueble se cotiza sin esas piezas.'
     case 'cajones_y_puertas':
       return 'Esta sección tiene cajones y puertas a la vez. Si un cuerpo lleva cajones, no lleva puertas: dejá una de las dos en cero.'
     default:

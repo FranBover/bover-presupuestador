@@ -26,19 +26,26 @@ describe('el aviso de la esquina que no entra', () => {
 
   test('dice cuál brazo es y con qué número, no un mensaje genérico', () => {
     expect(avisoDeEsquina({ brazoA: 40, brazoB: 84, profundidad: 56 })).toBe(
-      'El brazo A mide 40 cm y no alcanza. El cuerpo esquinero ocupa los 56 cm de profundidad, así que cada brazo tiene que medir más de 56.',
+      'El brazo A mide 40 cm y no alcanza. El rincón ciego ocupa los 56 cm de profundidad, así que cada brazo tiene que medir más de 56.',
     )
   })
 
   test('el otro brazo se nombra B', () => {
     expect(avisoDeEsquina({ brazoA: 128, brazoB: 30, profundidad: 56 })).toBe(
-      'El brazo B mide 30 cm y no alcanza. El cuerpo esquinero ocupa los 56 cm de profundidad, así que cada brazo tiene que medir más de 56.',
+      'El brazo B mide 30 cm y no alcanza. El rincón ciego ocupa los 56 cm de profundidad, así que cada brazo tiene que medir más de 56.',
     )
   })
 
   test('con los dos cortos los nombra a los dos', () => {
     expect(avisoDeEsquina({ brazoA: 30, brazoB: 40, profundidad: 56 })).toBe(
-      'Los dos brazos, de 30 y 40 cm, son demasiado cortos. El cuerpo esquinero ocupa los 56 cm de profundidad, así que cada brazo tiene que medir más de 56.',
+      'Los dos brazos, de 30 y 40 cm, son demasiado cortos. El rincón ciego ocupa los 56 cm de profundidad, así que cada brazo tiene que medir más de 56.',
+    )
+  })
+
+  test('con dos profundidades distintas dice cuánto mide el rincón ciego sobre cada pared', () => {
+    // El rincon ciego mide, sobre cada pared, la profundidad de la OTRA.
+    expect(avisoDeEsquina({ brazoA: 40, brazoB: 84, profundidad: 56, profundidadBrazo2: 60 })).toBe(
+      'El brazo A mide 40 cm y no alcanza. El rincón ciego mide 60 sobre la pared 1 y 56 sobre la pared 2, así que el brazo A tiene que medir más de 60 y el B más de 56.',
     )
   })
 
@@ -54,19 +61,21 @@ describe('el resumen de lo que se va a crear', () => {
     expect(lineas).toHaveLength(3)
   })
 
-  test('la primera dice el ancho del tramo 1 y lo que queda después del esquinero', () => {
+  test('la primera dice la pared 1 y lo que queda después del rincón, con su puerta sugerida', () => {
+    // 56 del rincon ciego mas la puerta sugerida de 45.
     expect(lineas[0]).toBe(
-      'Tramo 1 · 128 cm de pared, empezando por el rincón. El esquinero ocupa 56 y quedan 72 para el resto.',
+      'Pared 1 · 128 cm desde el rincón. El rincón ocupa 101 y quedan 27 para el resto.',
     )
   })
 
-  test('la segunda dice el ancho del tramo 2, que es el brazo B menos la esquina', () => {
-    expect(lineas[1]).toBe('Tramo 2 · 28 cm de pared, vacío.')
+  test('la segunda dice la pared 2, donde la puerta sugerida se acota a lo que entra', () => {
+    // 56 del rincon ciego mas los 28 que quedan: la puerta se acoto a 28.
+    expect(lineas[1]).toBe('Pared 2 · 84 cm desde el rincón. El rincón ocupa 84 y quedan 0.')
   })
 
-  test('la tercera dice el frente útil, 156, y por qué', () => {
+  test('la tercera dice el largo por las paredes, 156, y por qué', () => {
     expect(lineas[2]).toBe(
-      'El frente que se ve mide 156 cm: los dos brazos menos la esquina, que está contada una sola vez.',
+      'De punta a punta mide 156 cm por las paredes, con la esquina contada una sola vez.',
     )
   })
 })

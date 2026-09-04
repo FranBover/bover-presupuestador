@@ -1,7 +1,12 @@
 import type { Confianza, Extremo } from '../../motor/motor.ts'
 import type { OrientacionEsquina } from '../../datos/tipos.ts'
 import type { AnchosDeEsquina, Esquina, FaltaEnElMueble, Ubicacion } from './logica.ts'
-import { anchosDeEsquina, brazosQueNoEntran } from './logica.ts'
+import {
+  anchosDeEsquina,
+  brazosQueNoEntran,
+  profundidadesDe,
+  puertasSugeridasDelRincon,
+} from './logica.ts'
 
 // Los textos de la pantalla 3. La regla de DECISIONES-TECNICAS 0: si un texto
 // lleva una cantidad adentro, se arma en una funcion pura y se testea completo.
@@ -20,6 +25,7 @@ export const ETIQUETAS = {
   derecha: 'A la derecha',
   brazoA: 'Brazo A (cm)',
   brazoB: 'Brazo B (cm)',
+  profundidadBrazo2: 'Profundidad pared 2 (cm)',
   orientacionEsquina: '¿Hacia qué lado dobla el rincón?',
 } as const
 
@@ -125,6 +131,13 @@ export const AYUDA_BRAZOS =
   'Los dos brazos se miden desde el rincón, cada uno por su pared. Se solapan en la esquina, así que la app descuenta esa parte una sola vez.'
 
 /**
+ * La profundidad de la pared 2 es opcional: casi siempre es la misma. El
+ * campo vacio lo dice, para que no parezca un numero que falta.
+ */
+export const AYUDA_PROFUNDIDAD_BRAZO2 =
+  'Solo si la pared 2 tiene otra profundidad. Vacía, es la misma del mueble.'
+
+/**
  * Las dos opciones de hacia donde dobla el rincon (hito 5).
  *
  * No hay una "izquierda" geometrica unica —ningun plano de la casa dice cual
@@ -157,8 +170,14 @@ export function avisoDeEsquina(esquina: Esquina | null): string | null {
   const fallan = brazosQueNoEntran(esquina)
   if (fallan.length === 0) return null
 
-  const { brazoA, brazoB, profundidad } = esquina
-  const cola = `El cuerpo esquinero ocupa los ${profundidad} cm de profundidad, así que cada brazo tiene que medir más de ${profundidad}.`
+  const { brazoA, brazoB } = esquina
+  const { pared1, pared2 } = profundidadesDe(esquina)
+  // El rincon ciego mide, sobre cada pared, la profundidad de la OTRA: es lo
+  // que tapan los muebles de enfrente. Con las dos iguales alcanza un numero.
+  const cola =
+    pared1 === pared2
+      ? `El rincón ciego ocupa los ${pared1} cm de profundidad, así que cada brazo tiene que medir más de ${pared1}.`
+      : `El rincón ciego mide ${pared2} sobre la pared 1 y ${pared1} sobre la pared 2, así que el brazo A tiene que medir más de ${pared2} y el B más de ${pared1}.`
 
   if (fallan.length === 2) {
     return `Los dos brazos, de ${brazoA} y ${brazoB} cm, son demasiado cortos. ${cola}`
@@ -179,22 +198,28 @@ export function avisoDeEsquina(esquina: Esquina | null): string | null {
  */
 export function resumenDeEsquina(esquina: Esquina): string[] {
   const anchos: AnchosDeEsquina = anchosDeEsquina(esquina)
+  const { pared1, pared2 } = profundidadesDe(esquina)
+  const puertas = puertasSugeridasDelRincon(esquina)
+  // Lo que el rincon ocupa sobre cada pared: el rincon ciego mas su puerta,
+  // la misma cuenta que `medidasDelRincon` en el motor.
+  const ocupa1 = pared2 + puertas.puerta1
+  const ocupa2 = pared1 + puertas.puerta2
   return [
-    `Tramo 1 · ${anchos.tramo1} cm de pared, empezando por el rincón. El esquinero ocupa ${esquina.profundidad} y quedan ${anchos.restoTramo1} para el resto.`,
-    `Tramo 2 · ${anchos.tramo2} cm de pared, vacío.`,
-    `El frente que se ve mide ${anchos.frenteUtil} cm: los dos brazos menos la esquina, que está contada una sola vez.`,
+    `Pared 1 · ${anchos.tramo1} cm desde el rincón. El rincón ocupa ${ocupa1} y quedan ${anchos.tramo1 - ocupa1} para el resto.`,
+    `Pared 2 · ${esquina.brazoB} cm desde el rincón. El rincón ocupa ${ocupa2} y quedan ${esquina.brazoB - ocupa2}.`,
+    `De punta a punta mide ${anchos.frenteUtil} cm por las paredes, con la esquina contada una sola vez.`,
   ]
 }
 
 /**
- * Lo que hay que decir del ancho de la puerta del esquinero.
+ * Lo que hay que decir de las puertas del rincon.
  *
- * El cuerpo nace sin ese numero a proposito, disparando el aviso del motor. Es
- * el unico numero del mueble que la app no puede calcular: parte del frente
- * queda tapado por el retorno del cuerpo vecino y cuanto, lo sabe Fernando.
+ * El cuerpo nace con las dos hojas sugeridas —acotadas a lo que entra en cada
+ * pared— y Fernando las corrige en la hoja del rincon. Es el principio de
+ * CLAUDE.md: la app sugiere, el decide.
  */
 export const ESQUINERO_CREADO =
-  'El cuerpo del rincón queda creado. El ancho de su puerta lo ponés vos en la pantalla siguiente: parte del frente queda tapado por el mueble de al lado y eso no lo puede calcular la app.'
+  'El rincón queda creado con sus dos puertas sugeridas. Las corregís en la pantalla siguiente, tocando el rincón.'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Deshacer la esquina

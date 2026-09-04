@@ -57,6 +57,27 @@ export function exteriorEsRevestido(guardado: MuebleGuardado, acabados: Acabado[
   return exterior ? !exterior.esBlanco : true
 }
 
+/**
+ * La profundidad de cada tramo del mueble guardado.
+ *
+ * El tramo[0] tiene la del mueble; el tramo[1] —la pared 2 de una esquina—
+ * tiene `profundidadBrazo2` si esta cargada, y si no la misma: es lo mas
+ * comun y el comportamiento de siempre para los muebles que no son en L.
+ *
+ * Es la UNICA fuente: `TramoGuardado.profundidad` tambien se persiste, pero
+ * los muebles en esquina guardados antes de la Mision L no lo tienen —queda
+ * `undefined` o `0` en la fila real— y leerlo de ahi es lo que mostraba
+ * "Profundidad pared 1: 0 cm" en la pantalla 4. El motor y la pantalla leen
+ * de aca, asi que nunca se contradicen.
+ */
+export function profundidadDelTramo(
+  guardado: Pick<MuebleGuardado, 'profundidad' | 'profundidadBrazo2'>,
+  indiceTramo: number,
+): number {
+  if (indiceTramo === 0) return guardado.profundidad
+  return guardado.profundidadBrazo2 || guardado.profundidad
+}
+
 export function aMuebleDelMotor(guardado: MuebleGuardado, acabados: Acabado[]): Conversion {
   const avisos: AvisoConversion[] = []
   const porId = new Map(acabados.map((a) => [a.id, a]))
@@ -93,13 +114,11 @@ export function aMuebleDelMotor(guardado: MuebleGuardado, acabados: Acabado[]): 
     })
   }
 
-  // La profundidad ahora es del tramo, no del mueble (Mision L). El tramo[0]
-  // toma la del mueble; el tramo[1] -el segundo brazo de una esquina- toma
-  // profundidadBrazo2 si esta cargada, y si no la misma que el tramo[0]: es
-  // el comportamiento de siempre para los muebles que no son en L.
+  // La profundidad es del tramo, no del mueble (Mision L), y sale de
+  // `profundidadDelTramo`: la misma regla que usa la pantalla 4 para mostrarla.
   const tramos = guardado.tramos.map((tramo, i) => ({
     ...tramo,
-    profundidad: i === 0 ? guardado.profundidad : guardado.profundidadBrazo2 ?? guardado.profundidad,
+    profundidad: profundidadDelTramo(guardado, i),
   }))
 
   const mueble: Mueble = {

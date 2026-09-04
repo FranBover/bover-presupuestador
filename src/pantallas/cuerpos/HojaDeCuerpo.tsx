@@ -16,6 +16,8 @@ import {
   BISAGRAS_POSIBLES,
   camposDeContenido,
   esEsquinero,
+  excesoDelRincon,
+  medidasDelRinconDe,
   muestraTodosLosCampos,
   PERSONALIZADO,
   PICTOGRAMAS,
@@ -27,9 +29,9 @@ import {
 } from './logica.ts'
 import { DibujoPersonalizado, Pictograma } from './pictogramas.tsx'
 import {
-  anchoDelRincon,
   avisoDelAncho,
   avisoDelCuerpo,
+  avisoDelRinconQueSePasa,
   BISAGRAS_DEL_RINCON,
   BORRAR,
   CON_FONDO,
@@ -42,6 +44,7 @@ import {
   ETIQUETA_PUERTA_RINCON_2,
   ES_EL_RINCON,
   HUECO_VA_VACIO,
+  loQueOcupaElRincon,
   NOMBRE_DE_TIPO,
   notaDeBisagras,
   PERSONALIZADO_NOMBRE,
@@ -144,7 +147,9 @@ export function HojaDeCuerpo({
                   seccion en esquinero es una decision del mueble, no de la
                   seccion, y se toma en la pantalla 3. */}
               <p className="text-sm text-tinta-2">{ES_EL_RINCON}</p>
-              <p className="text-sm text-tinta-2">{anchoDelRincon(mueble.profundidad)}</p>
+              <p className="text-sm text-tinta-2">
+                {loQueOcupaElRincon(medidasDelRinconDe(mueble, cuerpo, indiceTramo))}
+              </p>
 
               <PuertasDelRincon
                 valor1={escritoEn('puertaEsquinero', cuerpo.anchoPuertaEsquinero)}
@@ -152,8 +157,9 @@ export function HojaDeCuerpo({
                 aviso={
                   avisos
                     .filter((codigo) => AVISOS_DE_LA_PUERTA.includes(codigo))
-                    .map((codigo) => avisoDelCuerpo(codigo, mueble.profundidad))
-                    .find((texto): texto is string => texto !== null) ?? null
+                    .map((codigo) => avisoDelCuerpo(codigo))
+                    .find((texto): texto is string => texto !== null) ??
+                  avisoDelRinconQueSePasa(excesoDelRincon(mueble))
                 }
                 alCambiar1={(texto) => alEscribirMedida(cuerpo.id, 'puertaEsquinero', texto)}
                 alCambiar2={(texto) => alEscribirMedida(cuerpo.id, 'puertaEsquinero2', texto)}
@@ -188,10 +194,7 @@ export function HojaDeCuerpo({
           {/* Lo que el motor tiene para decir de esta seccion. Avisa y no
               bloquea, que es la regla de CLAUDE.md: el motor informa y la
               interfaz decide como decirlo. */}
-          <Avisos
-            codigos={avisos.filter((codigo) => !AVISOS_DE_LA_PUERTA.includes(codigo))}
-            profundidad={mueble.profundidad}
-          />
+          <Avisos codigos={avisos.filter((codigo) => !AVISOS_DE_LA_PUERTA.includes(codigo))} />
 
           <LoDemas
             cuerpo={cuerpo}
@@ -369,8 +372,8 @@ function LoDemas({
             <Bisagras cuerpo={cuerpo} altoPuerta={altoPuerta} alCambiar={alCambiarBisagras} />
           ))}
 
-        {/* El rincon no tiene ancho editable: el suyo es la profundidad del
-            mueble, y por que no se toca ya esta dicho arriba de la hoja. */}
+        {/* El rincon no tiene ancho editable: lo que ocupa sale del rincon
+            ciego y de sus dos puertas, y ya esta dicho arriba de la hoja. */}
         {!esRincon && (
           <Campo
             etiqueta={ETIQUETA_ANCHO}
@@ -543,9 +546,9 @@ function PuertasDelRincon({
  * `muestraTodosLosCampos`— asi que los dos numeros que lo causan estan siempre
  * a la vista debajo del aviso, y no escondidos detras de otro toque.
  */
-function Avisos({ codigos, profundidad }: { codigos: string[]; profundidad: number }) {
+function Avisos({ codigos }: { codigos: string[] }) {
   const textos = codigos
-    .map((codigo) => avisoDelCuerpo(codigo, profundidad))
+    .map((codigo) => avisoDelCuerpo(codigo))
     .filter((texto): texto is string => texto !== null)
 
   if (textos.length === 0) return null

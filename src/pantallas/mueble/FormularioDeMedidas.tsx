@@ -18,6 +18,7 @@ import {
   AYUDA_BRAZOS,
   AYUDA_NOMBRE,
   AYUDA_ORIENTACION_ESQUINA,
+  AYUDA_PROFUNDIDAD_BRAZO2,
   avisoDeEsquina,
   avisoDeSalirDeEsquina,
   DESHACER_ESQUINA,
@@ -241,6 +242,20 @@ export function FormularioDeMedidas({
                   </div>
                 </div>
                 <p className="mt-1 text-xs text-tinta-3">{AYUDA_BRAZOS}</p>
+
+                {/* La profundidad de la pared 2, si es distinta. Un rincon
+                    real puede tener un brazo de 60 y otro de 57, y con una
+                    sola profundidad por mueble eso no se podia decir. Casi
+                    siempre queda vacia. */}
+                <div className="mt-3">
+                  <Campo
+                    etiqueta={ETIQUETAS.profundidadBrazo2}
+                    valor={estado.profundidadBrazo2}
+                    alCambiar={(valor) => alCambiar({ profundidadBrazo2: valor })}
+                    inputMode="numeric"
+                    ayuda={AYUDA_PROFUNDIDAD_BRAZO2}
+                  />
+                </div>
 
                 {/* Hacia donde dobla el rincon, para la vista 3D (hito 5).
                     No mueve ningun numero de aca abajo, asi que va suelta y

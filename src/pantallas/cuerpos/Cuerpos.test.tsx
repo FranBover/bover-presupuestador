@@ -51,6 +51,15 @@ function tramo(anchoEspacio: number, cuerpos: TramoGuardado['cuerpos'] = []): Tr
   }
 }
 
+/**
+ * El rincón como lo deja la pantalla 3 con los números de QTH: la puerta de
+ * la pared 1 sugerida (45) y la de la pared 2 acotada a los 28 que quedan de
+ * esa pared después del rincón ciego. Ocupa 101 de la pared 1 y 84 de la 2.
+ */
+function rincon(): TramoGuardado['cuerpos'][number] {
+  return { ...cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD), anchoPuertaEsquinero2: 28 }
+}
+
 function unMueble(tramos: TramoGuardado[]): MuebleGuardado {
   return {
     id: 'm1',
@@ -165,14 +174,11 @@ describe('la barra y el contador', () => {
 describe('un mueble en esquina', () => {
   test('muestra dos barras, con sus dos anchos de pared', async () => {
     // Los números de QTH: brazos de 128 y 84 con 56 de profundidad.
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
 
     expect(screen.getByText('Pared 1 · 128 cm de pared')).toBeInTheDocument()
-    expect(screen.getByText('Pared 2 · 28 cm de pared')).toBeInTheDocument()
+    expect(screen.getByText('Pared 2 · 56 cm de pared')).toBeInTheDocument()
     expect(
       screen.getByText('Arranca donde termina el rincón, que se configura arriba.'),
     ).toBeInTheDocument()
@@ -182,10 +188,7 @@ describe('un mueble en esquina', () => {
   })
 
   test('el rincón se separa en su propia tarjeta, con las dos profundidades', async () => {
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
 
     expect(
@@ -198,15 +201,19 @@ describe('un mueble en esquina', () => {
   })
 
   test('la pared 1 descuenta lo que el rincón ya ocupó', async () => {
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
 
-    // 128 de pared menos 56 que ya ocupa el rincón: quedan 72 para llenar acá,
-    // que es lo que informa el contador de la Pared 1.
-    expect(screen.getByText('Todavía no cargaste nada. Entran 72 cm.')).toBeInTheDocument()
+    // 128 de pared menos los 101 que ya ocupa el rincón —56 del rincón ciego
+    // más la puerta de 45—: quedan 27 para llenar acá, que es lo que informa
+    // el contador de la Pared 1.
+    expect(screen.getByText('Todavía no cargaste nada. Entran 27 cm.')).toBeInTheDocument()
+    // Y la pared 2 descuenta la puerta del rincón de ese lado: 56 − 28.
+    expect(screen.getByText('Todavía no cargaste nada. Entran 28 cm.')).toBeInTheDocument()
+    // La tarjeta lo dice con los mismos números.
+    expect(
+      screen.getByText('Ocupa 101 cm de la pared 1 y 84 de la pared 2. Puertas de 45 y 28 cm.'),
+    ).toBeInTheDocument()
   })
 
   test('un mueble en esquina guardado antes de Mision L no rompe: cae en la profundidad del mueble', async () => {
@@ -220,8 +227,8 @@ describe('un mueble en esquina', () => {
       return copia as TramoGuardado
     }
     const p = await conMueble([
-      sinProfundidadPropia(tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)])),
-      sinProfundidadPropia(tramo(28)),
+      sinProfundidadPropia(tramo(128, [rincon()])),
+      sinProfundidadPropia(tramo(56)),
     ])
     await montar(p.id)
 
@@ -230,29 +237,23 @@ describe('un mueble en esquina', () => {
         name: 'Editar el rincón. Profundidad pared 1: 56 cm · Profundidad pared 2: 56 cm.',
       }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Todavía no cargaste nada. Entran 72 cm.')).toBeInTheDocument()
+    expect(screen.getByText('Todavía no cargaste nada. Entran 27 cm.')).toBeInTheDocument()
   })
 
   test('agregar en la pared 1 se suma al resto, después del rincón', async () => {
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
     const usuario = userEvent.setup()
 
     await usuario.click(screen.getByRole('button', { name: 'Agregar en la pared 1' }))
 
-    // Nace con lo que queda libre en la pared: 72, no el habitual de 90.
-    expect(await screen.findByRole('button', { name: 'Puertas, 72 cm' })).toBeInTheDocument()
-    expect(screen.getByText('Ocupaste 72 de 72 cm. No queda lugar.')).toBeInTheDocument()
+    // Nace con lo que queda libre en la pared: 27, no el habitual de 90.
+    expect(await screen.findByRole('button', { name: 'Puertas, 27 cm' })).toBeInTheDocument()
+    expect(screen.getByText('Ocupaste 27 de 27 cm. No queda lugar.')).toBeInTheDocument()
   })
 
   test('hay un botón de agregar por pared, y cada uno dice cuál', async () => {
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
 
     expect(screen.getByRole('button', { name: 'Agregar en la pared 1' })).toBeInTheDocument()
@@ -260,10 +261,7 @@ describe('un mueble en esquina', () => {
   })
 
   test('el cuerpo del tramo corto nace de 28 y entra justo', async () => {
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
     const usuario = userEvent.setup()
 
@@ -401,24 +399,18 @@ describe('tocar una sección', () => {
   })
 
   test('el rincón no muestra campo de ancho: lo manda la profundidad', async () => {
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
     const usuario = userEvent.setup()
 
     await usuario.click(laTarjetaDelRincon())
 
-    expect(await screen.findByText(/El rincón ocupa siempre lo mismo/)).toBeInTheDocument()
+    expect(await screen.findByText(/El rincón ocupa 101 cm de la pared 1/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Ancho (cm)')).not.toBeInTheDocument()
   })
 
   test('intentar borrar el rincón avisa y no lo borra', async () => {
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
     const usuario = userEvent.setup()
 
@@ -451,10 +443,7 @@ describe('la salida de la pantalla', () => {
   })
 
   test('con la cocina en L quedan los dos agregar, uno por pared', async () => {
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
 
     expect(screen.getByRole('button', { name: 'Agregar en la pared 1' })).toBeInTheDocument()
@@ -960,10 +949,7 @@ describe('la grilla de contenido', () => {
 
 describe('la hoja del rincón', () => {
   async function conRincon() {
-    const p = await conMueble([
-      tramo(128, [cuerpoPorDefecto('e1', 'esquinero', PROFUNDIDAD)]),
-      tramo(28),
-    ])
+    const p = await conMueble([tramo(128, [rincon()]), tramo(56)])
     await montar(p.id)
     const usuario = userEvent.setup()
     await usuario.click(laTarjetaDelRincon())
@@ -971,15 +957,18 @@ describe('la hoja del rincón', () => {
     return { p, usuario }
   }
 
-  test('pide el ancho de la puerta y explica por qué', async () => {
+  test('muestra las dos puertas sugeridas, explica que son una sugerencia y dice lo que ocupa', async () => {
     await conRincon()
     const hoja = enLaHoja('Rincón · pared 1')
 
-    expect(hoja.getByLabelText('Ancho puerta pared 1 (cm)')).toHaveValue('')
-    expect(hoja.getByText(/no puede sacar de ninguna otra medida/)).toBeInTheDocument()
-    // El aviso que se levanta desde el hito 1 y que hasta la 3.6 no mostraba
-    // nadie: la puerta del rincón se cotizaba en cero.
-    expect(hoja.getByText(/se cotiza en cero/)).toBeInTheDocument()
+    expect(hoja.getByLabelText('Ancho puerta pared 1 (cm)')).toHaveValue('45')
+    expect(hoja.getByLabelText('Ancho puerta pared 2 (cm)')).toHaveValue('28')
+    expect(hoja.getByText(/sugerencia nuestra/)).toBeInTheDocument()
+    // Con las puertas puestas no hay nada que avisar.
+    expect(hoja.queryByText(/caja ciega/)).not.toBeInTheDocument()
+    // Y dice lo que ocupa sobre cada pared: 56 + 45 y 56 + 28.
+    expect(hoja.getByText(/ocupa 101 cm de la pared 1/)).toBeInTheDocument()
+    expect(hoja.getByText(/84 cm de la pared 2/)).toBeInTheDocument()
   })
 
   test('no ofrece cambiar el tipo: la esquina se deshace en la pantalla 3', async () => {
@@ -991,61 +980,70 @@ describe('la hoja del rincón', () => {
     expect(hoja.queryByRole('button', { name: /^Personalizado:/ })).not.toBeInTheDocument()
   })
 
-  test('escribir el ancho apaga el aviso y mueve el total', async () => {
+  test('corregir el ancho lo guarda y la pared 1 lo descuenta en el acto', async () => {
     const { p, usuario } = await conRincon()
-    const antes = totalEnLaBarra()
+    const campo = screen.getByLabelText('Ancho puerta pared 1 (cm)')
 
-    await usuario.type(screen.getByLabelText('Ancho puerta pared 1 (cm)'), '40')
+    await usuario.clear(campo)
+    await usuario.type(campo, '40')
 
-    expect(screen.queryByText(/se cotiza en cero/)).not.toBeInTheDocument()
-    expect(totalEnLaBarra()).toBeGreaterThan(antes)
-
+    // 128 − (56 + 40) = 32 libres en la pared 1.
+    expect(screen.getByText('Todavía no cargaste nada. Entran 32 cm.')).toBeInTheDocument()
     await waitFor(async () => {
       expect((await muebleGuardado(p.id))?.tramos[0].cuerpos[0].anchoPuertaEsquinero).toBe(40)
     })
   })
 
-  test('una puerta más ancha que el frente del rincón avisa y no bloquea', async () => {
+  test('borrar el ancho deja el rincón ciego: baja el total y el aviso lo dice', async () => {
     const { p, usuario } = await conRincon()
+    const antes = totalEnLaBarra()
 
-    await usuario.type(screen.getByLabelText('Ancho puerta pared 1 (cm)'), '90')
+    await usuario.clear(screen.getByLabelText('Ancho puerta pared 1 (cm)'))
 
+    expect(screen.getByText(/caja ciega/)).toBeInTheDocument()
+    // Sin hojas no hay bisagras ni manijas que cobrar, así que baja seguro.
+    expect(totalEnLaBarra()).toBeLessThan(antes)
+    await waitFor(async () => {
+      expect(
+        (await muebleGuardado(p.id))?.tramos[0].cuerpos[0].anchoPuertaEsquinero,
+      ).toBeUndefined()
+    })
+  })
+
+  test('una puerta más ancha que lo que queda de pared se pasa, y lo dice en rojo sin bloquear', async () => {
+    const { p, usuario } = await conRincon()
+    const campo = screen.getByLabelText('Ancho puerta pared 1 (cm)')
+
+    await usuario.clear(campo)
+    await usuario.type(campo, '90')
+
+    // 56 + 90 = 146 sobre una pared de 128. Lo dice la tarjeta y la hoja.
     expect(
-      screen.getByText(/no puede medir más que el frente del rincón, que son 56 cm/),
-    ).toBeInTheDocument()
+      screen.getAllByText(
+        'El rincón se pasa 18 cm de la pared 1. Achicá la puerta 1 o revisá el brazo.',
+      ).length,
+    ).toBeGreaterThan(0)
     await waitFor(async () => {
       expect((await muebleGuardado(p.id))?.tramos[0].cuerpos[0].anchoPuertaEsquinero).toBe(90)
     })
   })
 
-  test('borrar el ancho lo devuelve a vacío y el aviso vuelve', async () => {
-    const { usuario } = await conRincon()
-    const campo = screen.getByLabelText('Ancho puerta pared 1 (cm)')
-
-    await usuario.type(campo, '40')
-    await usuario.clear(campo)
-
-    expect(screen.getByText(/se cotiza en cero/)).toBeInTheDocument()
-  })
-
-  // Mision L: dos hojas bi-fold, una por pared, cada una con su propio ancho.
-  test('también pide el ancho de la puerta de la pared 2, sin aviso propio', async () => {
-    await conRincon()
-    const hoja = enLaHoja('Rincón · pared 1')
-
-    expect(hoja.getByLabelText('Ancho puerta pared 2 (cm)')).toHaveValue('')
-  })
-
   test('el ancho de la puerta 2 se guarda aparte del de la 1', async () => {
     const { p, usuario } = await conRincon()
+    const campo1 = screen.getByLabelText('Ancho puerta pared 1 (cm)')
+    const campo2 = screen.getByLabelText('Ancho puerta pared 2 (cm)')
 
-    await usuario.type(screen.getByLabelText('Ancho puerta pared 1 (cm)'), '40')
-    await usuario.type(screen.getByLabelText('Ancho puerta pared 2 (cm)'), '30')
+    await usuario.clear(campo1)
+    await usuario.type(campo1, '40')
+    await usuario.clear(campo2)
+    await usuario.type(campo2, '20')
 
+    // Y la pared 2 lo descuenta: 56 − 20.
+    expect(screen.getByText('Todavía no cargaste nada. Entran 36 cm.')).toBeInTheDocument()
     await waitFor(async () => {
       const c = (await muebleGuardado(p.id))?.tramos[0].cuerpos[0]
       expect(c?.anchoPuertaEsquinero).toBe(40)
-      expect(c?.anchoPuertaEsquinero2).toBe(30)
+      expect(c?.anchoPuertaEsquinero2).toBe(20)
     })
   })
 
@@ -1057,8 +1055,7 @@ describe('la hoja del rincón', () => {
   })
 
   test('no ofrece el selector de bisagras: muestra el texto fijo de las 4 bi-fold', async () => {
-    const { usuario } = await conRincon()
-    await usuario.type(screen.getByLabelText('Ancho puerta pared 1 (cm)'), '40')
+    await conRincon()
 
     const hoja = enLaHoja('Rincón · pared 1')
     expect(hoja.queryByRole('group', { name: 'Bisagras por puerta' })).not.toBeInTheDocument()

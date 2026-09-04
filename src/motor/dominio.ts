@@ -53,6 +53,13 @@ export const ALTO_PUERTA_TRES_BISAGRAS = 100
 // perder la pieza, diez.
 export const ALTURA_ZOCALO = 10
 
+// PROVISIONAL. Con cuanto nacen las dos hojas de la puerta del rincon. No
+// sale de ningun presupuesto: es una sugerencia para que el rincon nazca con
+// brazos y con puerta en vez de como una caja ciega, y Fernando la corrige con
+// un toque en la hoja del rincon. Es el principio de CLAUDE.md: la app sugiere
+// y el decide. Va a PREGUNTAS-FERNANDO.
+export const ANCHO_PUERTA_RINCON_SUGERIDO = 45
+
 export type Material = 'blanca' | 'revestida' | 'fondo'
 
 export type TipoPieza =
@@ -116,14 +123,22 @@ export interface Cuerpo {
   llevaFondo: boolean
   llevaPiso: boolean
   llevaTecho: boolean
+  /**
+   * El ancho de la hoja de la PRIMERA pared de la esquina, y con el, cuanto
+   * sobresale el brazo del rincon del rincon ciego sobre esa pared.
+   *
+   * El rincon es un solo modulo en L: el rectangulo ciego del vertice
+   * (profundidad de la pared 2 x profundidad de la pared 1) mas un brazo
+   * sobre cada pared. La hoja va del vertice de adentro hasta la punta del
+   * brazo, tapando el lateral de esa punta, asi que su ancho ES el brazo.
+   * Ver `medidasDelRincon` en motor.ts. Sin cargar, el rincon no tiene brazo
+   * ni puerta sobre esa pared: es una caja ciega.
+   */
   anchoPuertaEsquinero?: number
   /**
-   * El ancho de la hoja de la SEGUNDA pared de la esquina. Mision L: las dos
-   * hojas bi-fold del rincon tapan un brazo cada una, y los dos brazos pueden
-   * tener una profundidad distinta, asi que sus anchos ya no se reparten a
-   * la mitad de un total. Sin cargar, la segunda hoja cae en el mismo ancho
-   * que `anchoPuertaEsquinero` (motor.ts, `piezasDeTramo`): es el
-   * comportamiento de siempre, de antes de que este campo existiera.
+   * Lo mismo sobre la SEGUNDA pared de la esquina. Los dos brazos pueden no
+   * medir lo mismo, asi que no se reparte un total a la mitad. Sin cargar,
+   * cae en el mismo ancho que `anchoPuertaEsquinero`.
    */
   anchoPuertaEsquinero2?: number
   bisagrasPorPuerta?: number
@@ -234,10 +249,14 @@ export function cuerpoVacio(id: string, tipo: TipoCuerpo, ancho: number): Cuerpo
 // ningun documento: son una suposicion razonable para que la pantalla no
 // arranque vacia, y hay que confirmarlos con Fernando.
 //
-// El esquinero nace sin anchoPuertaEsquinero a proposito. Es el unico numero
-// del mueble que Fernando escribe a mano, asi que el cuerpo arranca disparando
-// el aviso ancho_de_esquinero_ignorado de validarMueble y la interfaz tiene de
-// donde saber que le falta pedirselo.
+// El esquinero nace con la puerta en ANCHO_PUERTA_RINCON_SUGERIDO —la segunda
+// hoja sin cargar, que cae en la primera— para que ya tenga brazos y puerta en
+// vez de ser una caja ciega. Es una sugerencia marcada como provisional:
+// Fernando la corrige con un toque en la hoja del rincon, y si la borra,
+// validarMueble levanta esquinero_sin_ancho_de_puerta. Un estante y no dos: es
+// lo que se ve en el rincon armado de la foto de Fernando, y un bajo mesada de
+// 74 no lleva mas. Y sin fondo, que el motor igual ignora: se amura a las dos
+// paredes.
 export function cuerpoPorDefecto(id: string, tipo: TipoCuerpo, ancho: number): Cuerpo {
   const base = cuerpoVacio(id, tipo, ancho)
   switch (tipo) {
@@ -253,7 +272,13 @@ export function cuerpoPorDefecto(id: string, tipo: TipoCuerpo, ancho: number): C
     case 'estanteria':
       return { ...base, estantes: 3, puertas: 0 }
     case 'esquinero':
-      return { ...base, estantes: 2, puertas: 0 }
+      return {
+        ...base,
+        estantes: 1,
+        puertas: 0,
+        llevaFondo: false,
+        anchoPuertaEsquinero: ANCHO_PUERTA_RINCON_SUGERIDO,
+      }
   }
 }
 
