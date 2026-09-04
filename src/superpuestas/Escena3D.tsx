@@ -4,15 +4,15 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { IconoOjo } from '../componentes/IconoOjo.tsx'
 import {
+  ESPESOR,
   piezasDeMueble,
   type Cuerpo,
   type Material,
   type Mueble,
-  type Pieza,
   type TipoCuerpo,
 } from '../motor/motor.ts'
-import { anguloDelSegundoTramo } from '../datos/conversion.ts'
 import type { Acabado, OrientacionEsquina } from '../datos/tipos.ts'
+import { envolvente, ladoDeLaCocina, planta } from './planta.ts'
 
 /**
  * Componente por defecto: es el que llega con `lazy()` desde Vista3D.tsx, así
@@ -21,10 +21,12 @@ import type { Acabado, OrientacionEsquina } from '../datos/tipos.ts'
  *
  * Es el puerto de `vista-previa-3d.html`: misma cámara, mismas luces, mismos
  * controles, mismo render bajo demanda. Lo que cambia es de dónde salen las
- * piezas —acá de `piezasDeMueble(mueble)`, con el mueble de verdad, no de un
- * mueble de prueba fijo— y que ahora suma despiece, aislar, abrir puertas, el
- * acabado real, la captura para el PDF y el giro del segundo tramo en un
- * mueble en L.
+ * piezas —de `planta(mueble)`, que ubica en el mundo lo que emite
+ * `piezasDeMueble` con el mueble de verdad, el segundo tramo de una esquina
+ * incluido— y que ahora suma despiece, aislar, abrir puertas, el acabado real
+ * y la captura para el PDF. Toda la geometría —dónde va cada pieza, de qué
+ * lado cuelga cada puerta, cómo se pliega la del rincón— vive en planta.ts,
+ * pura y probada con números; acá solo se arman las mallas donde ella dice.
  */
 
 /** Las piezas blancas y de fondo no corresponden a ningún acabado elegible:
@@ -60,83 +62,7 @@ const SEGUNDOS_DE_LA_CONFIRMACION = 2000
 const OCULTAR_CONTROLES = 'Ocultar controles'
 const MOSTRAR_CONTROLES = 'Mostrar controles'
 
-/** Cuánto se abre una puerta, sugerido: una bisagra de mueble no pasa de acá. */
-const ANGULO_PUERTA_ABIERTA = THREE.MathUtils.degToRad(100)
 const DURACION_PUERTA_MS = 380
-
-interface Caja3D {
-  minX: number
-  maxX: number
-  minY: number
-  maxY: number
-  minZ: number
-  maxZ: number
-}
-
-/**
- * Gira un punto (x, z) alrededor del origen, en el plano horizontal. Mismo
- * `Ry(θ)` que ya usan las puertas para girar sobre su bisagra, acá aplicado
- * al mueble entero para el segundo tramo de una esquina.
- */
-function rotarXZ(x: number, z: number, angulo: number): [number, number] {
-  if (angulo === 0) return [x, z]
-  const cos = Math.cos(angulo)
-  const sin = Math.sin(angulo)
-  return [x * cos + z * sin, -x * sin + z * cos]
-}
-
-/** El giro y la traslación de mundo que le tocan a una pieza. Ver `origenDeTramo`. */
-interface Transformo {
-  angulo: number
-  ox: number
-  oz: number
-}
-
-function puntoMundo(x: number, z: number, t: Transformo): [number, number] {
-  const [rx, rz] = rotarXZ(x, z, t.angulo)
-  return [rx + t.ox, rz + t.oz]
-}
-
-/**
- * La caja envolvente, en coordenadas de mundo. `transformo` gira y traslada
- * cada pieza antes de acumularla: sin esto, el segundo tramo de una
- * esquina —que gira 90° y se traslada, ver `origenDeTramo`— se mediría con
- * su ancho y su profundidad cambiados de eje y en el lugar que no es, y el
- * encuadre de la cámara saldría mal para cualquier mueble en L.
- *
- * Girar de a 90° exactos alcanza con dos esquinas opuestas de la caja: una
- * caja con los ejes alineados sigue con los ejes alineados despues de un
- * giro de 90/180/270°, asi que no hace falta rotar las cuatro.
- */
-function cajaEnvolvente(piezas: Pieza[], transformo: (pieza: Pieza) => Transformo): Caja3D {
-  const caja: Caja3D = { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 }
-  piezas.forEach((p, i) => {
-    const { x, y, z, w, h, d } = p.caja
-    const t = transformo(p)
-    const [x1, z1] = puntoMundo(x, z, t)
-    const [x2, z2] = puntoMundo(x + w, z + d, t)
-    const minX = Math.min(x1, x2)
-    const maxX = Math.max(x1, x2)
-    const minZ = Math.min(z1, z2)
-    const maxZ = Math.max(z1, z2)
-    if (i === 0) {
-      caja.minX = minX
-      caja.maxX = maxX
-      caja.minY = y
-      caja.maxY = y + h
-      caja.minZ = minZ
-      caja.maxZ = maxZ
-      return
-    }
-    caja.minX = Math.min(caja.minX, minX)
-    caja.maxX = Math.max(caja.maxX, maxX)
-    caja.minY = Math.min(caja.minY, y)
-    caja.maxY = Math.max(caja.maxY, y + h)
-    caja.minZ = Math.min(caja.minZ, minZ)
-    caja.maxZ = Math.max(caja.maxZ, maxZ)
-  })
-  return caja
-}
 
 /**
  * Las secciones del mueble, para el selector de aislar.
@@ -177,15 +103,17 @@ interface InfoPuerta {
   pivote: THREE.Group
   abierta: boolean
   /**
-   * El ángulo de reposo (cerrada) y el de apertura, en radianes absolutos —no
-   * relativos a la bisagra—. Para el primer tramo son 0 y ±100°; para el
-   * segundo tramo de una esquina llevan sumado el giro de ese tramo, así que
-   * la puerta sigue abriendo hacia afuera de su propia pared aunque esa
-   * pared esté rotada 90°.
+   * El ángulo de reposo (cerrada) y el de apertura, en radianes, del pivote
+   * respecto de su padre: el mundo para una puerta común, o el pivote de la
+   * primera hoja para la segunda hoja de la puerta plegable del rincón. Los
+   * dos salen de la planta —`frente` y `frente + apertura`—, así que la
+   * puerta abre hacia afuera de su propia pared sea cual sea la pared.
    */
   cerrado: number
   abierto: number
   cancelar: (() => void) | null
+  /** Las hojas que se mueven con esta: las dos de la puerta plegable. */
+  ligadas: InfoPuerta[]
 }
 
 interface ApiEscena {
@@ -208,7 +136,7 @@ export default function Escena3D({
    *  faltar si el id guardado ya no está en el catálogo — mismo caso límite
    *  que ya contempla `aMuebleDelMotor`. */
   acabadoExterior: Acabado | undefined
-  /** Solo importa con dos tramos —un mueble en L—. Ver `anguloDelSegundoTramo`. */
+  /** Solo importa con dos tramos —un mueble en L—. Ver `planta`. */
   orientacionEsquina: OrientacionEsquina | undefined
   alAdjuntarCaptura: (dataUrlPng: string) => void
 }) {
@@ -294,62 +222,17 @@ export default function Escena3D({
     const infoPuertas = new Map<THREE.Object3D, InfoPuerta>()
     const objetosDePuertas: THREE.Object3D[] = []
 
-    const piezas = piezasDeMueble(mueble)
-
-    // El giro del segundo tramo, para el mueble en L. `piezasDeMueble`
-    // concatena los tramos sin ningun offset entre ellos —cada uno arranca
-    // en su propio x=0—, asi que sin esto un esquinero se dibuja como una
-    // linea recta. `tramoDeCuerpo` es lo que le falta a `Pieza`: el motor no
-    // guarda de que tramo salio cada una, pero `mueble.tramos` si lo sabe.
-    const tramoDeCuerpo = new Map<string, number>()
-    const cuerpoPorId = new Map<string, Cuerpo>()
-    mueble.tramos.forEach((tramo, indiceTramo) => {
-      tramo.cuerpos.forEach((cuerpo) => {
-        tramoDeCuerpo.set(cuerpo.id, indiceTramo)
-        cuerpoPorId.set(cuerpo.id, cuerpo)
-      })
-    })
-    const esEnL = mueble.tramos.length === 2
-    const anguloTramo2 = esEnL ? anguloDelSegundoTramo(orientacionEsquina) : 0
-
-    // Dónde ancla el segundo tramo, además de cuánto gira. El tramo 1 (el
-    // del esquinero) nunca se mueve, y las dos orientaciones tienen que
-    // anclar en el MISMO punto: el vértice del esquinero (x=0, z=0 del
-    // tramo 1, motor.ts `esVerticeDeEsquina`), que es el único lado sin
-    // lateral. Anclar en cualquier otro lado dibuja el esquinero lejos de
-    // la esquina que se ve, o superpone el tramo 2 con sus propias piezas
-    // —los dos bugs que tenía esta cuenta antes de validarla con números
-    // reales (script de verificación, ver conversación).
-    //
-    // "Izquierda" gira -90°: el ancho del tramo 2 se proyecta hacia +Z desde
-    // el vértice y su profundidad hacia -X, así que con origen (0, 0) ya
-    // queda pegado al vértice sin superponerse.
-    //
-    // "Derecha" gira +90°, el signo opuesto: con ESE giro la profundidad se
-    // proyecta hacia +X en vez de -X, y con origen (0, 0) el tramo 2 caería
-    // encima del propio esquinero (mismo rango de X). Correrlo en X por su
-    // propia profundidad —`-profundidadTramo2`— lo manda al mismo lado que
-    // "izquierda" (X negativo) sin tocarle el signo al giro, y el vértice
-    // sigue siendo el punto de anclaje en los dos casos.
-    const profundidadTramo2 = esEnL ? mueble.tramos[1].profundidad : 0
-    const origenTramo2 =
-      orientacionEsquina === 'izquierda'
-        ? { x: 0, z: 0 }
-        : { x: -profundidadTramo2, z: 0 }
-
-    const TRANSFORMO_IDENTIDAD: Transformo = { angulo: 0, ox: 0, oz: 0 }
-    function transformoDe(cuerpoId: string): Transformo {
-      if (tramoDeCuerpo.get(cuerpoId) !== 1) return TRANSFORMO_IDENTIDAD
-      return { angulo: anguloTramo2, ox: origenTramo2.x, oz: origenTramo2.z }
-    }
-    function anguloDe(cuerpoId: string): number {
-      return transformoDe(cuerpoId).angulo
-    }
+    // Donde va cada pieza en el mundo, y como gira cada puerta, sale de la
+    // planta: pura, sin Three.js, probada con numeros. Aca solo se arman las
+    // mallas donde ella dice. `piezasDeMueble` concatena los tramos sin
+    // ningun offset entre ellos, y la planta es la que espeja y corre el
+    // segundo tramo de una esquina para que la L sea una L.
+    const colocadas = planta(mueble, orientacionEsquina)
 
     // La caja envolvente sube antes del loop de mallas: la necesitan tanto el
-    // encuadre de la cámara (mas abajo) como la direccion de despiece y la
-    // bisagra de cada puerta (aca adentro).
-    const caja = cajaEnvolvente(piezas, (p) => transformoDe(p.cuerpoId))
+    // encuadre de la cámara (mas abajo) como la direccion de despiece de cada
+    // pieza (aca adentro).
+    const caja = envolvente(colocadas.map((c) => c.caja))
     const centroX = (caja.minX + caja.maxX) / 2
     const centroZ = (caja.minZ + caja.maxZ) / 2
     const centroDespiece = new THREE.Vector3(centroX, mueble.alto / 2, centroZ)
@@ -358,50 +241,6 @@ export default function Escena3D({
       const dir = pos.clone().sub(centroDespiece)
       if (dir.lengthSq() < 1) dir.set(0, 1, 0)
       return dir.normalize()
-    }
-
-    // Las puertas de un mismo cuerpo, agrupadas y ordenadas de izquierda a
-    // derecha: hace falta para decidir de que lado va la bisagra de cada una.
-    const puertasPorCuerpo = new Map<string, Pieza[]>()
-    for (const p of piezas) {
-      if (p.tipo !== 'frente_puerta') continue
-      const lista = puertasPorCuerpo.get(p.cuerpoId) ?? []
-      lista.push(p)
-      puertasPorCuerpo.set(p.cuerpoId, lista)
-    }
-    puertasPorCuerpo.forEach((lista) => lista.sort((a, b) => a.caja.x - b.caja.x))
-
-    /**
-     * De que lado va la bisagra. No es un dato del motor —la geometria no
-     * dice nada de herrajes— así que es una suposición sólo para el dibujo,
-     * igual de espíritu que `ALTO_PUERTA_TRES_BISAGRAS`: una sugerencia
-     * razonable, no una medida.
-     *
-     * Con dos o más puertas en el mismo cuerpo, las bisagras van hacia afuera
-     * —la de más a la izquierda a la izquierda, la de más a la derecha a la
-     * derecha—, que es como se arma un mueble de dos puertas de verdad. Esa
-     * regla se expresa en coordenadas LOCALES del cuerpo y sigue valiendo tal
-     * cual en el segundo tramo de una esquina: como la puerta entera gira en
-     * bloque con su pared, "hacia afuera del cuerpo" sigue siendo hacia
-     * afuera despues del giro.
-     *
-     * Con una sola puerta no hay "afuera" del cuerpo: se compara contra el
-     * centro de TODO el mueble, para que una puerta de la punta izquierda
-     * abra hacia la izquierda y no hacia el pasillo del medio. Esta
-     * comparacion SI es en coordenadas de mundo —`centroX` lo es—, asi que la
-     * puerta se rota antes de comparar.
-     */
-    function bisagraIzquierda(pieza: Pieza): boolean {
-      const grupo = puertasPorCuerpo.get(pieza.cuerpoId) ?? [pieza]
-      if (grupo.length === 1) {
-        const [xMundo] = puntoMundo(
-          pieza.caja.x + pieza.caja.w / 2,
-          pieza.caja.z + pieza.caja.d / 2,
-          transformoDe(pieza.cuerpoId),
-        )
-        return xMundo < centroX
-      }
-      return grupo.indexOf(pieza) < grupo.length / 2
     }
 
     // La textura del acabado exterior, si tiene una: carga diferida y
@@ -457,11 +296,18 @@ export default function Escena3D({
       return nuevo
     }
 
-    for (const pieza of piezas) {
-      const c = pieza.caja
-      const angulo = anguloDe(pieza.cuerpoId)
-      const geometria = new THREE.BoxGeometry(c.w, c.h, c.d)
+    // Los pivotes de las puertas, por su indice en la planta: la segunda hoja
+    // de la puerta plegable del rincon cuelga del pivote de la primera.
+    const pivotes = new Map<number, THREE.Group>()
+    const infoPorIndice = new Map<number, InfoPuerta>()
+
+    colocadas.forEach(({ pieza, caja: c, puerta }, indice) => {
       const material = materialParaTipo(pieza.material)
+      // Una puerta se arma con su largo y su espesor, no con la caja: la caja
+      // es donde queda cerrada, y la malla tiene que girar sobre la bisagra.
+      const geometria = puerta
+        ? new THREE.BoxGeometry(puerta.largo, c.h, ESPESOR)
+        : new THREE.BoxGeometry(c.w, c.h, c.d)
       geometrias.push(geometria)
 
       const mesh = new THREE.Mesh(geometria, material)
@@ -471,68 +317,9 @@ export default function Escena3D({
       geometrias.push(bordes)
       mesh.add(new THREE.LineSegments(bordes, matBorde))
 
-      if (pieza.tipo === 'frente_puerta') {
-        const izquierda = bisagraIzquierda(pieza)
-        const bisagraXLocal = izquierda ? c.x : c.x + c.w
-        const [bisagraX, bisagraZ] = puntoMundo(
-          bisagraXLocal,
-          c.z + c.d / 2,
-          transformoDe(pieza.cuerpoId),
-        )
-
-        // La puerta de rincón del esquinero es bi-fold: dos hojas que,
-        // cerradas, quedan a 90° entre sí para cerrar visualmente la L
-        // (Tarea 3 / sesión). La hoja del vértice —la que hace bisagra
-        // contra el lado sin lateral, ver motor.ts `esVerticeDeEsquina`— es
-        // siempre la primera del grupo (`puertasPorCuerpo` ordena por x, y
-        // esa hoja arranca en frenteIzq, que coincide con el vértice): gira
-        // un extra de 90° sobre su propio reposo para plegarse hacia el
-        // hueco en vez de quedar coplanar con la otra hoja.
-        const cuerpoDeLaPuerta = cuerpoPorId.get(pieza.cuerpoId)
-        const grupoDeEstaPuerta = puertasPorCuerpo.get(pieza.cuerpoId) ?? [pieza]
-        const esHojaDelVerticeDelEsquinero =
-          cuerpoDeLaPuerta?.tipo === 'esquinero' &&
-          grupoDeEstaPuerta.length === 2 &&
-          grupoDeEstaPuerta.indexOf(pieza) === 0
-        const reposo = angulo + (esHojaDelVerticeDelEsquinero ? Math.PI / 2 : 0)
-
-        // La puerta no gira sobre su propio centro: gira sobre el borde de la
-        // bisagra. Un `Group` puesto justo ahí, con la malla corrida adentro,
-        // es la forma estándar de rotar alrededor de un borde en vez del
-        // centro en three.js. `reposo` es el descanso del pivote —la pared a
-        // la que pertenece la puerta, más el pliegue extra si es la hoja del
-        // vértice—; abrir y cerrar suma o resta a partir de ahí, nunca lo
-        // reemplaza (ver `animarPuerta`).
-        const pivote = new THREE.Group()
-        pivote.position.set(bisagraX, 0, bisagraZ)
-        pivote.rotation.y = reposo
-        mesh.position.set(c.x + c.w / 2 - bisagraXLocal, c.y + c.h / 2, 0)
-        pivote.add(mesh)
-        grupo.add(pivote)
-
-        const posOriginal = pivote.position.clone()
-        registro.push({
-          cuerpoId: pieza.cuerpoId,
-          objeto: pivote,
-          posOriginal,
-          direccion: direccionDesde(posOriginal),
-        })
-
-        const signoBisagra = izquierda ? -1 : 1
-        infoPuertas.set(mesh, {
-          pivote,
-          abierta: false,
-          cerrado: reposo,
-          abierto: reposo + ANGULO_PUERTA_ABIERTA * signoBisagra,
-          cancelar: null,
-        })
-        objetosDePuertas.push(mesh)
-      } else {
-        const [x, z] = puntoMundo(c.x + c.w / 2, c.z + c.d / 2, transformoDe(pieza.cuerpoId))
-        mesh.position.set(x, c.y + c.h / 2, z)
-        mesh.rotation.y = angulo
+      if (!puerta) {
+        mesh.position.set(c.x + c.w / 2, c.y + c.h / 2, c.z + c.d / 2)
         grupo.add(mesh)
-
         const posOriginal = mesh.position.clone()
         registro.push({
           cuerpoId: pieza.cuerpoId,
@@ -540,8 +327,73 @@ export default function Escena3D({
           posOriginal,
           direccion: direccionDesde(posOriginal),
         })
+        return
       }
-    }
+
+      // La puerta no gira sobre su propio centro: gira sobre el borde de la
+      // bisagra. Un `Group` puesto justo ahí, girado hacia donde mira el
+      // frente, con la malla corrida adentro hacia el lado que la planta
+      // dice, es la forma estándar de rotar alrededor de un borde en vez del
+      // centro en three.js. Abrir y cerrar suma o resta a partir del reposo,
+      // nunca lo reemplaza (ver `animarHoja`).
+      const pivote = new THREE.Group()
+      mesh.position.set((puerta.sentido * puerta.largo) / 2, c.y + c.h / 2, ESPESOR / 2)
+      pivote.add(mesh)
+      pivotes.set(indice, pivote)
+
+      const padre = puerta.colgadaDe === undefined ? undefined : pivotes.get(puerta.colgadaDe)
+      const puertaPadre =
+        puerta.colgadaDe === undefined ? undefined : colocadas[puerta.colgadaDe].puerta
+      let cerrado = puerta.frente
+      if (padre && puertaPadre) {
+        // Colgada de otra hoja: posicion y giro relativos al pivote de
+        // aquella, que en reposo esta girado `frente` sobre su bisagra. Se
+        // mueve con ella en el despiece y al aislar, asi que no entra al
+        // registro por su cuenta.
+        const dx = puerta.bisagraX - puertaPadre.bisagraX
+        const dz = puerta.bisagraZ - puertaPadre.bisagraZ
+        const t = puertaPadre.frente
+        pivote.position.set(
+          dx * Math.cos(t) - dz * Math.sin(t),
+          0,
+          dx * Math.sin(t) + dz * Math.cos(t),
+        )
+        cerrado = puerta.frente - puertaPadre.frente
+        padre.add(pivote)
+      } else {
+        pivote.position.set(puerta.bisagraX, 0, puerta.bisagraZ)
+        grupo.add(pivote)
+        const posOriginal = pivote.position.clone()
+        registro.push({
+          cuerpoId: pieza.cuerpoId,
+          objeto: pivote,
+          posOriginal,
+          direccion: direccionDesde(posOriginal),
+        })
+      }
+      pivote.rotation.y = cerrado
+
+      const info: InfoPuerta = {
+        pivote,
+        abierta: false,
+        cerrado,
+        abierto: cerrado + puerta.apertura,
+        cancelar: null,
+        ligadas: [],
+      }
+      infoPuertas.set(mesh, info)
+      infoPorIndice.set(indice, info)
+      objetosDePuertas.push(mesh)
+
+      // Las dos hojas de la puerta plegable se mueven juntas: tocar una abre
+      // o cierra las dos.
+      const infoPadre =
+        puerta.colgadaDe === undefined ? undefined : infoPorIndice.get(puerta.colgadaDe)
+      if (infoPadre) {
+        info.ligadas.push(infoPadre)
+        infoPadre.ligadas.push(info)
+      }
+    })
 
     // Recentrar el grupo entero en vez de calcular la camara contra
     // coordenadas corridas: es el mismo truco del prototipo
@@ -558,7 +410,25 @@ export default function Escena3D({
     // piezas tambien escale con el mueble.
     const radio = Math.max(caja.maxX - caja.minX, mueble.alto, caja.maxZ - caja.minZ, 60)
     const escalaDespiece = radio * 0.5
-    camera.position.set(radio * 1.6, radio * 1.1, radio * 1.9)
+
+    // La sombra también escala con el mueble. La cámara de sombras de una luz
+    // direccional nace con un encuadre de 10 × 10 unidades —o sea 10 cm, que
+    // acá son centímetros—, así que la sombra solo se dibujaba en un
+    // cuadradito en el centro del piso: era la "pieza suelta" que se veía
+    // delante del rincón desde el hito 5. El encuadre tiene que cubrir el
+    // mueble entero, con margen para las puertas abiertas y el despiece.
+    const alcanceDeLaSombra = radio * 1.6
+    sol.position.set(radio * 0.75, radio * 1.3, radio * 0.95)
+    sol.shadow.camera.left = -alcanceDeLaSombra
+    sol.shadow.camera.right = alcanceDeLaSombra
+    sol.shadow.camera.top = alcanceDeLaSombra
+    sol.shadow.camera.bottom = -alcanceDeLaSombra
+    sol.shadow.camera.near = 1
+    sol.shadow.camera.far = radio * 6
+    sol.shadow.camera.updateProjectionMatrix()
+    // Desde adentro de la cocina, que es donde miran los frentes: del lado de
+    // x que la planta dice segun hacia donde dobla el rincon.
+    camera.position.set(ladoDeLaCocina(orientacionEsquina) * radio * 1.6, radio * 1.1, radio * 1.9)
     controls.minDistance = radio * 0.5
     controls.maxDistance = radio * 3.5
     controls.update()
@@ -587,11 +457,18 @@ export default function Escena3D({
     // después de que la puerta terminó de abrirse o cerrarse.
     const animacionesActivas = new Set<() => void>()
 
+    // Tocar una hoja mueve también las que van ligadas a ella: las dos de la
+    // puerta plegable del rincón abren y cierran juntas, como en la realidad.
     function animarPuerta(info: InfoPuerta) {
+      const abrir = !info.abierta
+      for (const hoja of [info, ...info.ligadas]) animarHoja(hoja, abrir)
+    }
+
+    function animarHoja(info: InfoPuerta, abierta: boolean) {
       info.cancelar?.()
       const desde = info.pivote.rotation.y
-      info.abierta = !info.abierta
-      const hacia = info.abierta ? info.abierto : info.cerrado
+      info.abierta = abierta
+      const hacia = abierta ? info.abierto : info.cerrado
       const inicio = performance.now()
       let idCuadro = 0
 

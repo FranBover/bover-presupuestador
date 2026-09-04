@@ -1,20 +1,25 @@
 import { describe, expect, test } from 'vitest'
-import { anguloDelSegundoTramo } from './conversion.ts'
+import { profundidadDelTramo } from './conversion.ts'
 
 // aMuebleDelMotor, exteriorEsRevestido y codigoRevestidaDe se ejercitan hoy
 // a traves de los tests de cuerpos/logica.test.ts y resumen/logica.test.ts,
-// que son quienes los usan. Este archivo arranca con lo nuevo del hito 5.
+// que son quienes los usan. La geometria de la L para la vista 3D vive en
+// superpuestas/planta.ts, con sus propios tests.
 
-describe('anguloDelSegundoTramo', () => {
-  test('las dos orientaciones giran a lados opuestos', () => {
-    const izquierda = anguloDelSegundoTramo('izquierda')
-    const derecha = anguloDelSegundoTramo('derecha')
-    expect(izquierda).toBeCloseTo(-Math.PI / 2)
-    expect(derecha).toBeCloseTo(Math.PI / 2)
-    expect(izquierda).toBeCloseTo(-derecha)
+describe('profundidadDelTramo', () => {
+  test('el primer tramo tiene la del mueble', () => {
+    expect(profundidadDelTramo({ profundidad: 56 }, 0)).toBe(56)
+    expect(profundidadDelTramo({ profundidad: 56, profundidadBrazo2: 60 }, 0)).toBe(56)
   })
 
-  test('sin orientación elegida, gira "derecha" — el default de la pantalla 3', () => {
-    expect(anguloDelSegundoTramo(undefined)).toBeCloseTo(Math.PI / 2)
+  test('el segundo tiene la de la pared 2 si esta cargada, y si no la del mueble', () => {
+    expect(profundidadDelTramo({ profundidad: 56, profundidadBrazo2: 60 }, 1)).toBe(60)
+    expect(profundidadDelTramo({ profundidad: 56 }, 1)).toBe(56)
+  })
+
+  test('un cero guardado no es una profundidad: cae en la del mueble', () => {
+    // Es lo que mostraba "Profundidad pared 1: 0 cm" en la pantalla 4 cuando
+    // se leia de `tramo.profundidad`, que los muebles viejos tienen en cero.
+    expect(profundidadDelTramo({ profundidad: 56, profundidadBrazo2: 0 }, 1)).toBe(56)
   })
 })
